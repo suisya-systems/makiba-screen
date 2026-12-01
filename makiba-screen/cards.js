@@ -69,9 +69,40 @@ export function readAnswers(model) {
   return { ok: true, cards, withSecretary: isCount(a.with_secretary) ? a.with_secretary : null };
 }
 
+/** How many Issues a range row shows before "N more" (Issue #16). */
+export const RANGE_ITEMS_SHOWN = 5;
+
+// One Issue of a range: ref · title · words as the model gives them, or,
+// when one of the three is not text, a mark that names what is missing
+// (its ref when that is readable, else its place in the list), so one
+// unreadable Issue never hides the range or the other Issues.
+function readItem(it, k) {
+  const fields = isPlainObject(it) ? it : {};
+  const missing = ["ref", "title", "words"].filter((f) => typeof fields[f] !== "string");
+  if (missing.length === 0) {
+    return { ref: it.ref, title: it.title, words: it.words, text: [it.ref, it.title, it.words].join(" · "), unreadable: false };
+  }
+  const ref = typeof fields.ref === "string" ? fields.ref : null;
+  const name = ref ?? `item ${k + 1}`;
+  return { ref, title: null, words: null, text: `${name} · unreadable: no ${missing.join(", ")}`, unreadable: true };
+}
+
+// The Issues of one range (g.items, in the model's order): the first few,
+// and how many are left.
+function readItems(g) {
+  if (!Array.isArray(g.items)) return { error: `range ${g.id} has no items` };
+  const items = g.items.slice(0, RANGE_ITEMS_SHOWN).map(readItem);
+  const more = g.items.length - items.length;
+  return { items, more, moreWords: more > 0 ? `${more} more` : null };
+}
+
 /**
  * The range rows (model.ranges): one row each; an ended range offers no change.
- * @returns {{ok: true, rows: {id: number, heading: string, status: string, text: string, change: boolean}[]}
+ * Each row names its project and the first Issues inside it (Issue #16).
+ * @returns {{ok: true, rows: {id: number, heading: string, status: string, text: string, change: boolean,
+ *     project: string, items: {ref: string|null, title: string|null, words: string|null, text: string,
+ *     unreadable: boolean}[], more: number,
+ *     moreWords: string|null}[]}
  *   | {ok: false, error: string}}
  */
 export function readRanges(model) {
@@ -90,8 +121,21 @@ export function readRanges(model) {
     }
     if (seen.has(g.id)) return { ok: false, error: `range ${g.id} is listed twice` };
     seen.add(g.id);
+    if (typeof g.project !== "string" || g.project === "") return { ok: false, error: `range ${g.id} has no project` };
+    const issues = readItems(g);
+    if (issues.error) return { ok: false, error: issues.error };
     const text = [g.heading, g.status_words, ...(typeof g.budget_words === "string" ? [g.budget_words] : [])].join(" · ");
-    rows.push({ id: g.id, heading: g.heading, status: g.status, text, change: g.status !== "ended" });
+    rows.push({
+      id: g.id,
+      heading: g.heading,
+      status: g.status,
+      text,
+      change: g.status !== "ended",
+      project: g.project,
+      items: issues.items,
+      more: issues.more,
+      moreWords: issues.moreWords,
+    });
   }
   return { ok: true, rows };
 }

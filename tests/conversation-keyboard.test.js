@@ -5,8 +5,8 @@
 // screenKey (conversation.js) decides what a key does; main.js's root holds
 // the focus handle, is a tab stop and asks screenKey. main.js imports
 // herdr-app's modules and cannot run under node, so its wiring is checked
-// from its text; herdr-app's host check (README item 15) is the check of the
-// real keyboard. Runs under `node --test` with no herdr-app.
+// from its text; herdr-app's host check (docs/host-checks/conversation.md,
+// check 7) is the check of the real keyboard. Runs under `node --test` with no herdr-app.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

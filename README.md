@@ -12,8 +12,11 @@ argument vector, never builds a shell line, and never types into a terminal.
   - `mod.json` — where the panel opens and its palette entry;
   - `main.js` — the view;
   - `answer.js` — reading and checking the verb's answer, plain JavaScript with
-    no herdr-app import (tested under node).
-- `tests/` — `node --test` tests of `answer.js`, with fixtures.
+    no herdr-app import (tested under node);
+  - `frame.js` — reading the band of the whole organization (`model.band`)
+    and the secretary's line (`model.conv`) at interface 2, also plain
+    JavaScript tested under node.
+- `tests/` — `node --test` tests of `answer.js` and `frame.js`, with fixtures.
 
 ## Install
 
@@ -45,15 +48,38 @@ On the host, with the mod installed as above:
    would show no panel).
 3. With the makiba program empty or relative, the panel shows "Could not read
    makiba screen model" and why, and runs nothing.
-4. With the right program, the panel shows the `top` entries as
-   `key: value` (the counts, where they are, whether makibad answers) and the
-   other eleven parts as "— not drawn yet".
-5. Refresh shows "Loading…" (the earlier data disappears) and then the new
+4. With the right program, the panel shows the secretary's line, then the
+   `top` entries as `key: value`, and the parts not drawn yet as
+   "— not drawn yet". With no fault of the whole organization there is no
+   band.
+5. With a fault of the whole organization, a framed band in the blocked
+   colour stands above the secretary's line: the heading ("Whole
+   organization"), the rows the model marks as shown (makiba shows the first
+   two; each "what it is · who is on it · age") and, when there are more,
+   "and N more". No control or command line is drawn.
+6. The secretary's line reads "Secretary: <state words>" with " · terminal
+   <name>" and the count of questions with the secretary when there are any;
+   it is in the blocked colour while the secretary waits for input or has no
+   terminal, muted otherwise.
+7. Refresh shows "Loading…" (the earlier data disappears) and then the new
    answer; pressing it again while a run is out starts no second run.
-6. A wrong program path, an unreachable machine or a stopped base shows an
+8. A wrong program path, an unreachable machine or a stopped base shows an
    error with "Ran: …" and no model data.
-7. After closing and reopening the panel, the program, prefix and machine are
+9. After closing and reopening the panel, the program, prefix and machine are
    still set.
+
+To see the band and a waiting secretary without making the organization
+fail, point **makiba program** for a moment at a stand-in that prints a
+recorded answer, for example an executable file `/abs/path/stand-in` holding
+
+```
+#!/bin/sh
+cat /abs/path/makiba-screen/tests/fixtures/model-interface-2-org-fault.json
+```
+
+(the fixture is real output of makiba's screen model with one fault of the
+whole organization and the secretary waiting for input). Set the program back
+to the absolute path of `makiba` afterwards.
 
 ## Checks
 

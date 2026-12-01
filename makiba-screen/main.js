@@ -86,7 +86,7 @@ import { renderFailures } from "./failures-view.js";
 import { PROJECT_PARTS, readProjects } from "./projects.js";
 import { projectsElement } from "./projects-view.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
-import { toneColor, rootBodyIndex } from "./top.js";
+import { toneColor, BODY_SCROLL_INDEX } from "./top.js";
 import { PR_PARTS, readPullRequests } from "./prs.js";
 import { renderPullRequests } from "./prs-view.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
@@ -208,11 +208,12 @@ export default class MakibaScreen extends View {
     this.sendState = SEND_START;
     this.sent = null;
     this.discussing = [];
-    // The ready rows' box and the root scroll from code (Issue #15): the keys'
-    // cursor on a ready button reveals its row, and an "Ask to start" press
-    // reveals the top of the body, where the line to type is shown.
+    // The ready rows' box and the body's scrolling area scroll from code
+    // (Issue #15): the keys' cursor on a ready button reveals its row, and an
+    // "Ask to start" press reveals the top of the body, where the line to
+    // type is shown.
     this.readyScroll = ScrollHandle.new();
-    this.rootScroll = ScrollHandle.new();
+    this.bodyScroll = ScrollHandle.new();
     if (!checking() && !tabKeysBound) {
       tabKeysBound = true;
       try {
@@ -742,10 +743,9 @@ export default class MakibaScreen extends View {
   }
 
   // After an "Ask to start" press: the body's top (the secretary's line and
-  // the line to type) is scrolled into the root's view.
+  // the line to type) is scrolled into the scrolling area's view.
   revealBody() {
-    const panelOpen = this.panelState.panel.size !== "closed";
-    this.rootScroll.scroll_to_item(rootBodyIndex(panelOpen, this.state.phase === "ok"));
+    this.bodyScroll.scroll_to_item(BODY_SCROLL_INDEX);
   }
 
   // The panel's line under the secretary's: Open, Half/Whole/Close, or where
@@ -844,8 +844,6 @@ export default class MakibaScreen extends View {
       .gap(8)
       .bg(t.surface)
       .text_color(t.foreground)
-      .overflow_y_scrollbar()
-      .track_scroll(this.rootScroll)
       .when(panelOnTop !== null, (el) => el.child(panelOnTop))
       .child(
         h_flex()
@@ -857,8 +855,19 @@ export default class MakibaScreen extends View {
           ),
       )
       .when(s.phase === "ok", (el) => el.child(this.renderTop(s.view.top)))
-      .child(this.renderSettings())
-      .child(this.renderBody());
+      // Issue #33: the panel's line, the header and the top line stay in
+      // view; only the settings and the body below them scroll.
+      .child(
+        v_flex()
+          .id("body-scroll")
+          .flex_1()
+          .min_h_0()
+          .gap(8)
+          .overflow_y_scrollbar()
+          .track_scroll(this.bodyScroll)
+          .child(this.renderSettings())
+          .child(this.renderBody()),
+      );
     // The keys act on the controls drawn now: a cursor past them (the list
     // shrank, e.g. "Loading…") goes back to the first, so the border and
     // Enter never point at different controls.

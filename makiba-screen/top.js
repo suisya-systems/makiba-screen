@@ -73,13 +73,12 @@ const TONE_COLORS = Object.freeze({
 });
 
 /**
- * The index of the body among the root's children, as main.js render()
- * draws them: the panel's line when the panel is open, the header, the top
- * line when it is drawn (phase "ok"), the settings, then the body.
+ * The index of the body among the scrolling area's children, as main.js
+ * render() draws them (Issue #33): the settings, then the body. The panel's
+ * line while the panel is open, the header and the top line are drawn above
+ * that area and do not scroll.
  */
-export function rootBodyIndex(panelOpen, topShown) {
-  return (panelOpen ? 1 : 0) + 1 + (topShown ? 1 : 0) + 1;
-}
+export const BODY_SCROLL_INDEX = 1;
 
 /** The herdr theme colour name of a segment's tone. */
 export function toneColor(tone) {

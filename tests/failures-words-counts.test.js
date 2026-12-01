@@ -62,6 +62,16 @@ test("an empty word is not text and is an unreadable mark", () => {
   assert.deepEqual(fold(model(1, 0, { more: "" })), [{ text: "unreadable: failures.words.more", tone: "blocked" }]);
 });
 
+test("an absent fold word is marked even when its count is 0", () => {
+  const m = model(0, 0, {});
+  delete m.failures.words.more;
+  delete m.failures.words.more_stuck;
+  assert.deepEqual(fold(m), [
+    { text: "not in the model: failures.words.more", tone: "blocked" },
+    { text: "not in the model: failures.words.more_stuck", tone: "blocked" },
+  ]);
+});
+
 test("words that agree with the counts draw as sent", () => {
   assert.deepEqual(fold(model(2, 1, { more: "2 more", more_stuck: "1 stuck (loom)" })), [
     { text: "2 more", tone: "muted" },

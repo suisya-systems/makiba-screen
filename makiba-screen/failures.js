@@ -73,11 +73,12 @@ function oldFold(more, moreUnattended) {
 }
 
 // One fold word of failures.words against its count: text (in tone) when the
-// count is above 0, nothing when null and the count is 0, else a mark.
+// count is above 0, nothing when null and the count is 0, else a mark (an
+// absent word is marked whatever its count).
 function foldWord(w, name, count, tone) {
   const v = w[name];
   const path = `${FAILURES_WORDS}.${name}`;
-  if (v === undefined) return count > 0 ? [{ text: notInModel(path), tone: "blocked" }] : [];
+  if (v === undefined) return [{ text: notInModel(path), tone: "blocked" }];
   if (v === null) return count > 0 ? [{ text: unreadable(path), tone: "blocked" }] : [];
   if (!isText(v) || count === 0) return [{ text: unreadable(path), tone: "blocked" }];
   return [{ text: v, tone }];

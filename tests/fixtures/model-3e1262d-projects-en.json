@@ -1,0 +1,49 @@
+{
+  "interface": 2,
+  "model": {
+    "projects_words": {
+      "heading": "All repositories"
+    },
+    "projects": [
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "no_repo_words": "No repository recorded for this project",
+        "proposal": null,
+        "range_id": null,
+        "range_words": null,
+        "repo": null,
+        "shared_with": [],
+        "slug": "notes",
+        "state_words": null,
+        "status_words": null
+      },
+      {
+        "budget_words": "2 of 3 tasks started",
+        "heading_words": null,
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": 83,
+        "range_words": "Approved work #83",
+        "repo": "example-org/loom",
+        "shared_with": [],
+        "slug": "loom",
+        "state_words": null,
+        "status_words": "in progress"
+      },
+      {
+        "budget_words": "0 of 9 tasks started",
+        "heading_words": null,
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": 84,
+        "range_words": "Approved work #84",
+        "repo": "example-org/loom-screen",
+        "shared_with": [],
+        "slug": "loom-screen",
+        "state_words": null,
+        "status_words": "needs your approval"
+      }
+    ]
+  }
+}

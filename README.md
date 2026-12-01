@@ -412,7 +412,16 @@ the base running:
     of `answer.discuss`, `answer.discussing` and `range.change`, and the
     secretary's line reads them in place of `conv.sent_only` and
     `conv.sent`.
-35. With a task failure, a framed failures band stands under the band of
+35. With enough on the screen to scroll (or with the panel made short),
+    scroll the screen down: the title with Refresh and the top line (the
+    organization, "Needs you N", "Failed N", the running words) stay at the
+    top, and only the settings, the secretary's line and the parts below
+    them scroll under it, in the same order as before. While the panel is
+    open, Half, Whole and Close stay above the title too. "Ask to start"
+    still scrolls the secretary's line into view. With Whole, the screen is
+    so short that only these fixed lines may show; Half or Close gives the
+    rest room again.
+36. With a task failure, a framed failures band stands under the band of
     the whole organization. With makiba #1192's words its heading reads
     "Failures" (失敗 in Japanese) in the blocked colour, where it read
     "not in the model: fail.title" before. With more failures than makiba

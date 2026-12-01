@@ -93,17 +93,30 @@ function cleanSelected(m) {
  * Otherwise a copy with the picked range selected and the previous one first
  * among the lines; the lines are cut to the model's own number, so
  * others_more and its words stay true.
+ * `prev` is the range shown as selected when the person pressed (main.js
+ * keeps it): it comes first, so that after several picks the range shown
+ * before is still among the lines; without it, the model's own selection.
  */
-export function pickedModel(model, id) {
+export function pickedModel(model, id, prev = null) {
   if (!isCount(id) || !isPlainObject(model)) return model;
-  const previous = cleanSelected(model);
-  if (previous === null || previous === id || !rangeIds(model).includes(id)) return model;
-  const others = [previous, ...model.others.filter((o) => o !== id)].slice(0, model.others.length);
+  const selected = cleanSelected(model);
+  const ids = rangeIds(model);
+  if (selected === null || !ids.includes(id)) return model;
+  const first = isCount(prev) && prev !== id && ids.includes(prev) ? [prev] : [];
+  if (selected === id && first.length === 0) return model;
+  const order = [...first, selected, ...model.others].filter((o, i, all) => o !== id && all.indexOf(o) === i);
+  const others = order.slice(0, model.others.length);
   return {
     ...model,
     ranges: model.ranges.map((g) => ({ ...g, selected: g.id === id })),
     others,
   };
+}
+
+/** The one range a read band shows as selected, or null (none, several, unreadable). */
+export function shownSelected(band) {
+  if (!band || band.ok !== true || band.selected.length !== 1) return null;
+  return band.selected[0].id;
 }
 
 /**

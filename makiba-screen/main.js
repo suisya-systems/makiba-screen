@@ -91,7 +91,7 @@ import { PR_PARTS, readPullRequests } from "./prs.js";
 import { renderPullRequests } from "./prs-view.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
-import { PICK_START, pickReduce, pickedModel, rangeList, rangeListRowAt } from "./range-pick.js";
+import { PICK_START, pickReduce, pickedModel, rangeList, rangeListRowAt, shownSelected } from "./range-pick.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -218,6 +218,8 @@ export default class MakibaScreen extends View {
     // The screen's own choice of range (Issue #57, range-pick.js): sends
     // nothing; the full list of ranges scrolls in its own box.
     this.pick = PICK_START;
+    // The range shown as selected at the last pick: it stays among the lines.
+    this.pickPrev = null;
     this.rangeListScroll = ScrollHandle.new();
     if (!checking() && !tabKeysBound) {
       tabKeysBound = true;
@@ -265,6 +267,7 @@ export default class MakibaScreen extends View {
     this.sent = null;
     this.discussing = [];
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
+    this.pickPrev = null;
     this.dispatch({ type: "settings_changed" }, cx);
     cx.notify();
   }
@@ -431,6 +434,7 @@ export default class MakibaScreen extends View {
     // screen's own state only; nothing is sent and no verb is run.
     if (action.kind === "pick" || action.kind === "more") {
       const event = action.kind === "pick" ? { type: "pick", id: action.n } : { type: "open_list" };
+      if (action.kind === "pick" && this.state.phase === "ok") this.pickPrev = shownSelected(this.state.others);
       this.pick = pickReduce(this.pick, event);
       this.repick();
       cx.notify();
@@ -458,7 +462,7 @@ export default class MakibaScreen extends View {
   repick() {
     const s = this.state;
     if (s.phase !== "ok") return;
-    s.others = readRangeBand(pickedModel(s.model, this.pick.id), s.cards.ranges);
+    s.others = readRangeBand(pickedModel(s.model, this.pick.id, this.pickPrev), s.cards.ranges);
   }
 
   // The only place the screen sends (Issue #17), called only from

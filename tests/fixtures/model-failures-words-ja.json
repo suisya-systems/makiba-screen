@@ -1,0 +1,16 @@
+{
+  "interface": 2,
+  "model": {
+    "failures": {
+      "more": 0,
+      "more_unattended": 0,
+      "rows": [],
+      "shown": [],
+      "words": {
+        "heading": "失敗",
+        "more": null,
+        "more_stuck": null
+      }
+    }
+  }
+}

@@ -80,6 +80,8 @@ function wordsOf(record, key) {
 // the model words it; else the marked record values of Issue #30.
 function readOrderEntry(entry, said, marks) {
   const words = wordsOf(entry, "words");
+  // null words: the model says there is nothing to draw for this entry.
+  if (words.kind === "null") return;
   if (words.kind !== "text") {
     marks.push(orderMark(entry));
     return;

@@ -77,17 +77,17 @@ function wordsOf(record, key) {
 }
 
 // A merge order entry: its words (and landed words) as a said line once
-// the model words it; else the marked record values of Issue #30.
+// the model words it; else the marked record values of Issue #30. Null
+// words draw nothing of their own; the landed words are still read.
 function readOrderEntry(entry, said, marks) {
   const words = wordsOf(entry, "words");
-  // null words: the model says there is nothing to draw for this entry.
-  if (words.kind === "null") return;
-  if (words.kind !== "text") {
+  if (words.kind !== "text" && words.kind !== "null") {
     marks.push(orderMark(entry));
     return;
   }
   const landed = wordsOf(entry, "landed_words");
-  said.push(landed.kind === "text" ? `${words.text} · ${landed.text}` : words.text);
+  const line = [words, landed].filter((w) => w.kind === "text").map((w) => w.text);
+  if (line.length > 0) said.push(line.join(" · "));
   if (landed.kind === "absent" || landed.kind === "unreadable") {
     marks.push(`${NOT_IN}merge_order landed_words · landed ${value(entry.landed)}`);
   }

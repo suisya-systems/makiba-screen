@@ -21,7 +21,9 @@
 // and Tab from the program or prefix field both reach it. While the root
 // itself holds the keyboard, Left/Right choose a control of the panel line
 // and Enter presses it (conversation.js screenKey); a key typed in a field
-// presses nothing.
+// presses nothing. Tab stays on the screen (conversation.js tabKey): the
+// window's Tab order spans all of herdr-app, so the screen binds Tab in its
+// own key context and moves the cursor among the controls it draws.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
 import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
@@ -43,7 +45,16 @@ import {
   panelLine,
   panelKey,
   screenKey,
+  tabKey,
+  SCREEN_KEY_CONTEXT,
+  TAB_NEXT,
+  TAB_PREV,
+  TAB_BINDINGS,
 } from "./conversation.js";
+
+// The Tab bindings go into the app's keymap once per load of the mod, not
+// once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
+let tabKeysBound = false;
 
 // Whether this herdr-app gives the panel's commands: without them the line
 // says where the conversation is and the rest of the screen works as before.
@@ -148,6 +159,14 @@ export default class MakibaScreen extends View {
     this.keyCursor = 0;
     // The controls of the panel line drawn last, for the root's keys.
     this.lineControls = [];
+    if (!checking() && !tabKeysBound) {
+      tabKeysBound = true;
+      try {
+        cx.bind_keys(TAB_BINDINGS.map((b) => ({ ...b })));
+      } catch {
+        // Without the bindings Tab follows the window's order, as before.
+      }
+    }
     if (!checking()) {
       cx.spawn(async (cx) => {
         for (;;) {
@@ -487,6 +506,20 @@ export default class MakibaScreen extends View {
     cx.notify();
   }
 
+  // Tab or Shift-Tab on the screen (conversation.js tabKey): the cursor moves
+  // among the drawn controls, or a field gives the keyboard back to the screen.
+  rootTab(back, cx) {
+    const got = tabKey({
+      focused: this.focus.is_focused(),
+      controls: this.lineControls,
+      cursor: this.keyCursor,
+      back,
+    });
+    this.keyCursor = got.cursor;
+    if (got.focusScreen) this.focus.focus();
+    cx.notify();
+  }
+
   render(_cx) {
     const t = theme();
     this.lineControls = [];
@@ -500,6 +533,9 @@ export default class MakibaScreen extends View {
       .id("root")
       .track_focus(this.focus)
       .tab_index(0)
+      .key_context(SCREEN_KEY_CONTEXT)
+      .on_action(TAB_NEXT, (_e, cx) => this.rootTab(false, cx))
+      .on_action(TAB_PREV, (_e, cx) => this.rootTab(true, cx))
       .on_key_down((e, cx) => this.rootKey(e, cx))
       .on_size_change((size, cx) => {
         this.screenHeight = size && typeof size.height === "number" ? size.height / appZoom() : null;

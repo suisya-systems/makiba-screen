@@ -131,11 +131,14 @@ machine **makiba** picked (Install step 6):
     and Enter (or Space) presses the control under it: Whole, then Half,
     then Close, all without the mouse. After Close the Open button has the
     border; Enter opens the panel again, and the keyboard goes to the
-    secretary below (come back with `pane.go` up). On the screen, Tab moves
-    the keyboard to the program field, then the prefix field, then back to
-    the screen, where the bold border shows again. While a field has the
-    keyboard no bold border is shown, and typing, Enter, Space, h, l or the
-    arrows there press no panel control. Leave the screen with `pane.go`.
+    secretary below (come back with `pane.go` up). On the screen, Tab and
+    Shift-Tab move the bold border only among the buttons drawn: Half, Whole
+    and Close while the panel is open; on Open alone (it stays there) while
+    it is closed. The keyboard never goes to anything not drawn. Clicking
+    the program or prefix field gives it the keyboard (no bold border then);
+    there, typing, Enter, Space, h, l or the arrows press no panel control,
+    and Tab brings the keyboard back to the screen, where the bold border
+    shows again. Leave the screen with `pane.go`.
 16. Close parks the secretary (`terminal.park {terminal}`): its pane below
     the screen goes and it keeps running, with no tab of its own; Open shows
     it again. Closing that pane with herdr-app's own controls, or moving it

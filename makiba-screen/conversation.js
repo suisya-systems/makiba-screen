@@ -334,6 +334,34 @@ export function screenKey({ focused, controls, cursor, key }) {
 const PANEL_MOVE_KEYS = Object.freeze(["left", "right", "h", "l"]);
 
 /**
+ * What Tab (or Shift-Tab, `back`) does on the screen (follow-up of Issue
+ * #12). The window's own Tab order spans all of herdr-app, so it would carry
+ * the keyboard to tab stops the screen does not draw; the screen takes Tab
+ * itself instead. While the screen's root holds the keyboard (`focused`),
+ * Tab moves the cursor among the controls drawn now and only those; from one
+ * of the screen's fields, Tab brings the keyboard back to the screen
+ * (`focusScreen`). Nothing is pressed.
+ * @param {{focused: boolean, controls: {id: string}[], cursor: number, back: boolean}} a
+ * @returns {{cursor: number, focusScreen: boolean}}
+ */
+export function tabKey({ focused, controls, cursor, back }) {
+  const n = Array.isArray(controls) ? controls.length : 0;
+  const at = Number.isInteger(cursor) && cursor >= 0 && cursor < n ? cursor : 0;
+  if (focused !== true) return { cursor: at, focusScreen: true };
+  if (n === 0) return { cursor: 0, focusScreen: false };
+  return { cursor: back === true ? (at + n - 1) % n : (at + 1) % n, focusScreen: false };
+}
+
+/** The screen's key context and its Tab actions (main.js binds them once). */
+export const SCREEN_KEY_CONTEXT = "MakibaScreen";
+export const TAB_NEXT = "makiba_screen::TabNext";
+export const TAB_PREV = "makiba_screen::TabPrev";
+export const TAB_BINDINGS = Object.freeze([
+  Object.freeze({ keystroke: "tab", action: TAB_NEXT, context: SCREEN_KEY_CONTEXT }),
+  Object.freeze({ keystroke: "shift-tab", action: TAB_PREV, context: SCREEN_KEY_CONTEXT }),
+]);
+
+/**
  * The screen's own tab: the tab of the one listed pane whose mod is the
  * screen. null when it cannot be told (none, several, or no list).
  */

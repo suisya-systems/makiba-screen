@@ -460,7 +460,6 @@ export default class MakibaScreen extends View {
       .child(
         h_flex()
           .gap(4)
-          .flex_wrap()
           .children(
             line.controls.map((c) => this.button(`panel-${c.id}`, c.label, (cx) => this.pressPanel(c.id, cx), c.selected)),
           ),

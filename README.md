@@ -412,7 +412,16 @@ the base running:
     of `answer.discuss`, `answer.discussing` and `range.change`, and the
     secretary's line reads them in place of `conv.sent_only` and
     `conv.sent`.
-35. With makiba at or after makiba#1192 (commit 3e1262d), the one-off tasks
+35. With enough on the screen to scroll (or with the panel made short),
+    scroll the screen down: the title with Refresh and the top line (the
+    organization, "Needs you N", "Failed N", the running words) stay at the
+    top, and only the settings, the secretary's line and the parts below
+    them scroll under it, in the same order as before. While the panel is
+    open, Half, Whole and Close stay above the title too. "Ask to start"
+    still scrolls the secretary's line into view. With Whole, the screen is
+    so short that only these fixed lines may show; Half or Close gives the
+    rest room again.
+37. With makiba at or after makiba#1192 (commit 3e1262d), the one-off tasks
     band reads the model's words in place of its marks: the heading reads
     "One-off tasks · N" (単発の作業 in Japanese) instead of "not in the
     model: tab.one_off · N", and with no one-off task the line under it

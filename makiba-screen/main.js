@@ -24,6 +24,9 @@
 // presses nothing. Tab stays on the screen (conversation.js tabKey): the
 // window's Tab order spans all of herdr-app, so the screen binds Tab in its
 // own key context and moves the cursor among the controls it draws.
+// Answer cards and range rows (Issue #6, read in cards.js): "Discuss it
+// first" and "Ask to change it" open the panel through its open event; an
+// ask only shows a fixed `makiba send secretary` line to type.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
 import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
@@ -43,14 +46,25 @@ import {
   panelReduce,
   commandWanted,
   panelLine,
-  panelKey,
   screenKey,
+  panelHeld,
   tabKey,
   SCREEN_KEY_CONTEXT,
   TAB_NEXT,
   TAB_PREV,
   TAB_BINDINGS,
 } from "./conversation.js";
+import {
+  DRAWN_PARTS as CARD_PARTS,
+  CARD_WORDS,
+  cardsView,
+  sentStart,
+  sentAfterRead,
+  secretaryText,
+  discussingAfter,
+  markDiscussing,
+  controlAction,
+} from "./cards.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -157,8 +171,15 @@ export default class MakibaScreen extends View {
     // "focus" ("focusable" in mod.json); the root, always drawn, holds it.
     this.focus = cx.focus_handle();
     this.keyCursor = 0;
-    // The controls of the panel line drawn last, for the root's keys.
+    // Every control drawn last, in draw order, for the root's keys (Issue
+    // #6: the panel line, the band's asks, the cards and the range rows).
     this.lineControls = [];
+    this.lastControlCount = 0;
+    // Screen memories (Issue #6, lost on restart): the line to type shown
+    // after an ask, Sent (cards.js sentStart) and the cards marked Discussing.
+    this.sendShown = null;
+    this.sent = null;
+    this.discussing = [];
     if (!checking() && !tabKeysBound) {
       tabKeysBound = true;
       try {
@@ -200,6 +221,10 @@ export default class MakibaScreen extends View {
     saveSettings(storage(), this.settings);
     this.revision += 1;
     this.state = { phase: "changed" };
+    // The memories belong to what the old settings read.
+    this.sendShown = null;
+    this.sent = null;
+    this.discussing = [];
     this.dispatch({ type: "settings_changed" }, cx);
     cx.notify();
   }
@@ -232,7 +257,7 @@ export default class MakibaScreen extends View {
       const out = await this.refresher.refresh();
       if (revision !== this.revision) return;
       this.state = out.answer.ok
-        ? { phase: "ok", view: frameView(out.answer), ran: out.ran }
+        ? { phase: "ok", view: frameView(out.answer), cards: cardsView(out.answer.model), ran: out.ran }
         : { phase: "error", message: out.answer.message, ran: out.ran };
       // On a new read, an open under way whose secretary is no longer the
       // one it opens stops, and an open panel whose pane is no longer listed
@@ -249,6 +274,14 @@ export default class MakibaScreen extends View {
           };
         }
         this.dispatch(event, cx);
+        // Sent follows the secretary's terminal; a card no longer listed
+        // (no longer escalated) loses its Discussing mark.
+        const cards = this.state.cards;
+        this.sent = sentAfterRead(this.sent, cards.conv);
+        this.discussing = discussingAfter(this.discussing, {
+          entryIds: cards.answers.ok ? cards.answers.cards.map((c) => c.id) : null,
+          panelHeld: panelHeld(this.panelState),
+        });
       } else {
         this.dispatch({ type: "refresh_failed" }, cx);
       }
@@ -261,6 +294,8 @@ export default class MakibaScreen extends View {
   dispatch(event, cx) {
     const out = panelReduce(this.panelState, event);
     this.panelState = out.state;
+    // A closed panel (closed, gone, given up) ends every Discussing mark.
+    this.discussing = discussingAfter(this.discussing, { entryIds: null, panelHeld: panelHeld(this.panelState) });
     for (const command of out.commands) this.runCommand(command, cx);
   }
 
@@ -324,6 +359,43 @@ export default class MakibaScreen extends View {
       cx,
     );
     cx.notify();
+  }
+
+  // Any drawn control's press, by mouse or key (cards.js controlAction).
+  // Discuss and change open the panel through its open event (it opens at
+  // half; an open panel keeps its size); a card is marked Discussing only
+  // when the panel is open or opening after the press. Ask shows the fixed
+  // line to type and starts Sent: it runs nothing and opens nothing.
+  pressControl(id, cx) {
+    const action = controlAction(id);
+    if (action === null) return;
+    if (action.kind === "panel") {
+      this.pressPanel(action.id, cx);
+      return;
+    }
+    if (action.kind === "discuss" || action.kind === "change") {
+      this.pressPanel("open", cx);
+      if (action.kind === "discuss") this.discussing = markDiscussing(this.discussing, action.n, panelHeld(this.panelState));
+      cx.notify();
+      return;
+    }
+    const s = this.state;
+    if (s.phase !== "ok") return;
+    const line = s.cards.asks[action.n];
+    if (typeof line !== "string") return;
+    this.sendShown = line;
+    this.sent = sentStart(s.cards.conv);
+    cx.notify();
+  }
+
+  // A control the root's keys reach: drawn in order, with the bold border
+  // on the one under the cursor while the screen holds the keyboard.
+  control(id, label, selected) {
+    const i = this.lineControls.length;
+    this.lineControls.push({ id, label });
+    const at = this.keyCursor < this.lastControlCount ? this.keyCursor : 0;
+    const cursor = this.focus.is_focused() && i === at;
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor);
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's
@@ -409,15 +481,18 @@ export default class MakibaScreen extends View {
       ? view.top.map(([k, v], i) => this.text(`top-${i}`, `**${plain(k)}**: ${plain(v)}`))
       : [div().text_color(t.blocked).child("top is absent from the answer")];
     const parts = view.parts
-      .filter((p) => !p.drawn)
+      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name))
       .map((p) =>
         div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
       );
     return v_flex()
       .gap(8)
-      .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band)))
+      .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks)))
       .child(this.renderSecretaryLine(view.secretary))
+      .when(this.sendShown !== null, (el) => el.child(this.renderSendLine()))
       .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
+      .child(this.renderAnswers(s.cards.answers))
+      .child(this.renderRanges(s.cards.ranges))
       .child(v_flex().gap(4).children(top))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
@@ -428,8 +503,10 @@ export default class MakibaScreen extends View {
     return !(band.ok && band.hidden);
   }
 
-  // The band of the whole organization: heading, the shown rows, "and N more". No controls.
-  renderBand(band) {
+  // The band of the whole organization: heading, the shown rows, "and N
+  // more". A row with a task id gets "Ask the secretary to look" (Issue #6),
+  // which only shows the line to type.
+  renderBand(band, asks) {
     const t = theme();
     if (!band.ok) return this.line(`Band unreadable: ${band.error}`, t.blocked);
     return v_flex()
@@ -439,15 +516,71 @@ export default class MakibaScreen extends View {
       .border(1)
       .border_color(t.blocked)
       .child(div().font_semibold().text_color(t.blocked).child(String(band.heading)))
-      .children(band.rows.map((r) => this.line(r.text, t.blocked)))
+      .children(
+        band.rows.map((r, i) =>
+          typeof asks[i] === "string"
+            ? h_flex().gap(4).items_center().child(this.line(r.text, t.blocked)).child(this.control(`ask:${i}`, CARD_WORDS.askLook, false))
+            : this.line(r.text, t.blocked),
+        ),
+      )
       .when(band.moreWords !== null, (el) => el.child(this.line(band.moreWords, t.blocked)));
   }
 
-  // The secretary's line: waiting for input and no secretary stand out, ordinary is quiet.
+  // The secretary's line: waiting for input and no secretary stand out,
+  // ordinary is quiet. After an ask, Sent stands in for the state words.
   renderSecretaryLine(line) {
     const t = theme();
     if (!line.ok) return this.line(`Secretary's line unreadable: ${line.error}`, t.blocked);
-    return this.line(line.text, line.attention ? t.blocked : t.muted);
+    return this.line(secretaryText(line, this.sent), line.attention ? t.blocked : t.muted);
+  }
+
+  // The fixed line an ask shows, to type in a shell (cards.js builds it).
+  renderSendLine() {
+    return v_flex()
+      .gap(2)
+      .child(this.label("Type this in a shell:"))
+      .child(this.text("send-line", plain(this.sendShown)));
+  }
+
+  // The answer cards: heading, question (a long one scrolls in its box), the
+  // Discussing mark and "Discuss it first". An unreadable part is shown.
+  renderAnswers(answers) {
+    const t = theme();
+    if (!answers.ok) return this.line(`Answers unreadable: ${answers.error}`, t.blocked);
+    return v_flex()
+      .gap(6)
+      .children(
+        answers.cards.map((c) =>
+          v_flex()
+            .gap(4)
+            .p(6)
+            .rounded(4)
+            .border(1)
+            .border_color(t.border)
+            .child(div().font_semibold().child(c.heading))
+            .child(div().id(`question-${c.id}`).max_h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground)))
+            .when(this.discussing.includes(c.id), (el) => el.child(this.line(CARD_WORDS.discussing, t.muted)))
+            .child(h_flex().gap(4).child(this.control(`discuss:${c.id}`, CARD_WORDS.discuss, false))),
+        ),
+      );
+  }
+
+  // The range rows: heading, state and budget, and "Ask to change it" on a
+  // range that has not ended. An unreadable part is shown.
+  renderRanges(ranges) {
+    const t = theme();
+    if (!ranges.ok) return this.line(`Ranges unreadable: ${ranges.error}`, t.blocked);
+    return v_flex()
+      .gap(4)
+      .children(
+        ranges.rows.map((r) =>
+          h_flex()
+            .gap(4)
+            .items_center()
+            .child(this.line(r.text, t.foreground))
+            .when(r.change, (el) => el.child(this.control(`change:${r.id}`, CARD_WORDS.change, false))),
+        ),
+      );
   }
 
   // The panel's line under the secretary's: Open, Half/Whole/Close, or where
@@ -461,25 +594,19 @@ export default class MakibaScreen extends View {
       available: panelAvailable(),
       words: this.panelWords,
     });
-    // The root's keys act on the line drawn now (renderPanelLine is drawn
-    // once per render: on top while open, in the body while closed).
-    this.lineControls = line.controls;
+    // The root's keys act on the controls drawn now, in draw order
+    // (renderPanelLine is drawn once per render: on top while open, in the
+    // body while closed); the cursor shows only while the screen holds the
+    // keyboard (this.control).
     if (line.kind === "none") return div();
     if (line.kind === "in_terminal") return this.line(line.text, t.muted);
-    const cursor = panelKey({ controls: line.controls, cursor: this.keyCursor, key: "" }).cursor;
-    // The cursor is shown only while the screen itself holds the keyboard.
-    const keys = this.focus.is_focused();
     return v_flex()
       .id("panel-line")
       .gap(4)
       .child(
         h_flex()
           .gap(4)
-          .children(
-            line.controls.map((c, i) =>
-              this.button(`panel-${c.id}`, c.label, (cx) => this.pressPanel(c.id, cx), c.selected, keys && i === cursor),
-            ),
-          ),
+          .children(line.controls.map((c) => this.control(c.id, c.label, c.selected))),
       )
       .when(this.panelState.error !== null, (el) => el.child(this.line(this.panelState.error, t.blocked)));
   }
@@ -502,7 +629,7 @@ export default class MakibaScreen extends View {
     if (!got.handled) return;
     cx.stop_propagation();
     this.keyCursor = got.cursor;
-    if (got.press !== null) this.pressPanel(got.press, cx);
+    if (got.press !== null) this.pressControl(got.press, cx);
     cx.notify();
   }
 
@@ -529,7 +656,7 @@ export default class MakibaScreen extends View {
     const s = this.state;
     const panelOnTop =
       this.panelState.panel.size !== "closed" ? this.renderPanelLine(s.phase === "ok" ? s.view.conversation : null) : null;
-    return v_flex()
+    const root = v_flex()
       .id("root")
       .track_focus(this.focus)
       .tab_index(0)
@@ -560,5 +687,8 @@ export default class MakibaScreen extends View {
       )
       .child(this.renderSettings())
       .child(this.renderBody());
+    // The cursor of the next render is read against the controls drawn now.
+    this.lastControlCount = this.lineControls.length;
+    return root;
   }
 }

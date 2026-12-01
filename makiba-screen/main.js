@@ -106,6 +106,8 @@ export default class MakibaScreen extends View {
     // The panel: closed until the person opens it; panelError is the last
     // failure of a panel press, shown on the panel line.
     this.panel = PANEL_CLOSED;
+    // What the open panel made: {address, pane}; Half/Whole/Close act only on it.
+    this.owned = null;
     this.panelError = null;
     this.panelBusy = false;
     // Counts settings changes: a run started before a change is not drawn after it.
@@ -172,6 +174,7 @@ export default class MakibaScreen extends View {
   // finds it and only moves the input to it).
   dropPanel() {
     this.panel = PANEL_CLOSED;
+    this.owned = null;
     this.panelError = null;
   }
 
@@ -183,9 +186,24 @@ export default class MakibaScreen extends View {
     return findTerminal(listTerminals(), s.view.conversation.name, this.runSettings.on);
   }
 
+  // Whether the open panel still owns what is listed now: the same terminal
+  // address it made the pane for, and that same pane. A replaced secretary,
+  // or the terminal moved to another pane, is not the panel's.
+  owns(address, pane) {
+    const o = this.owned;
+    if (!o || o.address !== address || !pane.ok || pane.pane === null) return false;
+    return o.pane === null || o.pane === pane.pane;
+  }
+
+  // The panel's pane is no longer its own: closed, with no command run.
+  disown() {
+    this.panel = panelStep(this.panel, { type: "gone" });
+    this.owned = null;
+  }
+
   // The person's press on the panel line: open, half, whole or close. The
-  // pane is read before the press; gone is only taken from a successful
-  // listing with no pane, and never in the press that made the pane.
+  // pane is read before the press; an open panel acts only on the terminal
+  // and pane it made, and is taken as closed otherwise.
   pressPanel(id, cx) {
     if (this.panelBusy || checking() || !panelAvailable()) return;
     const terminal = this.panelTerminal();
@@ -198,8 +216,8 @@ export default class MakibaScreen extends View {
       return;
     }
     const before = this.panel;
-    if (before.size !== "closed" && before.made && pane.pane === null) {
-      this.panel = panelStep(before, { type: "gone" });
+    if (before.size !== "closed" && !this.owns(address, pane)) {
+      this.disown();
       this.panelError = null;
       cx.notify();
       return;
@@ -213,16 +231,26 @@ export default class MakibaScreen extends View {
     const after = panelStep(before, event);
     const steps = panelPlan({ before, after, event, address, pane: pane.pane });
     this.panelBusy = true;
+    this.panelError = null;
     const revision = this.revision;
     cx.spawn(async (cx) => {
       try {
-        await runPanel(steps);
+        for (const step of steps) {
+          await runPanel([step]);
+          // Once the pane is made the panel owns it, even if a later step fails.
+          if (step.name === "terminal.keep" && revision === this.revision) {
+            this.panel = after;
+            this.owned = { address, pane: null };
+          }
+        }
         if (revision !== this.revision) return;
-        this.panel = after;
-        this.panelError = null;
         if (event.type === "open" && after.size === "half") {
           const made = findPane(listPanes(), address);
-          if (!made.ok || made.pane === null) this.panelError = "the secretary's pane did not appear";
+          if (made.ok && made.pane !== null) this.owned = { address, pane: made.pane };
+          else this.panelError = "the secretary's pane did not appear";
+        } else if (event.type !== "open") {
+          this.panel = after;
+          if (after.size === "closed") this.owned = null;
         }
       } catch (err) {
         this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
@@ -233,17 +261,18 @@ export default class MakibaScreen extends View {
     });
   }
 
-  // On a new read, a panel the frame made whose pane is no longer listed was
-  // closed by herdr-app's own pane controls.
+  // On a new read, an open panel whose own pane is no longer listed (closed
+  // with herdr-app's own controls, or the secretary replaced) is closed.
   reconcilePanel() {
-    if (this.panel.size === "closed" || !this.panel.made || this.panelBusy) return;
+    if (this.panel.size === "closed" || this.panelBusy) return;
     const terminal = this.panelTerminal();
     if (!terminal || terminal.ok !== true || terminal.found !== true) {
-      this.panel = PANEL_CLOSED;
+      this.disown();
       return;
     }
     const pane = findPane(listPanes(), terminal.address);
-    if (pane.ok && pane.pane === null) this.panel = panelStep(this.panel, { type: "gone" });
+    if (!pane.ok) return;
+    if (!this.owns(terminal.address, pane)) this.disown();
   }
 
   pickMachine(name, cx) {

@@ -142,6 +142,28 @@ export function rangeList(model, ranges, band) {
 }
 
 /**
+ * Where the keys' cursor goes after a press of a range line or the fold,
+ * once the controls are drawn again (the lines and the list change the
+ * controls' order, so the old index could point at another control, e.g.
+ * an "Ask to start"): `{kind: "list"}` (the fold opened the list) aims at
+ * the list's first line; `{kind: "line", id}` (a pick) at the line of the
+ * range shown before, else the first range line. Found nowhere: the first
+ * control, as render() does with a cursor past the controls.
+ * @param {{id: string, inList?: boolean}[]} controls
+ */
+export function pickCursor(controls, aim, cursor) {
+  if (!Array.isArray(controls) || !isPlainObject(aim)) return Number.isInteger(cursor) ? cursor : 0;
+  const find = (ok) => controls.findIndex((c) => isPlainObject(c) && typeof c.id === "string" && ok(c));
+  let at = -1;
+  if (aim.kind === "list") at = find((c) => c.inList === true);
+  else if (aim.kind === "line") {
+    if (isCount(aim.id)) at = find((c) => c.id === `pick:${aim.id}`);
+    if (at < 0) at = find((c) => c.id.startsWith("pick:"));
+  }
+  return at >= 0 ? at : 0;
+}
+
+/**
  * Where the keys' cursor is in the full list: the index among the drawn
  * controls marked inList of the one under the cursor, or null when the
  * cursor is not on a line of the list.

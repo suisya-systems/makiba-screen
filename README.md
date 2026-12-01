@@ -185,9 +185,10 @@ these controls yet, so they show their record names:
     has changed and it is not working, the ordinary line again. Restarting
     the screen or changing a setting forgets it.
 25. Keyboard: Tab, Shift-Tab and Left/Right move the bold border over every
-    button drawn, in order: the panel line, the band's asks, the cards'
-    `answer.discuss`, the ranges' `range.change`. Enter presses the one
-    under it, as a click does.
+    button drawn, top to bottom as drawn: while the panel is open, its line
+    first, then the band's asks; while it is closed, the band's asks, then
+    Open; then the cards' `answer.discuss` and the ranges' `range.change`.
+    Enter presses the one under it, as a click does.
 
 To see the band and a waiting secretary without making the organization
 fail, point **makiba program** for a moment at a stand-in that prints a

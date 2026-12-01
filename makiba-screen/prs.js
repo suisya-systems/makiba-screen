@@ -7,11 +7,17 @@
 // makiba orders the rows (checks failed, running, passed or open, closed
 // outside, merged); they are kept in that order, none sorted or cut. The
 // words of a row are the model's `words`; `title` and `merged_by` are shown
-// as written. What the model sends with no words (the heading `tab.prs`,
-// `merge_state`, `merge_order`, the "also under" words `shared.also` for
-// `projects`, the sentence for an empty list), and any field the frame
-// cannot read, is drawn as a visible mark "not in the model: ...", with its
-// record value where it has one, never dropped.
+// as written.
+//
+// The heading and the sentence for an empty list are the model's
+// `pull_requests_words` (heading, none); a row's merge state, its "also
+// under" line and each merge order entry are the model's
+// `merge_state_words`, `also_words` and the entry's `words` and
+// `landed_words` (Issue #44), drawn as said lines under the row. A field
+// that is null draws nothing. A field that is absent (an older makiba)
+// keeps the visible mark "not in the model: ..." of Issue #30, with its
+// record value where it has one; one the frame cannot read keeps that mark
+// and is marked with its value as well, never dropped.
 //
 // The band is read-only: it has no control and sends nothing.
 
@@ -60,10 +66,45 @@ function orderMark(entry) {
   );
 }
 
+// A words field of a record, looked up as its own property: "absent",
+// "null", "text" (a non-empty string) or "unreadable".
+function wordsOf(record, key) {
+  if (!isPlainObject(record) || !Object.hasOwn(record, key)) return { kind: "absent" };
+  const v = record[key];
+  if (v === null) return { kind: "null" };
+  if (isText(v)) return { kind: "text", text: oneLine(v) };
+  return { kind: "unreadable", value: v };
+}
+
+// A merge order entry: its words (and landed words) as a said line once
+// the model words it; else the marked record values of Issue #30. Null
+// words draw nothing of their own; the landed words are still read.
+function readOrderEntry(entry, said, marks) {
+  const words = wordsOf(entry, "words");
+  if (words.kind !== "text" && words.kind !== "null") {
+    marks.push(orderMark(entry));
+    return;
+  }
+  const landed = wordsOf(entry, "landed_words");
+  const line = [words, landed].filter((w) => w.kind === "text").map((w) => w.text);
+  if (line.length > 0) said.push(line.join(" · "));
+  if (landed.kind === "absent" || landed.kind === "unreadable") {
+    marks.push(`${NOT_IN}merge_order landed_words · landed ${value(entry.landed)}`);
+  }
+  if (landed.kind === "unreadable") marks.push(gap("landed_words", landed.value));
+}
+
 function readRow(row, n) {
   if (!isPlainObject(row)) {
-    return { left: `${NOT_IN}row ${n + 1}`, words: `${NOT_IN}words`, blocked: false, marks: [gap("row", row)] };
+    return {
+      left: `${NOT_IN}row ${n + 1}`,
+      words: `${NOT_IN}words`,
+      blocked: false,
+      said: [],
+      marks: [gap("row", row)],
+    };
   }
+  const said = [];
   const marks = [];
   // A field the frame cannot read keeps its place in the line as a short
   // mark, and its value, as written, in a mark under the row.
@@ -83,30 +124,44 @@ function readRow(row, n) {
   // cannot read is marked with its value, never taken as an ordinary row.
   if (!isText(row.state)) marks.push(gap("state", row.state));
   if (row.ci !== null && !isText(row.ci)) marks.push(gap("ci", row.ci));
-  if (typeof row.merge_state === "string") {
-    marks.push(`${NOT_IN}merge_state words · ${oneLine(row.merge_state)}`);
-  } else if (row.state === "open" || row.merge_state !== null) {
-    marks.push(gap("merge_state", row.merge_state));
+  const stateWords = wordsOf(row, "merge_state_words");
+  if (stateWords.kind === "text") {
+    said.push(stateWords.text);
+  } else if (stateWords.kind !== "null") {
+    if (typeof row.merge_state === "string") {
+      marks.push(`${NOT_IN}merge_state words · ${oneLine(row.merge_state)}`);
+    } else if (row.state === "open" || row.merge_state !== null) {
+      marks.push(gap("merge_state", row.merge_state));
+    }
+    if (stateWords.kind === "unreadable") marks.push(gap("merge_state_words", stateWords.value));
   }
   if (Array.isArray(row.merge_order)) {
-    for (const entry of row.merge_order) marks.push(orderMark(entry));
+    for (const entry of row.merge_order) readOrderEntry(entry, said, marks);
   } else {
     marks.push(gap("merge_order", row.merge_order));
   }
+  const also = wordsOf(row, "also_words");
+  if (also.kind === "text") said.push(also.text);
   if (Array.isArray(row.projects)) {
-    if (row.projects.length > 0) marks.push(`${NOT_IN}shared.also · ${row.projects.map(value).join(", ")}`);
+    if (row.projects.length > 0 && (also.kind === "absent" || also.kind === "unreadable")) {
+      marks.push(`${NOT_IN}shared.also · ${row.projects.map(value).join(", ")}`);
+    }
   } else {
     marks.push(gap("projects", row.projects));
   }
+  if (also.kind === "unreadable") marks.push(gap("also_words", also.value));
 
-  return { left: `${ref} · ${title}`, words, blocked: row.ci === "failed" && row.state === "open", marks };
+  return { left: `${ref} · ${title}`, words, blocked: row.ci === "failed" && row.state === "open", said, marks };
 }
 
 /**
  * The pull requests band (model.pull_requests): a heading with the count,
  * one row per entry in the model's order, and a sentence for an empty list.
- * @returns {{ok: true, count: number, heading: string, empty: string|null,
- *   rows: {left: string, words: string, blocked: boolean, marks: string[]}[]}
+ * headingMark and emptyMark say the heading or the sentence is a mark of a
+ * gap; marks are the band's own marks (an unreadable pull_requests_words).
+ * @returns {{ok: true, count: number, heading: string, headingMark: boolean,
+ *   empty: string|null, emptyMark: boolean, marks: string[],
+ *   rows: {left: string, words: string, blocked: boolean, said: string[], marks: string[]}[]}
  *   | {ok: false, error: string}}
  */
 export function readPullRequests(model) {
@@ -114,11 +169,33 @@ export function readPullRequests(model) {
   if (list === undefined) return { ok: false, error: "the pull requests are absent from the answer" };
   if (!Array.isArray(list)) return { ok: false, error: "the pull requests are not a list" };
   const rows = list.map(readRow);
+  const marks = [];
+  // The heading (tab.prs) is never left out: one that is null, absent or
+  // unreadable keeps the mark of #30, and an unreadable value is marked.
+  const words = Object.hasOwn(model, "pull_requests_words") ? model.pull_requests_words : undefined;
+  if (words !== undefined && !isPlainObject(words)) marks.push(gap("pull_requests_words", words));
+  const heading = wordsOf(words, "heading");
+  if (heading.kind === "unreadable") marks.push(gap("pull_requests_words heading", heading.value));
+  let empty = null;
+  let emptyMark = false;
+  if (rows.length === 0) {
+    const none = wordsOf(words, "none");
+    if (none.kind === "text") {
+      empty = none.text;
+    } else {
+      empty = `${NOT_IN}words for no pull requests · pull_requests has 0 rows`;
+      emptyMark = true;
+      if (none.kind === "unreadable") marks.push(gap("pull_requests_words none", none.value));
+    }
+  }
   return {
     ok: true,
     count: rows.length,
-    heading: `${NOT_IN}tab.prs · ${rows.length}`,
-    empty: rows.length === 0 ? `${NOT_IN}words for no pull requests · pull_requests has 0 rows` : null,
+    heading: heading.kind === "text" ? `${heading.text} · ${rows.length}` : `${NOT_IN}tab.prs · ${rows.length}`,
+    headingMark: heading.kind !== "text",
+    empty,
+    emptyMark,
+    marks,
     rows,
   };
 }

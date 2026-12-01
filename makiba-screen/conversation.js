@@ -19,7 +19,10 @@
 import { SECRETARY_STATES } from "./frame.js";
 
 /** The herdr-app commands the panel may run, and no other. */
-export const PANEL_COMMANDS = Object.freeze(["terminal.park", "terminal.keep", "pane.focus", "pane.zoom"]);
+export const PANEL_COMMANDS = Object.freeze(["terminal.park", "terminal.keep", "pane.focus", "pane.resize"]);
+
+/** How tall the screen stays, in logical px, while the panel is Whole: its panel line stays reachable. */
+export const KEEP_PX = 120;
 
 /** The panel before the person opens it. */
 export const PANEL_CLOSED = Object.freeze({ size: "closed", made: false });
@@ -154,11 +157,12 @@ export function panelStep(state, event) {
  * The herdr-app commands for one press: names from PANEL_COMMANDS only.
  * `pane` is the secretary's pane: on open its own pane, if it has one (then
  * open parks it first, and the view keeps the terminal once the pane is
- * gone, see openTick); on Half/Whole the pane below the screen. Close parks
+ * gone, see openTick); on Half/Whole the pane below the screen, resized by
+ * sizePlan with the screen's height and what Whole moved. Close parks
  * the terminal: its pane goes, it keeps running.
  * @returns {{name: string, args: object}[]}
  */
-export function panelPlan({ before, after, event, address, pane }) {
+export function panelPlan({ before, after, event, address, pane, screenHeight, moved }) {
   if (!isAddress(address)) return [];
   const type = event && event.type;
   const hasPane = isId(pane);
@@ -168,18 +172,36 @@ export function panelPlan({ before, after, event, address, pane }) {
     }
     return [];
   }
-  if (type === "size") {
-    // pane.zoom toggles the whole size.
-    if (before.size !== after.size && before.size !== "closed" && after.size !== "closed" && hasPane) {
-      return [{ name: "pane.zoom", args: { pane } }];
-    }
-    return [];
-  }
+  if (type === "size") return sizePlan({ from: before.size, to: after.size, pane, screenHeight, moved }).steps;
   if (type === "close") {
     if (before.size !== "closed" && before.made) return [{ name: "terminal.park", args: { terminal: address } }];
     return [];
   }
   return [];
+}
+
+/**
+ * Half and Whole move the border between the screen and the secretary's
+ * pane below it (pane.resize moves the nearest border along that axis by
+ * px, as a drag would). Whole moves it up by the screen's height less
+ * KEEP_PX, so the screen and its panel line stay on screen; Half moves it
+ * back down by what Whole moved. A zoom is never used: it hides the screen.
+ * @param {{from: string, to: string, pane: string|number|null, screenHeight: number|null, moved: number}} a
+ * @returns {{ok: boolean, steps: {name: string, args: object}[], moved: number, error?: string}}
+ */
+export function sizePlan({ from, to, pane, screenHeight, moved }) {
+  const was = Number.isInteger(moved) && moved > 0 ? moved : 0;
+  if (from === to || from === "closed" || to === "closed" || !isId(pane)) return { ok: true, steps: [], moved: was };
+  if (to === "half") {
+    if (was === 0) return { ok: true, steps: [], moved: 0 };
+    return { ok: true, steps: [{ name: "pane.resize", args: { direction: "down", pane, px: was } }], moved: 0 };
+  }
+  if (!(typeof screenHeight === "number" && Number.isFinite(screenHeight) && screenHeight > 0)) {
+    return { ok: false, steps: [], moved: was, error: "the screen's height is not known yet" };
+  }
+  const px = Math.floor(screenHeight) - KEEP_PX;
+  if (px <= 0) return { ok: false, steps: [], moved: was, error: "the screen is already small" };
+  return { ok: true, steps: [{ name: "pane.resize", args: { direction: "up", pane, px } }], moved: was + px };
 }
 
 /** Keep the secretary's terminal right below the screen's pane. */

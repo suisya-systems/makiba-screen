@@ -12,9 +12,9 @@ the secretary's own pane (if it has one) is parked and the terminal is kept
 below the screen; when the panel closes, the terminal is parked again and
 keeps running. Only the person opens it. To do so the screen runs only four
 herdr-app layout commands, all on the secretary's terminal or its pane:
-`terminal.park`, `terminal.keep`, `pane.focus` and `pane.zoom`. It never
-splits or closes a pane, never kills a terminal, and never sends or types
-keys.
+`terminal.park`, `terminal.keep`, `pane.focus` and `pane.resize`. It never
+splits, closes or zooms a pane, never kills a terminal, and never sends or
+types keys.
 
 ## Layout
 
@@ -111,8 +111,14 @@ machine **makiba** picked (Install step 6):
     looks, the line shows "the secretary's own pane did not go after 8
     looks" or "the secretary's pane did not appear after 8 looks" and runs
     nothing more.
-13. Whole fills the tab with the secretary's pane (`pane.zoom {pane}`);
-    Half brings it back.
+13. Whole moves the border between the screen and the secretary's pane up
+    (`pane.resize {direction: "up", pane, px}`, px = the screen's height
+    less 120): the secretary fills nearly all of the tab, and the screen
+    stays about 120 px tall with Half, Whole and Close at its top, so there
+    is always a way back. Half moves the border back down by the same px
+    (`pane.resize {direction: "down", pane, px}`). Nothing is zoomed. Before
+    the screen has reported its height, or when it is already that small,
+    Whole runs nothing and the line says why.
 14. Escape in the secretary's pane goes to the terminal (it interrupts the
     secretary's turn) and never closes the pane.
 15. Keyboard only: open the panel, move the focus back to the screen with

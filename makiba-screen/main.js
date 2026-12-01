@@ -11,13 +11,13 @@
 //
 // The conversation panel (Issue #1): on the person's press only, it runs
 // herdr-app's layout commands (conversation.js PANEL_COMMANDS: terminal.park,
-// terminal.keep, pane.focus, pane.zoom) to show the secretary's terminal
+// terminal.keep, pane.focus, pane.resize) to show the secretary's terminal
 // right below the screen's pane; the secretary has no tab of its own. Close
 // parks it (it keeps running). Nothing opens the panel by itself, and the
 // frame handles no key of that pane.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
-import { exec, machines, theme, checking, run, terminals, panes } from "herdr";
+import { exec, machines, theme, checking, run, terminals, panes, settings } from "herdr";
 import {
   EXPECTED_INTERFACE,
   parsePrefix,
@@ -35,6 +35,7 @@ import {
   OPEN_LOOK_MS,
   panelStep,
   panelPlan,
+  sizePlan,
   keepPlan,
   focusPlan,
   panelLine,
@@ -52,6 +53,17 @@ async function runPanel(steps) {
   for (const step of steps) {
     if (!PANEL_COMMANDS.includes(step.name)) throw new Error(`not a panel command: ${step.name}`);
     await run(step.name, step.args);
+  }
+}
+
+// The person's app zoom: size reports are window px, divided by it to give
+// the px of zoom 1 that pane.resize and KEEP_PX use.
+function appZoom() {
+  try {
+    const z = Number(settings().zoom);
+    return Number.isFinite(z) && z > 0 ? z : 1;
+  } catch {
+    return 1;
   }
 }
 
@@ -111,6 +123,10 @@ export default class MakibaScreen extends View {
     this.panel = PANEL_CLOSED;
     // What the open panel made: {address, pane}; Half/Whole/Close act only on it.
     this.owned = null;
+    // How far Whole moved the border up (px), for Half to move it back.
+    this.moved = 0;
+    // The screen's height at zoom 1 (the root's on_size_change over the app zoom), for Whole.
+    this.screenHeight = null;
     this.panelError = null;
     this.panelBusy = false;
     // An open that waits for park and keep to finish (followOpen).
@@ -185,6 +201,7 @@ export default class MakibaScreen extends View {
   dropPanel() {
     this.panel = PANEL_CLOSED;
     this.owned = null;
+    this.moved = 0;
     this.panelError = null;
     // An open still under way is dropped too: its later steps and ticks see
     // the new epoch and stop.
@@ -215,6 +232,7 @@ export default class MakibaScreen extends View {
   disown() {
     this.panel = panelStep(this.panel, { type: "gone" });
     this.owned = null;
+    this.moved = 0;
   }
 
   // Runs steps one by one, stopping before any step once the settings have
@@ -265,7 +283,22 @@ export default class MakibaScreen extends View {
       }
       pane = own.pane;
     }
-    const steps = panelPlan({ before, after, event, address, pane });
+    let sized = null;
+    if (event.type === "size") {
+      sized = sizePlan({ from: before.size, to: after.size, pane, screenHeight: this.screenHeight, moved: this.moved });
+      if (!sized.ok) {
+        this.panelError = sized.error;
+        cx.notify();
+        return;
+      }
+      if (sized.steps.length === 0) {
+        this.panel = after;
+        this.moved = sized.moved;
+        cx.notify();
+        return;
+      }
+    }
+    const steps = sized ? sized.steps : panelPlan({ before, after, event, address, pane });
     if (steps.length === 0) return;
     this.panelBusy = true;
     this.panelError = null;
@@ -279,11 +312,16 @@ export default class MakibaScreen extends View {
         if (event.type === "open") {
           const stage = pane === null ? "keeping" : "parking";
           this.openWait = { address, stage, looks: 0, revision, after, epoch };
+          this.moved = 0;
           waiting = true;
           return;
         }
         this.panel = after;
-        if (after.size === "closed") this.owned = null;
+        if (sized) this.moved = sized.moved;
+        if (after.size === "closed") {
+          this.owned = null;
+          this.moved = 0;
+        }
       } catch (err) {
         this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
       } finally {
@@ -420,7 +458,7 @@ export default class MakibaScreen extends View {
       .gap(8)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band)))
       .child(this.renderSecretaryLine(view.secretary))
-      .child(this.renderPanelLine(view.conversation))
+      .when(this.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
       .child(v_flex().gap(4).children(top))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
@@ -484,13 +522,23 @@ export default class MakibaScreen extends View {
 
   render(_cx) {
     const t = theme();
+    // While the panel is open its line (Half, Whole, Close) is drawn first,
+    // so it stays on screen when Whole leaves the screen KEEP_PX tall.
+    const s = this.state;
+    const panelOnTop = this.panel.size !== "closed" && s.phase === "ok" ? this.renderPanelLine(s.view.conversation) : null;
     return v_flex()
+      .id("root")
+      .on_size_change((size, cx) => {
+        this.screenHeight = size && typeof size.height === "number" ? size.height / appZoom() : null;
+        cx.notify();
+      })
       .size_full()
       .p(8)
       .gap(8)
       .bg(t.surface)
       .text_color(t.foreground)
       .overflow_y_scrollbar()
+      .when(panelOnTop !== null, (el) => el.child(panelOnTop))
       .child(
         h_flex()
           .gap(8)

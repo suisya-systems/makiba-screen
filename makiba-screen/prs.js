@@ -39,7 +39,12 @@ function value(v) {
   return v === undefined ? "(absent)" : oneLine(typeof v === "string" ? v : JSON.stringify(v));
 }
 
-const ORDER_KEYS = ["after", "number", "by", "landed", "reason"];
+// The mark of a field the frame cannot read, with its value as written.
+function gap(field, v) {
+  return `${NOT_IN}${field} · ${value(v)}`;
+}
+
+const ORDER_KEYS =["after", "number", "by", "landed", "reason"];
 
 // A merge order entry's record values, marked; every key beyond the five
 // named ones (event_id, and any the model adds) is carried as written.
@@ -57,35 +62,42 @@ function orderMark(entry) {
 
 function readRow(row, n) {
   if (!isPlainObject(row)) {
-    return { left: `${NOT_IN}row ${n + 1}`, words: `${NOT_IN}words`, blocked: false, marks: [] };
+    return { left: `${NOT_IN}row ${n + 1}`, words: `${NOT_IN}words`, blocked: false, marks: [gap("row", row)] };
   }
-  const ref = isText(row.ref) ? oneLine(row.ref) : `${NOT_IN}ref`;
-  const title = typeof row.title === "string" ? oneLine(row.title) : `${NOT_IN}title`;
-  const merged = row.state === "merged";
-  let words = isText(row.words) ? oneLine(row.words) : `${NOT_IN}words`;
-  if (merged && typeof row.merged_by === "string") words += ` · ${oneLine(row.merged_by)}`;
-
   const marks = [];
+  // A field the frame cannot read keeps its place in the line as a short
+  // mark, and its value, as written, in a mark under the row.
+  const ref = isText(row.ref) ? oneLine(row.ref) : `${NOT_IN}ref`;
+  if (!isText(row.ref)) marks.push(gap("ref", row.ref));
+  const title = typeof row.title === "string" ? oneLine(row.title) : `${NOT_IN}title`;
+  if (typeof row.title !== "string") marks.push(gap("title", row.title));
+  let words = isText(row.words) ? oneLine(row.words) : `${NOT_IN}words`;
+  if (!isText(row.words)) marks.push(gap("words", row.words));
+  // merged_by follows the words of a merged row; any other merged_by that
+  // is not null (an unreadable state, a non-merged row) is a mark.
+  const merged = row.state === "merged";
+  if (merged && typeof row.merged_by === "string") words += ` · ${oneLine(row.merged_by)}`;
+  else if (merged || row.merged_by !== null) marks.push(gap("merged_by", row.merged_by));
+
   // state and ci choose the colour and the merged_by suffix; one the frame
   // cannot read is marked with its value, never taken as an ordinary row.
-  if (!isText(row.state)) marks.push(`${NOT_IN}state · ${value(row.state)}`);
-  if (row.ci !== null && !isText(row.ci)) marks.push(`${NOT_IN}ci · ${value(row.ci)}`);
+  if (!isText(row.state)) marks.push(gap("state", row.state));
+  if (row.ci !== null && !isText(row.ci)) marks.push(gap("ci", row.ci));
   if (typeof row.merge_state === "string") {
     marks.push(`${NOT_IN}merge_state words · ${oneLine(row.merge_state)}`);
   } else if (row.state === "open" || row.merge_state !== null) {
-    marks.push(`${NOT_IN}merge_state`);
+    marks.push(gap("merge_state", row.merge_state));
   }
   if (Array.isArray(row.merge_order)) {
     for (const entry of row.merge_order) marks.push(orderMark(entry));
   } else {
-    marks.push(`${NOT_IN}merge_order`);
+    marks.push(gap("merge_order", row.merge_order));
   }
   if (Array.isArray(row.projects)) {
     if (row.projects.length > 0) marks.push(`${NOT_IN}shared.also · ${row.projects.map(value).join(", ")}`);
   } else {
-    marks.push(`${NOT_IN}projects`);
+    marks.push(gap("projects", row.projects));
   }
-  if (merged && typeof row.merged_by !== "string") marks.push(`${NOT_IN}merged_by`);
 
   return { left: `${ref} · ${title}`, words, blocked: row.ci === "failed" && row.state === "open", marks };
 }

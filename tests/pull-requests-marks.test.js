@@ -36,6 +36,42 @@ test("an unreadable state or ci is a mark with its value, not an ordinary row", 
   );
 });
 
+test("merged_by is never lost: an unreadable state keeps it in a mark", () => {
+  const m = fresh();
+  m.pull_requests[3] = { ...m.pull_requests[3], state: null, merged_by: "alice" };
+  const r = readPullRequests(m).rows[3];
+  assert.ok(r.marks.includes(`${NOT_IN}merged_by · alice`), r.marks.join(" | "));
+  assert.ok(r.marks.includes(`${NOT_IN}state · null`), r.marks.join(" | "));
+  const recorded = readPullRequests(fresh()).rows;
+  assert.ok(recorded.every((row) => !row.marks.some((mk) => mk.startsWith(`${NOT_IN}merged_by`))));
+});
+
+test("every unreadable field's mark carries its value", () => {
+  const m = fresh();
+  m.pull_requests[0] = {
+    ...m.pull_requests[0],
+    ref: 1173,
+    title: { t: 1 },
+    words: ["checks"],
+    merge_state: { s: "ready" },
+    merge_order: { after: "issue" },
+    projects: "loom",
+  };
+  const marks = readPullRequests(m).rows[0].marks;
+  for (const want of [
+    "ref · 1173",
+    'title · {"t":1}',
+    'words · ["checks"]',
+    'merge_state · {"s":"ready"}',
+    'merge_order · {"after":"issue"}',
+    "projects · loom",
+  ]) {
+    assert.ok(marks.includes(NOT_IN + want), `${want} in ${marks.join(" | ")}`);
+  }
+  m.pull_requests[1] = 7;
+  assert.ok(readPullRequests(m).rows[1].marks.includes(`${NOT_IN}row · 7`));
+});
+
 test("an unreadable list is drawn as a mark", () => {
   const theme = { blocked: "blocked" };
   const screen = { line: (text, color) => ({ text, color }) };

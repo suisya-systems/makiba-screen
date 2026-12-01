@@ -225,8 +225,8 @@ test("main.js draws the cards and rows and routes every press through controlAct
   assert.match(src, /sentAfterRead\(this\.sent, cards\.conv\)/);
   const changed = src.slice(src.indexOf("settingsChanged(cx) {"));
   const body = changed.slice(0, changed.indexOf("\n  }\n"));
-  for (const memory of ["this.sendShown = null", "this.sent = null", "this.discussing = []"]) {
+  for (const memory of ['sendReduce(this.sendState, { type: "settings_changed" })', "this.sent = null", "this.discussing = []"]) {
     assert.ok(body.includes(memory), `a settings change clears ${memory}`);
   }
-  assert.ok(!/\b(exec|run)\([^)]*send/.test(src), "no send is run");
+  assert.ok(!/\bexec\(/.test(src), "main.js runs no program itself (sends go through send.js's sender)");
 });

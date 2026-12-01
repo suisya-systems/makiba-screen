@@ -3,8 +3,10 @@
 // Plain JavaScript with no herdr-app import, so it runs under node (see
 // tests/answer.test.js). The view (main.js) imports it.
 //
-// The screen is read-only: the only verb run is `makiba screen model`, its
-// argument vector is a constant, and no shell line is ever built.
+// The screen is read-only: the verb it reads is `makiba screen model`, with a
+// constant argument vector. The one exception (Issue #17, send.js) is a
+// person's press that sends a fixed line with `makiba send secretary`,
+// planned by planVerb below. No shell line is ever built.
 
 /** The version of the model's shape this screen reads (makiba screen::INTERFACE). */
 export const EXPECTED_INTERFACE = 2;
@@ -64,6 +66,17 @@ export function parsePrefix(text) {
  * @returns {{ok: true, run: {program: string, args: string[], on: string|null}} | {ok: false, error: string}}
  */
 export function planRun(settings) {
+  return planVerb(settings, MODEL_ARGS);
+}
+
+/**
+ * Plan a run of the makiba program with the given verb arguments, through
+ * the prefix and on the machine the person set (the way to the base).
+ * @param {{program: string, on: string|null, prefix: string[]}} settings
+ * @param {string[]} verbArgs the arguments after the makiba program
+ * @returns {{ok: true, run: {program: string, args: string[], on: string|null}} | {ok: false, error: string}}
+ */
+export function planVerb(settings, verbArgs) {
   const s = settings || {};
   const program = typeof s.program === "string" ? s.program.trim() : "";
   if (program === "") {
@@ -80,12 +93,15 @@ export function planRun(settings) {
   if (on !== null && (typeof on !== "string" || on === "")) {
     return { ok: false, error: "the machine must be a non-empty name or this computer" };
   }
+  if (!Array.isArray(verbArgs) || !verbArgs.every((a) => typeof a === "string" && a !== "")) {
+    return { ok: false, error: "the verb arguments must be non-empty strings" };
+  }
   if (prefix.length === 0) {
-    return { ok: true, run: { program, args: [...MODEL_ARGS], on } };
+    return { ok: true, run: { program, args: [...verbArgs], on } };
   }
   return {
     ok: true,
-    run: { program: prefix[0], args: [...prefix.slice(1), program, ...MODEL_ARGS], on },
+    run: { program: prefix[0], args: [...prefix.slice(1), program, ...verbArgs], on },
   };
 }
 

@@ -3,8 +3,20 @@
 The person's screen for makiba: a herdr-app mod that runs the read-only verb
 `makiba screen model` and draws the JSON it returns.
 
-The screen is read-only. It runs only `makiba screen model` with a constant
-argument vector, never builds a shell line, and never types into a terminal.
+The screen is read-only, except that a press by the person may send a fixed
+line with `makiba send secretary`. It reads with `makiba screen model`, with
+a constant argument vector. When the person presses (click, Enter or Space)
+one of four controls, "Ask the secretary to look" (`act.ask_look`),
+"Discuss it first" (`answer.discuss`), "Ask to change it" (`range.change`)
+or the ready part's "Ask to start", it runs `makiba send secretary <line>`
+once. The line is a fixed template holding only a checked task id,
+OWNER/NAME#N or number: "Please look at <task id>.", "Please take up
+<OWNER/NAME>#<N>.", "Question <n>:" or "About approved work #<n>:". The
+argument vector is the makiba program (through the same prefix and machine
+as `makiba screen model`), then `send` and `secretary`, then the line as
+one argument. It runs no other makiba verb that changes state, never sends
+anything without a press (not on Refresh, the timer, focus or another key),
+never builds a shell line, and never types into a terminal.
 
 The conversation panel shows the secretary's terminal right below the
 screen's pane. The secretary has no tab of its own: when the panel opens,
@@ -33,14 +45,18 @@ types keys.
     (`panelReduce`: events in, state and commands out), plain JavaScript
     tested under node. `main.js` only reads herdr-app and runs the commands.
   - `cards.js` — the answer cards (`model.answers.entries`), the range rows
-    (`model.ranges`), the fixed `makiba send secretary` lines an ask shows
-    (a task id or OWNER/NAME#N only, never record text), and the screen's
-    Sent and Discussing memories, plain JavaScript tested under node.
+    (`model.ranges`), the fixed messages the four controls send (a task id,
+    OWNER/NAME#N or a number only, never record text), the model's words
+    for them, and the screen's Sent and Discussing memories, plain
+    JavaScript tested under node.
   - `ready.js` — the ready part (`model.ready`): its rows in the model's
-    order, each with an "Ask to start" button that only shows the fixed
-    line `cards.js` builds, plain JavaScript tested under node.
+    order, each with an "Ask to start" button whose message `cards.js`
+    builds, plain JavaScript tested under node.
+  - `send.js` — sending on a press: the message re-checked against the four
+    templates, the argument vector of `makiba send secretary`, one run per
+    press, and what is shown after it, plain JavaScript tested under node.
 - `tests/` — `node --test` tests of `answer.js`, `frame.js`,
-  `conversation.js`, `cards.js` and `ready.js`, with fixtures.
+  `conversation.js`, `cards.js`, `ready.js` and `send.js`, with fixtures.
 
 ## Install
 
@@ -196,29 +212,31 @@ machine **makiba** picked (Install steps 4 and 7):
 19. No other terminal is ever shown, and nothing is typed into the
     secretary's terminal.
 
-Answer cards and range rows (Issue #6). The model carries no words for
-these controls yet, so they show their record names:
+Answer cards and range rows (Issue #6). Where the model carries no words
+for these controls (a makiba older than makiba #1175), they show their
+record names:
 
 20. Each escalated entry is a card under the secretary's line: its heading
     (bold), its question, and one button `answer.discuss`. A long question
     scrolls inside its box (about 96 px high); the heading and the button
     stay. No `makiba answer` line is drawn.
-21. `answer.discuss` opens the conversation panel at half, like Open; the
-    card then shows `answer.discussing`. The mark goes when the panel is
+21. `answer.discuss` opens the conversation panel at half, like Open, and
+    sends "Question <entry id>:" to the secretary (see 30); the card then
+    shows `answer.discussing`. The mark goes when the panel is
     closed (Close, or its pane closed or moved with herdr-app's controls)
     and, at a Refresh, when the entry is no longer listed. With the panel
     already open, the press keeps the panel as it is and marks the card.
     With no secretary's terminal to show, nothing opens and nothing is
-    marked.
+    marked; the line is still sent.
 22. Each range is one row: "Approved work #N · <state> · <budget>", with a
     button `range.change` on a range that has not ended. It opens the
-    panel at half, like Open, and marks nothing.
+    panel at half, like Open, marks nothing, and sends "About approved
+    work #<N>:" to the secretary (see 30).
 23. A band row of a task (the row has a task id) has a button
-    `act.ask_look`. Pressing it opens nothing and runs nothing; under the
-    secretary's line the screen shows "Type this in a shell:" and
-    `makiba send secretary 'Please look at <task id>.'`. A band row with no
-    task id (a fault of the whole organization) has no button.
-24. After that press the secretary's line reads "Secretary:
+    `act.ask_look`. Pressing it opens nothing and sends "Please look at
+    <task id>." to the secretary (see 30). A band row with no task id (a
+    fault of the whole organization) has no button.
+24. After a send that went through, the secretary's line reads "Secretary:
     conv.sent_only"; after a Refresh that finds the secretary working,
     "Secretary: conv.sent"; after a Refresh where the secretary's state
     has changed and it is not working, the ordinary line again. Restarting
@@ -239,15 +257,14 @@ The ready part (Issue #15):
     320 px high); under it, the model's words for the entries not listed
     (for example "52 more entries not listed"). `ready — not drawn yet` is
     no longer in the list of parts.
-27. Pressing "Ask to start" opens nothing and runs nothing; the screen
-    scrolls up to the secretary's line and shows "Type this in a shell:"
-    and `makiba send secretary 'Please take up <OWNER/NAME>#<N>.'` for that
-    row, and the secretary's line reads "Secretary: conv.sent_only" as
-    after an ask (24).
+27. Pressing "Ask to start" opens nothing; it sends "Please take up
+    <OWNER/NAME>#<N>." for that row to the secretary (see 30), the screen
+    scrolls up to the secretary's line, and after the send the secretary's
+    line reads "Secretary: conv.sent_only" as after an ask (24).
 28. Keyboard: the ready buttons come last in the order of 25, after the
     ranges' `range.change`, top to bottom. Shift-Tab from the first
     control reaches the last ready row: the rows' box scrolls so that row
-    and its bold border are in view, and Enter on it shows its line as in
+    and its bold border are in view, and Enter on it sends its line as in
     27. Tab and Left/Right through the rows keep the bordered row in view
     inside the box. The screen itself does not follow the cursor: with the
     box scrolled out of the screen, scroll the screen to see it.
@@ -276,6 +293,33 @@ A range row's project and Issues (Issue #16):
     the ref itself is missing), and the other Issues and ranges are drawn
     as usual; "Ranges unreadable" never appears for one bad Issue.
 
+Sending to the secretary (Issue #17), with the real `makiba` program and
+the base running:
+
+30. Each press of `act.ask_look`, `answer.discuss`, `range.change` or "Ask
+    to start" (click, Enter or Space on the bordered one) sends exactly one
+    message, which the secretary receives once (see it in the secretary's
+    terminal, or in the conversation panel): "Please look at <task id>.",
+    "Question <entry id>:", "About approved work #<N>:" or "Please take up
+    <OWNER/NAME>#<N>.". Pressing twice sends twice.
+31. Under the secretary's line the screen then shows what was sent: the
+    model's words ("Sent: <the message>") or, with a makiba older than
+    makiba #1175, `conv.sent_text: <the message>`. The text matches what
+    the secretary received.
+32. With a program that fails (point **makiba program** for a moment at an
+    executable that exits 1, for example a file holding `#!/bin/sh` and
+    `exit 1`, or at a path that does not exist), a press shows "Not sent:
+    <the message>" (or `conv.send_failed: <the message>`) in the blocked
+    colour, and the secretary receives nothing. Set the program back
+    afterwards.
+33. Refresh, Tab, Shift-Tab, Left/Right, moving onto the screen with
+    `pane.go`, waiting (the timer) and `herdr-app check` send nothing: the
+    secretary receives a message only after a press.
+34. With makiba #1175's words, the buttons read the model's words in place
+    of `answer.discuss`, `answer.discussing` and `range.change`, and the
+    secretary's line reads them in place of `conv.sent_only` and
+    `conv.sent`.
+
 To see the band and a waiting secretary without making the organization
 fail, point **makiba program** for a moment at a stand-in that prints a
 recorded answer, for example an executable file `/abs/path/stand-in` holding
@@ -288,7 +332,10 @@ cat /abs/path/makiba-screen/tests/fixtures/model-interface-2-org-fault.json
 (the fixture is real output of makiba's screen model with one fault of the
 whole organization and the secretary waiting for input). For the cards, the
 range rows and the ready part (20–29), let the stand-in print
-`tests/fixtures/model-interface-2-answers-ranges.json` instead. Set the
+`tests/fixtures/model-interface-2-answers-ranges.json` instead. With the
+stand-in, a press runs `stand-in send secretary <line>`, which prints the
+fixture and exits 0, so the screen shows the line as sent while nothing
+reaches the secretary: check 30 and 31 with the real program. Set the
 program back to the absolute path of `makiba` afterwards.
 
 ## Checks

@@ -4,14 +4,16 @@
 // tests/cards.test.js). main.js draws what cardsView() returns and keeps the
 // screen's two memories (Sent and Discussing) with the functions below.
 //
-// The screen is read-only: a press on "Ask the secretary to look" or "Ask to
-// start" only shows a fixed `makiba send secretary` line to type, built here
-// from a constant template and one checked token (a task id or
-// OWNER/NAME#N), never from the model's text. "Discuss it first" and "Ask to
-// change it" open the conversation panel through conversation.js's open
-// event; nothing is typed into any terminal.
+// The screen is read-only, except that a press by the person on "Ask the
+// secretary to look", "Discuss it first", "Ask to change it" or "Ask to
+// start" sends one fixed message with `makiba send secretary` (Issue #17,
+// send.js). Each message is built here from a constant template and one
+// checked token (a task id, OWNER/NAME#N or a number), never from the
+// model's text. "Discuss it first" and "Ask to change it" also open the
+// conversation panel through conversation.js's open event; nothing is typed
+// into any terminal.
 //
-// The model carries no word for these controls yet: each is shown by its
+// Where the model carries no word for these controls, each is shown by its
 // record name, as the panel shows conv.open (makiba screen.md 11).
 
 /** The model parts this module draws (frame.js draws band and conv). */
@@ -99,7 +101,10 @@ function readItems(g) {
 /**
  * The range rows (model.ranges): one row each; an ended range offers no change.
  * Each row names its project and the first Issues inside it (Issue #16).
+ * The button's words are the model's (ranges[].change.words), else the
+ * record name.
  * @returns {{ok: true, rows: {id: number, heading: string, status: string, text: string, change: boolean,
+ *     changeWords: string,
  *     project: string, items: {ref: string|null, title: string|null, words: string|null, text: string,
  *     unreadable: boolean}[], more: number,
  *     moreWords: string|null}[]}
@@ -131,6 +136,7 @@ export function readRanges(model) {
       status: g.status,
       text,
       change: g.status !== "ended",
+      changeWords: controlWords(g.change, "range.change") ?? CARD_WORDS.change,
       project: g.project,
       items: issues.items,
       more: issues.more,
@@ -148,46 +154,142 @@ function isRepo(v) {
   return typeof v === "string" && v.length <= TOKEN_CAP && REPO.test(v);
 }
 
-// The one place a line is formatted: the token is checked again here.
-function formatLine(verb, token) {
-  if (verb === "look" && isTaskId(token)) return `makiba send secretary 'Please look at ${token}.'`;
-  if (verb === "take") {
-    const i = token.lastIndexOf("#");
-    const repo = token.slice(0, i);
-    const n = token.slice(i + 1);
-    if (i > 0 && isRepo(repo) && /^[1-9][0-9]{0,9}$/.test(n)) return `makiba send secretary 'Please take up ${repo}#${n}.'`;
-  }
-  return null;
+const NUMBER = /^[1-9][0-9]{0,9}$/;
+
+function isNumberToken(v) {
+  return typeof v === "string" && NUMBER.test(v);
 }
 
 /**
- * The line "Ask the secretary to look" shows for a band row: only a row
+ * The one place a message to the secretary is formatted (Issue #17): a
+ * fixed template and one token, checked again here; null when the token
+ * fails its check. No text of the model ever enters a message.
+ *   look:     "Please look at {task id}."
+ *   take:     "Please take up {OWNER/NAME}#{N}."
+ *   question: "Question {n}:"              (answer.discuss)
+ *   range:    "About approved work #{n}:"  (range.change)
+ * @returns {string|null}
+ */
+export function formatMessage(kind, token) {
+  if (kind === "look" && isTaskId(token)) return `Please look at ${token}.`;
+  if (kind === "take" && typeof token === "string") {
+    const i = token.lastIndexOf("#");
+    const repo = token.slice(0, i);
+    const n = token.slice(i + 1);
+    if (i > 0 && isRepo(repo) && isNumberToken(n)) return `Please take up ${repo}#${n}.`;
+  }
+  const n = Number.isInteger(token) ? String(token) : null;
+  if (kind === "question" && isNumberToken(n)) return `Question ${n}:`;
+  if (kind === "range" && isNumberToken(n)) return `About approved work #${n}:`;
+  return null;
+}
+
+// The shell form of a message (the lines the model and older screens show).
+function formatLine(kind, token) {
+  const message = formatMessage(kind, token);
+  return message === null ? null : `makiba send secretary '${message}'`;
+}
+
+function askLookToken(row) {
+  if (!isPlainObject(row) || !Array.isArray(row.controls)) return null;
+  if (!row.controls.some((c) => isPlainObject(c) && c.key === "act.ask_look")) return null;
+  return isTaskId(row.task_id) ? row.task_id : null;
+}
+
+function readyAskToken(row) {
+  if (!isPlainObject(row) || !Array.isArray(row.lines) || row.lines.length === 0) return null;
+  if (!isRepo(row.repo) || !Number.isInteger(row.issue) || row.issue <= 0) return null;
+  return `${row.repo}#${row.issue}`;
+}
+
+/**
+ * The line "Ask the secretary to look" stands for on a band row: only a row
  * that carries the act.ask_look control and a task id gets one.
  * @returns {string|null}
  */
 export function askLookLine(row) {
-  if (!isPlainObject(row) || !Array.isArray(row.controls)) return null;
-  if (!row.controls.some((c) => isPlainObject(c) && c.key === "act.ask_look")) return null;
-  if (!isTaskId(row.task_id)) return null;
-  return formatLine("look", row.task_id);
+  const token = askLookToken(row);
+  return token === null ? null : formatLine("look", token);
+}
+
+/** The message "Ask the secretary to look" sends for a band row, or null. */
+export function askLookMessage(row) {
+  const token = askLookToken(row);
+  return token === null ? null : formatMessage("look", token);
 }
 
 /**
- * The line "Ask to start" shows for a row of model.ready.rows: OWNER/NAME#N
- * from the row's repo and issue, only when the row offers a line.
+ * The line "Ask to start" stands for on a row of model.ready.rows:
+ * OWNER/NAME#N from the row's repo and issue, only when the row offers a line.
  * @returns {string|null}
  */
 export function readyAskLine(row) {
-  if (!isPlainObject(row) || !Array.isArray(row.lines) || row.lines.length === 0) return null;
-  if (!isRepo(row.repo) || !Number.isInteger(row.issue) || row.issue <= 0) return null;
-  return formatLine("take", `${row.repo}#${row.issue}`);
+  const token = readyAskToken(row);
+  return token === null ? null : formatLine("take", token);
+}
+
+/** The message "Ask to start" sends for a ready row, or null. */
+export function readyAskMessage(row) {
+  const token = readyAskToken(row);
+  return token === null ? null : formatMessage("take", token);
+}
+
+function bandShown(model) {
+  const b = isPlainObject(model) && isPlainObject(model.band) ? model.band : null;
+  return b && Array.isArray(b.shown) ? b.shown : [];
 }
 
 /** One line (or null) per shown band row, in the band's order. */
 export function bandAsks(model) {
-  const b = isPlainObject(model) && isPlainObject(model.band) ? model.band : null;
-  if (!b || !Array.isArray(b.shown)) return [];
-  return b.shown.map((row) => askLookLine(row));
+  return bandShown(model).map((row) => askLookLine(row));
+}
+
+/** One message (or null) per shown band row, in the band's order. */
+export function bandMessages(model) {
+  return bandShown(model).map((row) => askLookMessage(row));
+}
+
+/** The message "Discuss it first" sends for a drawn card (its pending entry's number), or null. */
+export function discussMessage(answers, id) {
+  if (!answers || answers.ok !== true || !answers.cards.some((c) => c.id === id)) return null;
+  return formatMessage("question", id);
+}
+
+/** The message "Ask to change it" sends for a drawn range that has not ended, or null. */
+export function changeMessage(ranges, id) {
+  if (!ranges || ranges.ok !== true || !ranges.rows.some((r) => r.id === id && r.change === true)) return null;
+  return formatMessage("range", id);
+}
+
+// A control's words, when the model gives it with that key and text words.
+function controlWords(c, key) {
+  return isPlainObject(c) && c.key === key && typeof c.words === "string" && c.words !== "" ? c.words : null;
+}
+
+function wordOf(obj, field) {
+  return isPlainObject(obj) && typeof obj[field] === "string" && obj[field] !== "" ? obj[field] : null;
+}
+
+/**
+ * The model's words for the cards and the send (makiba #1175):
+ * answers.words.{discuss, discussing} and conv.words.{sent_only, sent,
+ * sent_text, send_failed}. A word the model does not give is its record name
+ * (sentText and sendFailed: null, for send.js, which then shows the record
+ * name with the message). An unreadable word never hides the rest.
+ * @returns {{discuss: string, discussing: string, sentOnly: string, sent: string,
+ *   sentText: string|null, sendFailed: string|null}}
+ */
+export function readCardWords(model) {
+  const a = isPlainObject(model) && isPlainObject(model.answers) ? model.answers.words : undefined;
+  const c = isPlainObject(model) && isPlainObject(model.conv) ? model.conv.words : undefined;
+  return {
+    discuss: wordOf(a, "discuss") ?? CARD_WORDS.discuss,
+    discussing: wordOf(a, "discussing") ?? CARD_WORDS.discussing,
+    sentOnly: wordOf(c, "sent_only") ?? CARD_WORDS.sentOnly,
+    sent: wordOf(c, "sent") ?? CARD_WORDS.sent,
+    sentText: wordOf(c, "sent_text"),
+    sendFailed: wordOf(c, "send_failed"),
+  };
 }
 
 /** The secretary's terminal state as the Sent memory reads it (model.conv). */
@@ -213,7 +315,9 @@ export function cardsView(model) {
     answers: readAnswers(model),
     ranges: readRanges(model),
     asks: bandAsks(model),
+    messages: bandMessages(model),
     conv: readConvState(model),
+    words: readCardWords(model),
   };
 }
 
@@ -248,10 +352,11 @@ export function sentAfterRead(sent, conv) {
  * The secretary's line text with Sent: the state words give way to
  * conv.sent_only or conv.sent; with no Sent, the line as frame.js made it.
  */
-export function secretaryText(line, sent) {
+export function secretaryText(line, sent, words) {
   if (!line || line.ok !== true) return null;
   if (!sent) return line.text;
-  const word = sent.stage === "sent" ? CARD_WORDS.sent : CARD_WORDS.sentOnly;
+  const w = isPlainObject(words) ? words : {};
+  const word = sent.stage === "sent" ? w.sent ?? CARD_WORDS.sent : w.sentOnly ?? CARD_WORDS.sentOnly;
   return [`${line.label}: ${word}`, line.where, line.withSecretary].filter((p) => p !== null).join(" · ");
 }
 

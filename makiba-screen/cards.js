@@ -149,7 +149,10 @@ export function bandAsks(model) {
 /** The secretary's terminal state as the Sent memory reads it (model.conv). */
 export function readConvState(model) {
   const c = isPlainObject(model) ? model.conv : undefined;
-  if (!isPlainObject(c) || typeof c.term_state !== "string" || typeof c.since !== "string") return null;
+  if (!isPlainObject(c)) return null;
+  // No secretary is a reading of its own (its terminal fields are null), not an unreadable one.
+  if (c.state === "no_secretary") return { absent: true, name: null, termState: null, since: null };
+  if (typeof c.term_state !== "string" || typeof c.since !== "string") return null;
   return {
     name: typeof c.name === "string" && c.name !== "" ? c.name : null,
     termState: c.term_state,
@@ -181,15 +184,16 @@ export function cardsView(model) {
 export function sentStart(conv) {
   return {
     stage: "sent_only",
-    name: conv ? conv.name : null,
-    since: conv ? conv.since : null,
+    name: conv && conv.absent !== true ? conv.name : null,
+    since: conv && conv.absent !== true ? conv.since : null,
   };
 }
 
-/** The Sent memory after a read; a read of another secretary ends it. */
+/** The Sent memory after a read; a read of no secretary, or of another, ends it. */
 export function sentAfterRead(sent, conv) {
   if (!sent) return null;
   if (!conv) return sent;
+  if (conv.absent === true) return null;
   if (sent.name !== null && conv.name !== sent.name) return null;
   if (conv.termState === "working") return { stage: "sent", name: sent.name ?? conv.name, since: conv.since };
   if (conv.since !== sent.since) return null;

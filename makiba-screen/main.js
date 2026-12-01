@@ -174,7 +174,6 @@ export default class MakibaScreen extends View {
     // Every control drawn last, in draw order, for the root's keys (Issue
     // #6: the panel line, the band's asks, the cards and the range rows).
     this.lineControls = [];
-    this.lastControlCount = 0;
     // Screen memories (Issue #6, lost on restart): the line to type shown
     // after an ask, Sent (cards.js sentStart) and the cards marked Discussing.
     this.sendShown = null;
@@ -393,8 +392,9 @@ export default class MakibaScreen extends View {
   control(id, label, selected) {
     const i = this.lineControls.length;
     this.lineControls.push({ id, label });
-    const at = this.keyCursor < this.lastControlCount ? this.keyCursor : 0;
-    const cursor = this.focus.is_focused() && i === at;
+    // The border is on the control the keys act on: render() keeps
+    // keyCursor inside the controls drawn (see the end of render).
+    const cursor = this.focus.is_focused() && i === this.keyCursor;
     return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor);
   }
 
@@ -687,8 +687,10 @@ export default class MakibaScreen extends View {
       )
       .child(this.renderSettings())
       .child(this.renderBody());
-    // The cursor of the next render is read against the controls drawn now.
-    this.lastControlCount = this.lineControls.length;
+    // The keys act on the controls drawn now: a cursor past them (the list
+    // shrank, e.g. "Loading…") goes back to the first, so the border and
+    // Enter never point at different controls.
+    if (!(this.keyCursor < this.lineControls.length)) this.keyCursor = 0;
     return root;
   }
 }

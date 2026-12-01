@@ -199,6 +199,12 @@ export default class MakibaScreen extends View {
   // panel is taken as closed; herdr-app's pane is left as it is (a later open
   // finds it and only moves the input to it).
   dropPanel() {
+    // Whole left the screen small: move the border back before the panel's
+    // controls go, so the screen is never left without a way back.
+    if (this.owned && this.moved > 0) {
+      const back = sizePlan({ from: "whole", to: "half", pane: this.owned.pane, screenHeight: null, moved: this.moved });
+      runPanel(back.steps).catch(() => {});
+    }
     this.panel = PANEL_CLOSED;
     this.owned = null;
     this.moved = 0;
@@ -355,10 +361,14 @@ export default class MakibaScreen extends View {
         try {
           await this.runSteps(steps, w.revision);
         } catch (err) {
-          this.openWait = null;
-          this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
+          // Only this open's own failure ends the wait: an older open's late
+          // rejection leaves a newer open alone.
+          if (w.epoch === this.panelEpoch) {
+            this.openWait = null;
+            this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
+          }
         } finally {
-          if (!this.openWait) this.panelBusy = false;
+          if (w.epoch === this.panelEpoch && !this.openWait) this.panelBusy = false;
           cx.notify();
         }
       });

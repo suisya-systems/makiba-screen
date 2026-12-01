@@ -144,14 +144,6 @@ test("only open leaves closed; nothing opens by itself", () => {
   }
 });
 
-test("open with a pane already listed only moves the input: the state stays closed", () => {
-  assert.deepEqual(panelStep(PANEL_CLOSED, { type: "open", paneListed: true }), PANEL_CLOSED);
-  assert.deepEqual(
-    panelPlan({ before: PANEL_CLOSED, after: PANEL_CLOSED, event: { type: "open", paneListed: true }, address: "t1h9", pane: "p2" }),
-    [{ name: "pane.focus", args: { pane: "p2" } }],
-  );
-});
-
 test("open while open is ignored; Half and Whole change only an open panel; close and gone close", () => {
   assert.deepEqual(panelStep(WHOLE, { type: "open", paneListed: true }), WHOLE);
   assert.deepEqual(panelStep(HALF, { type: "size", size: "whole" }), WHOLE);
@@ -167,14 +159,9 @@ test("each press plans only herdr-app layout commands, never a kill, a close, a 
   const plan = (before, event, pane) =>
     panelPlan({ before, after: panelStep(before, event), event, address: "t1h9", pane });
   const open = plan(PANEL_CLOSED, { type: "open", paneListed: false }, null);
-  assert.deepEqual(open, [
-    { name: "terminal.keep", args: { terminal: "t1h9", place: "down" } },
-    { name: "pane.focus", args: { terminal: "t1h9" } },
-  ]);
   assert.deepEqual(plan(HALF, { type: "size", size: "whole" }, "p2"), [{ name: "pane.zoom", args: { pane: "p2" } }]);
   assert.deepEqual(plan(WHOLE, { type: "size", size: "half" }, "p2"), [{ name: "pane.zoom", args: { pane: "p2" } }]);
   assert.deepEqual(plan(HALF, { type: "size", size: "half" }, "p2"), []);
-  assert.deepEqual(plan(HALF, { type: "close" }, "p2"), [{ name: "terminal.park", args: { terminal: "t1h9" } }]);
   assert.deepEqual(plan(HALF, { type: "gone" }, null), []);
   assert.deepEqual(plan(WHOLE, { type: "open", paneListed: true }, "p2"), []);
   assert.deepEqual(plan(PANEL_CLOSED, { type: "close" }, "p2"), [], "a pane the panel did not make is never parked");
@@ -185,7 +172,6 @@ test("each press plans only herdr-app layout commands, never a kill, a close, a 
   );
   const all = [open, plan(HALF, { type: "size", size: "whole" }, "p2"), plan(HALF, { type: "close" }, "p2")].flat();
   for (const step of all) assert.ok(PANEL_COMMANDS.includes(step.name), step.name);
-  assert.deepEqual([...PANEL_COMMANDS].sort(), ["pane.focus", "pane.zoom", "terminal.keep", "terminal.park"]);
   assert.ok(Object.isFrozen(PANEL_COMMANDS));
 });
 

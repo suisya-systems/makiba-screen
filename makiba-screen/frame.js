@@ -11,6 +11,7 @@
 // controls (lines to type) are not drawn.
 import { summarize } from "./answer.js";
 import { readConversation } from "./conversation.js";
+import { readTop } from "./top.js";
 
 /** The secretary's line states makiba writes (model.conv.state). */
 export const SECRETARY_STATES = Object.freeze(["ordinary", "waiting_input", "no_secretary"]);
@@ -101,8 +102,6 @@ export function readBand(model) {
     if (!got.ok) return got;
     rows.push(got.row);
   }
-  const moreWords =
-    b.more > 0 ? `and ${b.more} more${b.more_unattended > 0 ? `, ${b.more_unattended} unattended` : ""}` : null;
   return {
     ok: true,
     hidden: false,
@@ -110,8 +109,19 @@ export function readBand(model) {
     rows,
     more: b.more,
     moreUnattended: b.more_unattended,
-    moreWords,
+    moreWords: moreWords(b.more, b.more_unattended),
   };
+}
+
+/**
+ * The fold line under a cut list ("and N more", with how many of them are
+ * unattended), or null when nothing is cut. Shared by the band and the
+ * failures band (failures.js).
+ * @returns {string|null}
+ */
+export function moreWords(more, moreUnattended) {
+  if (!isCount(more) || more === 0) return null;
+  return `and ${more} more${isCount(moreUnattended) && moreUnattended > 0 ? `, ${moreUnattended} unattended` : ""}`;
 }
 
 /**
@@ -155,7 +165,7 @@ export function readSecretaryLine(model) {
 /**
  * What the frame draws from a readAnswer() result: an error with nothing of
  * the model, or the band, the secretary's line, the conversation (the
- * secretary's terminal for the panel, conversation.js), the top entries and
+ * secretary's terminal for the panel, conversation.js), the top line (top.js) and
  * the parts (band and conv drawn, the others placeholders).
  */
 export function frameView(answer) {
@@ -169,8 +179,7 @@ export function frameView(answer) {
     band: readBand(model),
     secretary: readSecretaryLine(model),
     conversation: readConversation(model),
-    topPresent: sum.topPresent,
-    top: sum.top,
+    top: readTop(model),
     parts: sum.parts.map((p) => ({ ...p, drawn: DRAWN_PARTS.includes(p.name) })),
   };
 }

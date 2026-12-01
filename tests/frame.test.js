@@ -57,7 +57,7 @@ test("the band and the secretary's part are drawn, the others stay placeholders"
   const view = frameView(readAnswer({ code: 0, stdout: raw, stderr: "" }));
   const drawn = view.parts.filter((p) => p.drawn).map((p) => p.name).sort();
   assert.deepEqual(drawn, ["band", "conv"]);
-  assert.ok(view.top.length > 0);
+  assert.equal(view.top.ok, true);
 });
 
 test("the same content at interface 1 is an error: no band, no secretary's line", () => {

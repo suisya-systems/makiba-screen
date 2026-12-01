@@ -249,6 +249,26 @@ export function bandMessages(model) {
   return bandShown(model).map((row) => askLookMessage(row));
 }
 
+/**
+ * The words of "Ask the secretary to look" per shown band row, in the
+ * band's order (Issue #22): the words of the row's first act.ask_look
+ * control that carries text words (band.shown[].controls[].words), else
+ * the record name. An unreadable control entry is passed over, never
+ * hiding a readable one or the row. The words are only a label: the
+ * message sent is askLookMessage's, never built from them.
+ * @returns {string[]}
+ */
+export function bandLookWords(model) {
+  return bandShown(model).map((row) => {
+    const controls = isPlainObject(row) && Array.isArray(row.controls) ? row.controls : [];
+    for (const c of controls) {
+      const w = controlWords(c, "act.ask_look");
+      if (w !== null) return w;
+    }
+    return CARD_WORDS.askLook;
+  });
+}
+
 /** The message "Discuss it first" sends for a drawn card (its pending entry's number), or null. */
 export function discussMessage(answers, id) {
   if (!answers || answers.ok !== true || !answers.cards.some((c) => c.id === id)) return null;
@@ -316,6 +336,7 @@ export function cardsView(model) {
     ranges: readRanges(model),
     asks: bandAsks(model),
     messages: bandMessages(model),
+    lookWords: bandLookWords(model),
     conv: readConvState(model),
     words: readCardWords(model),
   };

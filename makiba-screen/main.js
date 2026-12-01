@@ -63,7 +63,6 @@ import {
 } from "./conversation.js";
 import {
   DRAWN_PARTS as CARD_PARTS,
-  CARD_WORDS,
   cardsView,
   sentStart,
   sentAfterRead,
@@ -529,7 +528,7 @@ export default class MakibaScreen extends View {
       );
     return v_flex()
       .gap(8)
-      .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks)))
+      .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords)))
       .child(this.renderSecretaryLine(view.secretary))
       .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
       .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
@@ -548,8 +547,9 @@ export default class MakibaScreen extends View {
 
   // The band of the whole organization: heading, the shown rows, "and N
   // more". A row with a task id gets "Ask the secretary to look" (Issue #6),
-  // which only shows the line to type.
-  renderBand(band, asks) {
+  // which sends its fixed message on the person's press (Issue #17), drawn
+  // with the model's words for the control, else its record name (#22).
+  renderBand(band, asks, lookWords) {
     const t = theme();
     if (!band.ok) return this.line(`Band unreadable: ${band.error}`, t.blocked);
     return v_flex()
@@ -562,7 +562,7 @@ export default class MakibaScreen extends View {
       .children(
         band.rows.map((r, i) =>
           typeof asks[i] === "string"
-            ? h_flex().gap(4).items_center().child(this.line(r.text, t.blocked)).child(this.control(`ask:${i}`, CARD_WORDS.askLook, false))
+            ? h_flex().gap(4).items_center().child(this.line(r.text, t.blocked)).child(this.control(`ask:${i}`, lookWords[i], false))
             : this.line(r.text, t.blocked),
         ),
       )

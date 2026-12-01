@@ -35,6 +35,9 @@ export const OPEN_LOOK_MS = 250;
 
 const SIZES = ["half", "whole"];
 
+/** The screen's own mod name: its pane in panes() carries it as `mod`. */
+export const SCREEN_MOD = "makiba-screen";
+
 // The panel's words: the key under model.conv.words and its record name.
 const WORDS = Object.freeze({
   open: ["open", "conv.open"],
@@ -43,6 +46,11 @@ const WORDS = Object.freeze({
   whole: ["size_whole", "conv.size_whole"],
   inTerminal: ["in_terminal", "conv.in_terminal"],
 });
+
+/** The record names of the panel's words, for a line drawn with no readable conversation. */
+export const PANEL_WORDS = Object.freeze(
+  Object.fromEntries([...Object.entries(WORDS).map(([field, [, record]]) => [field, record]), ["where", null]]),
+);
 
 function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -251,8 +259,16 @@ export function openTick(wait, panesNow, revision, max = OPEN_LOOKS) {
  * @returns {{kind: "none"|"in_terminal"|"closed"|"open", text?: string,
  *   controls: {id: string, label: string, selected: boolean}[]}}
  */
-export function panelLine({ conversation, terminal, state, available }) {
-  if (!conversation || conversation.ok !== true) return { kind: "none", controls: [] };
+export function panelLine({ conversation, terminal, state, available, words }) {
+  const size = state && typeof state.size === "string" ? state.size : "closed";
+  const readable = conversation && conversation.ok === true;
+  // An open panel keeps its controls while its pane is on screen, whatever
+  // the model or terminals() say (Issue #9).
+  if (size !== "closed" && available) {
+    const w = readable ? conversation.words : isPlainObject(words) ? { ...PANEL_WORDS, ...words } : PANEL_WORDS;
+    return openLine(w, size);
+  }
+  if (!readable) return { kind: "none", controls: [] };
   const w = conversation.words;
   if (!available || !terminal || terminal.ok !== true || terminal.found !== true) {
     return {
@@ -261,8 +277,11 @@ export function panelLine({ conversation, terminal, state, available }) {
       controls: [],
     };
   }
-  const size = state && typeof state.size === "string" ? state.size : "closed";
   if (size === "closed") return { kind: "closed", controls: [{ id: "open", label: w.open, selected: false }] };
+  return openLine(w, size);
+}
+
+function openLine(w, size) {
   return {
     kind: "open",
     controls: [
@@ -273,14 +292,53 @@ export function panelLine({ conversation, terminal, state, available }) {
   };
 }
 
+
+/**
+ * What a key does on the panel line (Issue #9): the keyboard's cursor moves
+ * among the line's controls and Enter or Space presses the one under it.
+ * `key` is the key's name as herdr-app gives it ("left", "enter", ...).
+ * @param {{controls: {id: string}[], cursor: number, key: string}} a
+ * @returns {{cursor: number, press: string|null}}
+ */
+export function panelKey({ controls, cursor, key }) {
+  const n = Array.isArray(controls) ? controls.length : 0;
+  if (n === 0) return { cursor: 0, press: null };
+  const at = Number.isInteger(cursor) && cursor >= 0 && cursor < n ? cursor : 0;
+  const k = typeof key === "string" ? key.toLowerCase() : "";
+  if (k === "left" || k === "h") return { cursor: (at + n - 1) % n, press: null };
+  if (k === "right" || k === "l" || k === "tab") return { cursor: (at + 1) % n, press: null };
+  if (k === "enter" || k === "space" || k === " ") return { cursor: at, press: controls[at].id };
+  return { cursor: at, press: null };
+}
+
+/**
+ * The screen's own tab: the tab of the one listed pane whose mod is the
+ * screen. null when it cannot be told (none, several, or no list).
+ */
+export function screenTab(entries) {
+  if (!Array.isArray(entries)) return null;
+  const own = entries.filter((e) => isPlainObject(e) && e.mod === SCREEN_MOD);
+  if (own.length !== 1 || !isName(own[0].tab)) return null;
+  return own[0].tab;
+}
+
+function tabOf(entries, pane) {
+  if (!Array.isArray(entries)) return null;
+  const e = entries.find((p) => isPlainObject(p) && p.pane === pane);
+  return e && isName(e.tab) ? e.tab : null;
+}
+
 /**
  * The panel's view state before anything happens (Issue #8): the reducer
  * panelReduce() below owns all of it, so node tests reach the whole
  * lifecycle. main.js keeps only the herdr-facing calls and feeds their
  * results in as events.
  * - panel: {size, made}, PANEL_CLOSED until an open is seen;
- * - owned: {address, pane} of the pane below the screen the open made;
+ * - owned: {address, pane} of the pane below the screen the open made, and
+ *   ownedTab its tab (Issue #9: the panel acts on that pane in that tab only);
  * - moved: how far Whole moved the border up (px), for Half to move it back;
+ * - heightBefore / heightNow: the screen's height when Whole was pressed and
+ *   the last height reported since Whole ran (Half goes back to the first);
  * - error: the last failure of a press, shown on the panel line;
  * - busy: a press or an open is under way (further presses do nothing);
  * - wait: the open being followed on the timer (openTick's wait);
@@ -290,7 +348,10 @@ export function panelLine({ conversation, terminal, state, available }) {
 export const PANEL_START = Object.freeze({
   panel: PANEL_CLOSED,
   owned: null,
+  ownedTab: null,
   moved: 0,
+  heightBefore: null,
+  heightNow: null,
   error: null,
   busy: false,
   wait: null,
@@ -303,105 +364,140 @@ function refused(message) {
   return `herdr-app refused: ${typeof message === "string" ? message : String(message)}`;
 }
 
-// Whether the open panel's pane is still listed: the secretary's terminal in
-// the same pane the open kept it in. true, false, or null when the panes
-// list cannot be read (then nothing is concluded).
+// Whether the open panel's pane is still the panel's: the secretary's
+// terminal the open kept, in the same pane, in the same tab, and that tab
+// the screen's when the screen's tab can be told. true, false, or null when
+// the panes list cannot be read (then nothing is concluded).
 function ownListed(state, panesNow) {
   if (!state.owned) return false;
   const got = findPane(panesNow, state.owned.address);
   if (!got.ok) return Array.isArray(panesNow) ? false : null;
-  return got.pane === state.owned.pane;
+  if (got.pane !== state.owned.pane) return false;
+  const tab = tabOf(panesNow, got.pane);
+  if (state.ownedTab !== null && tab !== state.ownedTab) return false;
+  const screen = screenTab(panesNow);
+  return screen === null || tab === screen;
 }
 
-// The panel's pane is no longer listed: closed, with no command run.
+// The panel's pane is no longer the panel's: closed, with no command run.
 function disown(state) {
-  return { ...state, panel: panelStep(state.panel, { type: "gone" }), owned: null, moved: 0 };
+  return {
+    ...state,
+    panel: panelStep(state.panel, { type: "gone" }),
+    owned: null,
+    ownedTab: null,
+    moved: 0,
+    heightBefore: null,
+    heightNow: null,
+  };
 }
 
-// One run command, counted as pending (its completion counts) or not.
+// busy follows what is still out: an open's wait or a counted command.
+function settle(state) {
+  return { ...state, busy: state.wait !== null || state.pending.length > 0 };
+}
+
+// A command of an open: its first park or keep, or a later keep or focus.
+function ofOpen(entry) {
+  return entry.kind === "follow" || (entry.kind === "press" && entry.op.type === "open");
+}
+
+function openUnderWay(state) {
+  return state.wait !== null || state.pending.some(ofOpen);
+}
+
+// Ends an open under way: its wait and every command of it go, so their
+// late ends do nothing. An open panel, and a press on it, are left alone.
+function stopOpen(state) {
+  return settle({ ...state, wait: null, pending: state.pending.filter((p) => !ofOpen(p)) });
+}
+
+// One run command, counted as pending (its completion counts).
 function issue(state, steps, revision, entry) {
   const id = state.nextId;
   const command = { type: "run", id, steps, revision };
-  const pending = entry ? [...state.pending, { id, ...entry }] : state.pending;
-  return { state: { ...state, nextId: id + 1, pending }, command };
-}
-
-// With nothing current to read the secretary from, the controls go and the
-// panel is taken as closed; herdr-app's pane is left as it is. Whole left the
-// screen small: the border is moved back first (a command run whatever comes
-// after, whose completion is not counted). An open under way is dropped too:
-// its wait and every pending command go, so their late completions do nothing.
-function drop(state) {
-  const commands = [];
-  let s = state;
-  if (s.owned && s.moved > 0) {
-    const back = sizePlan({ from: "whole", to: "half", pane: s.owned.pane, screenHeight: null, moved: s.moved });
-    if (back.steps.length > 0) {
-      const out = issue(s, back.steps, null, null);
-      s = out.state;
-      commands.push(out.command);
-    }
-  }
-  s = { ...s, panel: PANEL_CLOSED, owned: null, moved: 0, error: null, wait: null, busy: false, pending: [] };
-  return { state: s, commands };
+  return { state: { ...state, nextId: id + 1, pending: [...state.pending, { id, ...entry }] }, command };
 }
 
 function press(state, event) {
   const none = { state, commands: [] };
   if (state.busy) return none;
-  const terminal = findTerminal(event.terminals, event.name, event.on ?? null);
-  if (!terminal.ok || terminal.found !== true) return none;
-  const address = terminal.address;
   const before = state.panel;
-  if (before.size !== "closed") {
-    const listed = ownListed(state, event.panes);
-    if (listed === null) return { state: { ...state, error: "herdr-app's panes could not be read" }, commands: [] };
-    if (!listed || state.owned.address !== address) return { state: { ...disown(state), error: null }, commands: [] };
-  }
   const id = event.id;
   const step = id === "open" ? { type: "open" } : id === "close" ? { type: "close" } : { type: "size", size: id };
   const after = panelStep(before, step);
-  let pane = state.owned ? state.owned.pane : null;
-  if (step.type === "open") {
+  let address;
+  let pane;
+  if (before.size !== "closed") {
+    // An open panel acts on its own pane and terminal, whatever the model or
+    // terminals() say now (Issue #9).
+    const listed = ownListed(state, event.panes);
+    if (listed === null) return { state: { ...state, error: "herdr-app's panes could not be read" }, commands: [] };
+    if (!listed) return { state: { ...disown(state), error: null }, commands: [] };
+    address = state.owned.address;
+    pane = state.owned.pane;
+  } else {
+    if (step.type !== "open") return none;
+    const terminal = findTerminal(event.terminals, event.name, event.on ?? null);
+    if (!terminal.ok || terminal.found !== true) return none;
+    address = terminal.address;
     const own = findPane(event.panes, address);
     if (!own.ok) return { state: { ...state, error: own.error }, commands: [] };
     pane = own.pane;
   }
   let sized = null;
   if (step.type === "size") {
-    sized = sizePlan({ from: before.size, to: after.size, pane, screenHeight: event.screenHeight, moved: state.moved });
+    let moved = state.moved;
+    // After a drag while Whole, Half goes back to the height before Whole.
+    if (after.size === "half" && typeof state.heightBefore === "number" && typeof state.heightNow === "number") {
+      moved = Math.max(0, Math.floor(state.heightBefore - state.heightNow));
+    }
+    sized = sizePlan({ from: before.size, to: after.size, pane, screenHeight: event.screenHeight, moved });
     if (!sized.ok) return { state: { ...state, error: sized.error }, commands: [] };
-    if (sized.steps.length === 0) return { state: { ...state, panel: after, moved: sized.moved }, commands: [] };
+    if (sized.steps.length === 0) {
+      const s = { ...state, panel: after, moved: sized.moved, error: null };
+      if (after.size === "half") Object.assign(s, { heightBefore: null, heightNow: null });
+      return { state: s, commands: [] };
+    }
   }
   const steps = sized ? sized.steps : panelPlan({ before, after, event: step, address, pane });
   if (steps.length === 0) return none;
-  const op = { type: step.type, after, address, pane, moved: sized ? sized.moved : null };
-  const out = issue({ ...state, busy: true, error: null }, steps, state.revision, { kind: "press", op });
-  return { state: out.state, commands: [out.command] };
+  const height = typeof event.screenHeight === "number" && Number.isFinite(event.screenHeight) ? event.screenHeight : null;
+  const op = { type: step.type, after, address, pane, moved: sized ? sized.moved : null, height };
+  const out = issue({ ...state, error: null }, steps, state.revision, { kind: "press", op });
+  return { state: settle(out.state), commands: [out.command] };
 }
 
 function completed(state, event, failed) {
   const entry = state.pending.find((p) => p.id === event.id);
-  // A completion from before a drop, or of a command not counted: nothing.
+  // A completion from before a drop, or of a command no longer counted: nothing.
   if (!entry) return { state, commands: [] };
   let s = { ...state, pending: state.pending.filter((p) => p.id !== event.id) };
   if (entry.kind === "press") {
-    if (failed) return { state: { ...s, error: refused(event.message), busy: false }, commands: [] };
+    if (failed) return { state: settle({ ...s, error: refused(event.message) }), commands: [] };
     const op = entry.op;
     if (op.type === "open") {
       const stage = op.pane === null ? "keeping" : "parking";
       s = { ...s, wait: { address: op.address, stage, looks: 0, revision: s.revision, after: op.after }, moved: 0 };
-      return { state: s, commands: [] };
+      return { state: settle(s), commands: [] };
     }
-    s = { ...s, panel: op.after, busy: false };
-    if (op.type === "size") s.moved = op.moved;
-    if (op.after.size === "closed") s = { ...s, owned: null, moved: 0 };
-    return { state: s, commands: [] };
+    s = { ...s, panel: op.after };
+    if (op.type === "size") {
+      s.moved = op.moved;
+      s.heightBefore = op.after.size === "whole" ? op.height : null;
+      s.heightNow = null;
+    }
+    if (op.after.size === "closed") s = { ...s, owned: null, ownedTab: null, moved: 0, heightBefore: null, heightNow: null };
+    return { state: settle(s), commands: [] };
   }
-  // A step of an open followed on the timer (keep or focus).
-  if (failed) return { state: { ...s, wait: null, error: refused(event.message), busy: false }, commands: [] };
-  if (!s.wait) s.busy = false;
-  return { state: s, commands: [] };
+  // A step of an open followed on the timer (keep or focus): a refusal ends the open.
+  if (failed) return { state: { ...stopOpen(s), error: refused(event.message) }, commands: [] };
+  return { state: settle(s), commands: [] };
+}
+
+function skipped(state, event) {
+  if (!state.pending.some((p) => p.id === event.id)) return { state, commands: [] };
+  return { state: settle({ ...state, pending: state.pending.filter((p) => p.id !== event.id) }), commands: [] };
 }
 
 function tick(state, event) {
@@ -410,31 +506,67 @@ function tick(state, event) {
   const got = openTick(w, event.panes, state.revision);
   let s = { ...state, wait: got.wait };
   if (got.state === "wait") return { state: s, commands: [] };
-  if (got.state === "keep" || got.state === "seen") {
-    const steps = got.state === "keep" ? keepPlan(w.address) : focusPlan(got.pane);
-    if (got.state === "seen") s = { ...s, panel: w.after, owned: { address: w.address, pane: got.pane } };
-    const out = issue(s, steps, w.revision, { kind: "follow" });
-    return { state: out.state, commands: [out.command] };
+  if (got.state === "keep") {
+    const out = issue(s, keepPlan(w.address), w.revision, { kind: "follow" });
+    return { state: settle(out.state), commands: [out.command] };
   }
+  if (got.state === "seen") {
+    const tab = tabOf(event.panes, got.pane);
+    const screen = screenTab(event.panes);
+    if (screen !== null && tab !== screen) {
+      return { state: { ...stopOpen(s), error: "the secretary's pane is not in the screen's tab" }, commands: [] };
+    }
+    s = { ...s, panel: w.after, owned: { address: w.address, pane: got.pane }, ownedTab: tab, moved: 0, heightBefore: null, heightNow: null };
+    const out = issue(s, focusPlan(got.pane), w.revision, { kind: "follow" });
+    return { state: settle(out.state), commands: [out.command] };
+  }
+  // Given up or stopped: the open ends, with every command of it.
+  s = stopOpen(s);
   if (got.state === "give_up") s.error = got.error;
-  s.busy = false;
   return { state: s, commands: [] };
 }
 
+// A new read: an open under way whose secretary is no longer the one it
+// opens stops; then an open panel whose pane is no longer its own closes.
+function refreshed(state, event) {
+  let s = state;
+  const c = event.conversation;
+  if (openUnderWay(s) && isPlainObject(c) && Array.isArray(c.terminals)) {
+    const opening = s.wait ? s.wait.address : s.pending.find(ofOpen).op?.address;
+    const t = findTerminal(c.terminals, c.name, c.on ?? null);
+    if (!t.ok || t.found !== true || t.address !== opening) s = stopOpen(s);
+  }
+  if (s.panel.size === "closed" || s.busy) return { state: s, commands: [] };
+  return { state: ownListed(s, event.panes) === false ? disown(s) : s, commands: [] };
+}
+
+function screenSize(state, event) {
+  const h = event.height;
+  if (state.panel.size !== "whole" || !(typeof h === "number" && Number.isFinite(h) && h > 0)) return { state, commands: [] };
+  return { state: { ...state, heightNow: h }, commands: [] };
+}
+
 /**
- * The panel's view state machine (Issue #8): (state, event) -> {state,
- * commands}. Pure: it never calls herdr-app; the view reads terminals(),
- * panes() and its size and passes them in, and runs the commands, each
- * {type: "run", id, steps, revision} with steps from PANEL_COMMANDS only.
+ * The panel's view state machine (Issues #8 and #9): (state, event) ->
+ * {state, commands}. Pure: it never calls herdr-app; the view reads
+ * terminals(), panes() and its size and passes them in, and runs the
+ * commands, each {type: "run", id, steps, revision} with steps from
+ * PANEL_COMMANDS only. Once the open has seen the panel's pane, the panel
+ * stays open, with its controls, while panes() lists that pane (same
+ * terminal, pane and tab), whatever the model or terminals() say.
  * Events:
  * - press {id: "open"|"half"|"whole"|"close", name, on, terminals, panes, screenHeight}:
  *   name is the secretary's name from the shown model (null: nothing shown);
+ *   only open reads name and terminals, the others act on the panel's pane;
  * - tick {panes}: one look of the timer while an open waits;
- * - refresh_ok {panes}: a new read; an open panel whose pane is gone closes;
- * - refresh_failed: nothing current to read (a failed read, a bad prefix, the check): drop;
- * - settings_changed: the revision moves on, and drop;
- * - command_done {id} / command_failed {id, message}: a run command ended;
- *   one not pending (from before a drop) changes nothing.
+ * - refresh_ok {panes, conversation?: {name, on, terminals}}: a new read; an
+ *   open under way whose secretary is not at its address stops, an open
+ *   panel whose pane is gone closes;
+ * - refresh_failed: nothing current to read: an open under way stops;
+ * - settings_changed: the revision moves on, and an open under way stops;
+ * - screen_size {height}: the screen's height (zoom 1), followed while Whole;
+ * - command_done {id} / command_failed {id, message} / command_skipped {id}:
+ *   a run command ended or was not run; one not pending changes nothing.
  */
 export function panelReduce(state, event) {
   const s = state && typeof state === "object" && state.panel ? state : PANEL_START;
@@ -443,20 +575,20 @@ export function panelReduce(state, event) {
   if (type === "tick") return tick(s, event);
   if (type === "command_done") return completed(s, event, false);
   if (type === "command_failed") return completed(s, event, true);
-  if (type === "refresh_ok") {
-    if (s.panel.size === "closed" || s.busy) return { state: s, commands: [] };
-    return { state: ownListed(s, event.panes) === false ? disown(s) : s, commands: [] };
-  }
-  if (type === "refresh_failed") return drop(s);
-  if (type === "settings_changed") return drop({ ...s, revision: s.revision + 1 });
+  if (type === "command_skipped") return skipped(s, event);
+  if (type === "refresh_ok") return refreshed(s, event);
+  if (type === "refresh_failed") return { state: { ...stopOpen(s), error: null }, commands: [] };
+  if (type === "settings_changed") return { state: { ...stopOpen({ ...s, revision: s.revision + 1 }), error: null }, commands: [] };
+  if (type === "screen_size") return screenSize(s, event);
   return { state: s, commands: [] };
 }
 
 /**
- * Whether the view runs a command now: one planned before a settings change
- * is not run (revision null: the drop's move back, always run).
+ * Whether the view runs a command now: only one still pending (a drop or a
+ * give-up removes the commands of an open) and planned at the current
+ * settings revision. The view feeds command_skipped for one it does not run.
  */
 export function commandWanted(state, command) {
-  if (!command || command.type !== "run") return false;
-  return command.revision === null || (state && command.revision === state.revision);
+  if (!command || command.type !== "run" || !state || !Array.isArray(state.pending)) return false;
+  return command.revision === state.revision && state.pending.some((p) => p.id === command.id);
 }

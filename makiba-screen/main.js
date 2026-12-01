@@ -14,10 +14,13 @@
 // terminal.keep, pane.focus, pane.resize) to show the secretary's terminal
 // right below the screen's pane; the secretary has no tab of its own. Close
 // parks it (it keeps running). Nothing opens the panel by itself, and the
-// frame handles no key of that pane.
+// frame handles no key of that pane. Once open, the panel keeps Half, Whole
+// and Close while its pane is on screen, whatever a Refresh says (Issue #9).
+// The panel line takes the keyboard when herdr-app's pane.go moves onto the
+// screen ("focusable" in mod.json): Left/Right choose, Enter presses.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
-import { exec, machines, theme, checking, run, terminals, panes, settings } from "herdr";
+import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
 import {
   EXPECTED_INTERFACE,
   parsePrefix,
@@ -34,6 +37,7 @@ import {
   panelReduce,
   commandWanted,
   panelLine,
+  panelKey,
 } from "./conversation.js";
 
 // Whether this herdr-app gives the panel's commands: without them the line
@@ -76,6 +80,14 @@ function listPanes() {
   } catch {
     return undefined;
   }
+}
+
+// The key's name from on_key_down's event. herdr-app's generated files do
+// not list the event's fields: e.key, else GPUI's e.keystroke.key.
+function keyName(e) {
+  if (e && typeof e.key === "string") return e.key;
+  if (e && e.keystroke && typeof e.keystroke.key === "string") return e.keystroke.key;
+  return "";
 }
 
 function storage() {
@@ -124,6 +136,29 @@ export default class MakibaScreen extends View {
     if (!checking()) cx.timer.every(OPEN_LOOK_MS, (cx) => this.followOpen(cx));
     // Counts settings changes: a run started before a change is not drawn after it.
     this.revision = 0;
+    // The panel's words from the last readable conversation: an open panel
+    // keeps its controls while the model cannot be read (Issue #9).
+    this.panelWords = null;
+    // The keyboard (Issue #9): herdr-app's pane.go onto the screen sends
+    // "focus" ("focusable" in mod.json); the panel line then takes the keys.
+    this.focus = cx.focus_handle();
+    this.keyCursor = 0;
+    if (!checking()) {
+      cx.spawn(async (cx) => {
+        for (;;) {
+          let command;
+          try {
+            command = await nextCommand();
+          } catch {
+            return;
+          }
+          if (command === "focus") {
+            this.focus.focus();
+            cx.notify();
+          }
+        }
+      });
+    }
     this.refresh(cx);
   }
 
@@ -175,9 +210,24 @@ export default class MakibaScreen extends View {
       this.state = out.answer.ok
         ? { phase: "ok", view: frameView(out.answer), ran: out.ran }
         : { phase: "error", message: out.answer.message, ran: out.ran };
-      // On a new read, an open panel whose pane is no longer listed (closed
-      // or moved with herdr-app's own controls) is closed.
-      this.dispatch(out.answer.ok ? { type: "refresh_ok", panes: listPanes() } : { type: "refresh_failed" }, cx);
+      // On a new read, an open under way whose secretary is no longer the
+      // one it opens stops, and an open panel whose pane is no longer listed
+      // (closed or moved with herdr-app's own controls) is closed.
+      if (out.answer.ok) {
+        const conv = this.state.view.conversation;
+        if (conv && conv.ok === true) this.panelWords = conv.words;
+        const event = { type: "refresh_ok", panes: listPanes() };
+        if (panelAvailable()) {
+          event.conversation = {
+            name: conv && conv.ok === true ? conv.name : null,
+            on: this.runSettings.on,
+            terminals: listTerminals(),
+          };
+        }
+        this.dispatch(event, cx);
+      } else {
+        this.dispatch({ type: "refresh_failed" }, cx);
+      }
       cx.notify();
     });
   }
@@ -191,11 +241,16 @@ export default class MakibaScreen extends View {
   }
 
   // Runs one command of the panel and feeds its end back in, with its id: a
-  // command planned before a settings change is not run, and the end of one
-  // from before a drop changes nothing (panelReduce).
+  // command no longer pending or planned before a settings change is not
+  // run (and said so), and the end of one from before a drop changes
+  // nothing (panelReduce).
   runCommand(command, cx) {
     cx.spawn(async (cx) => {
-      if (!commandWanted(this.panelState, command)) return;
+      if (!commandWanted(this.panelState, command)) {
+        this.dispatch({ type: "command_skipped", id: command.id }, cx);
+        cx.notify();
+        return;
+      }
       let done;
       try {
         await runPanel(command.steps);
@@ -227,15 +282,16 @@ export default class MakibaScreen extends View {
   // it runs is decided by panelReduce (Open parks the secretary's own pane,
   // if any, then keeps the terminal below the screen and focuses it; Half and
   // Whole move the border by pane.resize; Close parks the terminal).
+  // An open panel acts on its own pane: it needs no shown conversation.
   pressPanel(id, cx) {
     if (checking() || !panelAvailable()) return;
     const conversation = this.shownConversation();
-    if (conversation === null) return;
+    if (conversation === null && this.panelState.panel.size === "closed") return;
     this.dispatch(
       {
         type: "press",
         id,
-        name: conversation.name,
+        name: conversation === null ? null : conversation.name,
         on: this.runSettings.on,
         terminals: listTerminals(),
         panes: listPanes(),
@@ -265,15 +321,15 @@ export default class MakibaScreen extends View {
     return TextView.markdown(id, md).raw_html(false).selectable(true);
   }
 
-  button(id, label, onClick, selected) {
+  button(id, label, onClick, selected, cursor = false) {
     const t = theme();
     return div()
       .id(id)
       .px(8)
       .py(4)
       .rounded(4)
-      .border(1)
-      .border_color(t.border)
+      .border(cursor ? 2 : 1)
+      .border_color(cursor ? t.foreground : t.border)
       .bg(selected ? t.hover : t.surface)
       .hover((s) => s.bg(t.hover))
       .child(label)
@@ -379,16 +435,30 @@ export default class MakibaScreen extends View {
       terminal: this.panelTerminal(),
       state: this.panelState.panel,
       available: panelAvailable(),
+      words: this.panelWords,
     });
     if (line.kind === "none") return div();
     if (line.kind === "in_terminal") return this.line(line.text, t.muted);
+    const cursor = panelKey({ controls: line.controls, cursor: this.keyCursor, key: "" }).cursor;
+    // Only this line takes the keys (not the root): typing in the settings
+    // fields never presses a panel control.
     return v_flex()
+      .id("panel-line")
+      .track_focus(this.focus)
+      .on_key_down((e, cx) => {
+        const got = panelKey({ controls: line.controls, cursor, key: keyName(e) });
+        this.keyCursor = got.cursor;
+        if (got.press !== null) this.pressPanel(got.press, cx);
+        cx.notify();
+      })
       .gap(4)
       .child(
         h_flex()
           .gap(4)
           .children(
-            line.controls.map((c) => this.button(`panel-${c.id}`, c.label, (cx) => this.pressPanel(c.id, cx), c.selected)),
+            line.controls.map((c, i) =>
+              this.button(`panel-${c.id}`, c.label, (cx) => this.pressPanel(c.id, cx), c.selected, i === cursor),
+            ),
           ),
       )
       .when(this.panelState.error !== null, (el) => el.child(this.line(this.panelState.error, t.blocked)));
@@ -403,12 +473,15 @@ export default class MakibaScreen extends View {
     const t = theme();
     // While the panel is open its line (Half, Whole, Close) is drawn first,
     // so it stays on screen when Whole leaves the screen KEEP_PX tall.
+    // An open panel's line is drawn whatever the phase (Issue #9).
     const s = this.state;
-    const panelOnTop = this.panelState.panel.size !== "closed" && s.phase === "ok" ? this.renderPanelLine(s.view.conversation) : null;
+    const panelOnTop =
+      this.panelState.panel.size !== "closed" ? this.renderPanelLine(s.phase === "ok" ? s.view.conversation : null) : null;
     return v_flex()
       .id("root")
       .on_size_change((size, cx) => {
         this.screenHeight = size && typeof size.height === "number" ? size.height / appZoom() : null;
+        this.dispatch({ type: "screen_size", height: this.screenHeight }, cx);
         cx.notify();
       })
       .size_full()

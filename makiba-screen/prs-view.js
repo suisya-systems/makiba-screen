@@ -8,9 +8,12 @@
 //
 // The heading, then the rows in a box that scrolls: `ref · title` at the
 // left, the words at the right (the blocked colour when the row's checks
-// failed on an open pull request, else muted), and under the row its marks
-// of what the model does not word, in the blocked colour. With no row, the
-// sentence for an empty list. No control: the band adds no key stop.
+// failed on an open pull request, else muted), under the row the model's
+// said lines (merge state, merge order, "also under"; Issue #44) muted, and
+// its marks of what the model does not word, in the blocked colour. With no
+// row, the sentence for an empty list. The heading and that sentence are in
+// the blocked colour only while they are marks. No control: the band adds
+// no key stop.
 import { NOT_IN } from "./prs.js";
 
 /**
@@ -35,11 +38,18 @@ export function renderPullRequests(screen, prs, ui) {
           .child(screen.line(r.left, t.foreground))
           .child(screen.line(r.words, r.blocked ? t.blocked : t.muted)),
       )
+      .children((r.said || []).map((s) => screen.line(s, t.muted)))
       .children(r.marks.map((m) => screen.line(m, t.blocked)));
   return v_flex()
     .gap(4)
-    .child(div().font_semibold().text_color(t.blocked).child(String(prs.heading)))
-    .when(prs.empty !== null, (el) => el.child(screen.line(prs.empty, t.blocked)))
+    .child(
+      div()
+        .font_semibold()
+        .text_color(prs.headingMark === false ? t.foreground : t.blocked)
+        .child(String(prs.heading)),
+    )
+    .children((prs.marks || []).map((m) => screen.line(m, t.blocked)))
+    .when(prs.empty !== null, (el) => el.child(screen.line(prs.empty, prs.emptyMark === false ? t.muted : t.blocked)))
     .when(prs.rows.length > 0, (el) =>
       el.child(v_flex().id("pr-rows").gap(4).max_h(320).overflow_y_scrollbar().children(prs.rows.map(row))),
     );

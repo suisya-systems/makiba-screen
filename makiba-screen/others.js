@@ -72,13 +72,22 @@ export function readRangeBand(model, ranges) {
 
   // The selected range, and any range the screen cannot classify (no
   // boolean `selected`), drawn in full so that it is never dropped.
+  // Its open-tasks line: a makiba that sends others_words (makiba#1192)
+  // sends open_runs_words on every range, so one missing there is marked;
+  // an older makiba (no others_words) never drew a mark here and draws none.
+  const newer = own(m, "others_words");
+  const selectedOpen = (id) => {
+    const o = readOpen(entryOf.get(id));
+    if (o.absent && newer) return { text: `range ${id} · not in the model: open_runs_words`, mark: true };
+    return o.open;
+  };
   const selected = [];
   const selectedMarks = [];
   for (const r of ranges.rows) {
     const s = selectedOf.get(r.id);
-    if (s === true) selected.push({ ...r, open: readOpen(entryOf.get(r.id)).open });
+    if (s === true) selected.push({ ...r, open: selectedOpen(r.id) });
     else if (typeof s !== "boolean") {
-      selected.push({ ...r, open: readOpen(entryOf.get(r.id)).open });
+      selected.push({ ...r, open: selectedOpen(r.id) });
       selectedMarks.push(`range ${r.id} · not in the model: ranges[].selected`);
     }
   }

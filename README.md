@@ -6,6 +6,16 @@ The person's screen for makiba: a herdr-app mod that runs the read-only verb
 The screen is read-only. It runs only `makiba screen model` with a constant
 argument vector, never builds a shell line, and never types into a terminal.
 
+The conversation panel shows the secretary's terminal right below the
+screen's pane. The secretary has no tab of its own: when the panel opens,
+the secretary's own pane (if it has one) is parked and the terminal is kept
+below the screen; when the panel closes, the terminal is parked again and
+keeps running. Only the person opens it. To do so the screen runs only four
+herdr-app layout commands, all on the secretary's terminal or its pane:
+`terminal.park`, `terminal.keep`, `pane.focus` and `pane.resize`. It never
+splits, closes or zooms a pane, never kills a terminal, and never sends or
+types keys.
+
 ## Layout
 
 - `makiba-screen/` — the mod folder (the mod's name is `makiba-screen`):
@@ -15,8 +25,13 @@ argument vector, never builds a shell line, and never types into a terminal.
     no herdr-app import (tested under node);
   - `frame.js` — reading the band of the whole organization (`model.band`)
     and the secretary's line (`model.conv`) at interface 2, also plain
-    JavaScript tested under node.
-- `tests/` — `node --test` tests of `answer.js` and `frame.js`, with fixtures.
+    JavaScript tested under node;
+  - `conversation.js` — the conversation panel: the secretary's terminal from
+    `model.conv`, its herdr-app terminal and pane, the panel's states, the
+    commands each press runs, how an open is followed on the timer and what
+    the line draws, plain JavaScript tested under node.
+- `tests/` — `node --test` tests of `answer.js`, `frame.js` and
+  `conversation.js`, with fixtures.
 
 ## Install
 
@@ -37,7 +52,12 @@ install and try the mod.
    computer" when it is local), and, when the base is reached through a
    program such as WSL, set **prefix** to a JSON array, for example
    `["wsl.exe", "-e"]`. The run is then `wsl.exe -e <makiba program> screen model`.
-6. Press **Refresh**. The settings are kept in the panel's local storage.
+6. For the conversation panel, the makiba session must be a herdr machine:
+   register it once on the host with
+   `hc machine add wsl --name makiba --session makiba`, and pick the machine
+   **makiba** in the panel. The secretary's terminal is then listed by
+   herdr-app as `makiba/<id>`, and the panel finds it only on that machine.
+7. Press **Refresh**. The settings are kept in the panel's local storage.
 
 ## What only the person can check
 
@@ -67,6 +87,50 @@ On the host, with the mod installed as above:
    error with "Ran: …" and no model data.
 9. After closing and reopening the panel, the program, prefix and machine are
    still set.
+
+The conversation panel (Issue #1), with the makiba base running and the
+machine **makiba** picked (Install step 6):
+
+10. herdr-app's `terminals()` lists the makiba session's terminals: the line
+    under the secretary's line shows one button ("conv.open" until makiba's
+    model carries the word). With the secretary's terminal not found, it
+    shows "conv.in_terminal · terminal secretary" with no button, and nothing
+    else changes. Refresh never opens the panel.
+11. With the secretary in its own pane (another tab or space), pressing it
+    parks that pane (`terminal.park {terminal}`: the pane goes, the
+    secretary keeps running) and, once herdr-app lists it without a pane,
+    keeps the terminal right below the screen
+    (`terminal.keep {terminal, place: "down"}`). With no pane of its own, it
+    keeps it at once. Once the kept pane is listed, the input moves to it
+    (`pane.focus {pane}`). herdr-app finishes park and keep in the
+    background, so the screen follows them on one `cx.timer.every` (250 ms;
+    herdr-app mods have no `setTimeout`), up to 8 looks for each step. The
+    space does not change; the secretary shows live below the screen, and
+    the line shows Half (marked), Whole and Close.
+12. If the own pane does not go, or the kept pane does not appear, within 8
+    looks, the line shows "the secretary's own pane did not go after 8
+    looks" or "the secretary's pane did not appear after 8 looks" and runs
+    nothing more.
+13. Whole moves the border between the screen and the secretary's pane up
+    (`pane.resize {direction: "up", pane, px}`, px = the screen's height
+    less 120): the secretary fills nearly all of the tab, and the screen
+    stays about 120 px tall with Half, Whole and Close at its top, so there
+    is always a way back. Half moves the border back down by the same px
+    (`pane.resize {direction: "down", pane, px}`). Nothing is zoomed. Before
+    the screen has reported its height, or when it is already that small,
+    Whole runs nothing and the line says why.
+14. Escape in the secretary's pane goes to the terminal (it interrupts the
+    secretary's turn) and never closes the pane.
+15. Keyboard only: open the panel, move the focus back to the screen with
+    herdr-app's pane keys (`pane.go`), reach Close and Half/Whole, and close.
+16. Close parks the secretary (`terminal.park {terminal}`): its pane below
+    the screen goes and it keeps running, with no tab of its own; Open shows
+    it again. Closing that pane with herdr-app's own controls turns the
+    line back to Open at the next Refresh or press.
+17. While the panel is closed, the screen ticks every 250 ms but reads
+    nothing and draws nothing.
+18. No other terminal is ever shown, and nothing is typed into the
+    secretary's terminal.
 
 To see the band and a waiting secretary without making the organization
 fail, point **makiba program** for a moment at a stand-in that prints a

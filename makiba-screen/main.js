@@ -10,10 +10,11 @@
 // reading and checking of the answer is in answer.js and frame.js.
 //
 // The conversation panel (Issue #1): on the person's press only, it runs
-// herdr-app's layout commands (conversation.js PANEL_COMMANDS: terminal.keep,
-// pane.focus, pane.zoom, terminal.park) to show the secretary's terminal in a
-// pane at the foot of the centre. Nothing opens it by itself, and the frame
-// handles no key of that pane.
+// herdr-app's layout commands (conversation.js PANEL_COMMANDS: pane.split,
+// terminal.show, pane.focus, pane.zoom, pane.close) to split the panel's own
+// pane below the screen's pane and show the secretary's terminal there. The
+// secretary's own pane is never touched. Nothing opens the panel by itself,
+// and the frame handles no key of that pane.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
 import * as herdr from "herdr";
@@ -29,9 +30,12 @@ import {
   PANEL_COMMANDS,
   PANEL_CLOSED,
   findTerminal,
-  findPane,
+  findPanelPane,
+  findNewPane,
+  isPaneListed,
   panelStep,
   panelPlan,
+  showPlan,
   panelLine,
 } from "./conversation.js";
 
@@ -186,74 +190,98 @@ export default class MakibaScreen extends View {
     return findTerminal(listTerminals(), s.view.conversation.name, this.runSettings.on);
   }
 
-  // Whether the open panel still owns what is listed now: the same terminal
-  // address it made the pane for, and that same pane. A replaced secretary,
-  // or the terminal moved to another pane, is not the panel's.
-  owns(address, pane) {
-    const o = this.owned;
-    if (!o || o.address !== address || o.pane === null || !pane.ok || pane.pane === null) return false;
-    return o.pane === pane.pane;
+  // Whether the open panel's own pane is still listed: true, false, or null
+  // when panes() cannot be read (then nothing is concluded).
+  ownListed() {
+    if (!this.owned) return false;
+    return isPaneListed(listPanes(), this.owned.pane);
   }
 
-  // The panel's pane is no longer its own: closed, with no command run.
+  // The panel's pane is no longer listed: closed, with no command run.
   disown() {
     this.panel = panelStep(this.panel, { type: "gone" });
     this.owned = null;
   }
 
-  // The person's press on the panel line: open, half, whole or close. The
-  // pane is read before the press; an open panel acts only on the terminal
-  // and pane it made, and is taken as closed otherwise.
+  // Runs steps one by one, stopping before any step once the settings have
+  // changed since the press. Returns false when it stopped.
+  async runSteps(steps, revision) {
+    for (const step of steps) {
+      if (revision !== this.revision) return false;
+      await runPanel([step]);
+    }
+    return revision === this.revision;
+  }
+
+  // The person's press on the panel line: open, half, whole or close.
+  // Open splits the panel's own pane below the screen's pane (in the
+  // screen's tab), tells the new pane by reading panes() before and after,
+  // shows the secretary's terminal there and moves the input to it. Half,
+  // Whole and Close act only on that pane; the secretary's own pane is never
+  // touched.
   pressPanel(id, cx) {
     if (this.panelBusy || checking() || !panelAvailable()) return;
     const terminal = this.panelTerminal();
     if (!terminal || terminal.ok !== true || terminal.found !== true) return;
     const address = terminal.address;
-    const pane = findPane(listPanes(), address);
-    if (!pane.ok) {
-      this.panelError = pane.error;
-      cx.notify();
-      return;
-    }
     const before = this.panel;
-    if (before.size !== "closed" && !this.owns(address, pane)) {
-      this.disown();
-      this.panelError = null;
-      cx.notify();
-      return;
+    if (before.size !== "closed") {
+      const listed = this.ownListed();
+      if (listed === null) {
+        this.panelError = "herdr-app's panes could not be read";
+        cx.notify();
+        return;
+      }
+      if (!listed) {
+        this.disown();
+        this.panelError = null;
+        cx.notify();
+        return;
+      }
     }
-    const event =
-      id === "open"
-        ? { type: "open", paneListed: pane.pane !== null }
-        : id === "close"
-          ? { type: "close" }
-          : { type: "size", size: id };
+    const event = id === "open" ? { type: "open" } : id === "close" ? { type: "close" } : { type: "size", size: id };
     const after = panelStep(before, event);
-    const steps = panelPlan({ before, after, event, address, pane: pane.pane });
+    let panesBefore = null;
+    let screen = null;
+    if (event.type === "open" && before.size === "closed") {
+      panesBefore = listPanes();
+      screen = findPanelPane(panesBefore);
+      if (!screen.ok) {
+        this.panelError = screen.error;
+        cx.notify();
+        return;
+      }
+    }
+    const steps = panelPlan({
+      before,
+      after,
+      event,
+      address,
+      pane: this.owned ? this.owned.pane : null,
+      panelPane: screen ? screen.pane : null,
+    });
+    if (steps.length === 0) return;
     this.panelBusy = true;
     this.panelError = null;
     const revision = this.revision;
     cx.spawn(async (cx) => {
       try {
-        for (const step of steps) {
-          await runPanel([step]);
-          // Once the pane is made and listed, the panel owns that exact pane,
-          // even if a later step fails. A pane not listed is never owned.
-          if (step.name === "terminal.keep" && revision === this.revision) {
-            const made = findPane(listPanes(), address);
-            if (!made.ok || made.pane === null) {
-              this.panelError = "the secretary's pane did not appear";
-              return;
-            }
-            this.panel = after;
-            this.owned = { address, pane: made.pane };
+        if (!(await this.runSteps(steps, revision))) return;
+        if (event.type === "open") {
+          // run() answers nothing: the new pane is the one added in the screen's tab.
+          const made = findNewPane(panesBefore, listPanes(), screen.tab);
+          if (!made.ok) {
+            this.panelError = made.error;
+            return;
           }
-        }
-        if (revision !== this.revision) return;
-        if (event.type !== "open") {
+          // From here the panel owns that pane, even if showing fails: Close removes it.
           this.panel = after;
-          if (after.size === "closed") this.owned = null;
+          this.owned = { address, pane: made.pane };
+          await this.runSteps(showPlan(address, made.pane), revision);
+          return;
         }
+        this.panel = after;
+        if (after.size === "closed") this.owned = null;
       } catch (err) {
         this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
       } finally {
@@ -264,17 +292,10 @@ export default class MakibaScreen extends View {
   }
 
   // On a new read, an open panel whose own pane is no longer listed (closed
-  // with herdr-app's own controls, or the secretary replaced) is closed.
+  // with herdr-app's own controls) is closed.
   reconcilePanel() {
     if (this.panel.size === "closed" || this.panelBusy) return;
-    const terminal = this.panelTerminal();
-    if (!terminal || terminal.ok !== true || terminal.found !== true) {
-      this.disown();
-      return;
-    }
-    const pane = findPane(listPanes(), terminal.address);
-    if (!pane.ok) return;
-    if (!this.owns(terminal.address, pane)) this.disown();
+    if (this.ownListed() === false) this.disown();
   }
 
   pickMachine(name, cx) {

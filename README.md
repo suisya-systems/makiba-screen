@@ -6,10 +6,13 @@ The person's screen for makiba: a herdr-app mod that runs the read-only verb
 The screen is read-only. It runs only `makiba screen model` with a constant
 argument vector, never builds a shell line, and never types into a terminal.
 
-The conversation panel shows the secretary's terminal in a herdr-app pane at
-the foot of the centre. Only the person opens it. To do so the screen runs
-only four herdr-app layout commands (`terminal.keep`, `pane.focus`,
-`pane.zoom`, `terminal.park`), never a kill, a pane close, a send or keys.
+The conversation panel shows the secretary's terminal in the panel's own
+herdr-app pane, split below the screen's pane in the screen's tab. Only the
+person opens it. To do so the screen runs only five herdr-app layout
+commands: `pane.split` on the screen's pane, and `terminal.show`,
+`pane.focus`, `pane.zoom` and `pane.close` on the panel's own pane. The
+secretary's own pane, in its own space, is never focused, zoomed or closed,
+and the screen never kills or parks a terminal, sends, or types keys.
 
 ## Layout
 
@@ -22,9 +25,9 @@ only four herdr-app layout commands (`terminal.keep`, `pane.focus`,
     and the secretary's line (`model.conv`) at interface 2, also plain
     JavaScript tested under node;
   - `conversation.js` — the conversation panel: the secretary's terminal from
-    `model.conv`, its herdr-app terminal and pane, the panel's states, the
-    commands each press runs and what the line draws, plain JavaScript tested
-    under node.
+    `model.conv`, its herdr-app terminal, the screen's own pane and the
+    panel's new pane, the panel's states, the commands each press runs and
+    what the line draws, plain JavaScript tested under node.
 - `tests/` — `node --test` tests of `answer.js`, `frame.js` and
   `conversation.js`, with fixtures.
 
@@ -47,7 +50,12 @@ install and try the mod.
    computer" when it is local), and, when the base is reached through a
    program such as WSL, set **prefix** to a JSON array, for example
    `["wsl.exe", "-e"]`. The run is then `wsl.exe -e <makiba program> screen model`.
-6. Press **Refresh**. The settings are kept in the panel's local storage.
+6. For the conversation panel, the makiba session must be a herdr machine:
+   register it once on the host with
+   `hc machine add wsl --name makiba --session makiba`, and pick the machine
+   **makiba** in the panel. The secretary's terminal is then listed by
+   herdr-app as `makiba/<id>`, and the panel finds it only on that machine.
+7. Press **Refresh**. The settings are kept in the panel's local storage.
 
 ## What only the person can check
 
@@ -78,29 +86,39 @@ On the host, with the mod installed as above:
 9. After closing and reopening the panel, the program, prefix and machine are
    still set.
 
-The conversation panel (Issue #1), with the makiba base running:
+The conversation panel (Issue #1), with the makiba base running and the
+machine **makiba** picked (Install step 6):
 
-10. herdr-app's `terminals()` lists the makiba session's terminals (the base's
-    session, not only the default one): with the secretary's terminal not
-    found, the line under the secretary's line shows "conv.in_terminal ·
-    terminal secretary" with no button, and nothing else changes.
-11. With the secretary's terminal listed and no pane of it on screen, the
-    line shows one button ("conv.open" until makiba's model carries the word).
-    Nothing opens by itself: Refresh never opens the panel.
-12. Pressing it opens the secretary's terminal in a pane at the foot of the
-    centre at about half its height, and the input moves to that terminal.
-    The line then shows Half (marked), Whole and Close.
-13. Whole fills the centre with the pane (zoom); Half brings it back.
-14. Escape in the pane goes to the terminal (it interrupts the secretary's
-    turn) and never closes the pane.
-15. Keyboard only: open the panel, move the focus back to the screen with
-    herdr-app's pane keys (`pane.go`), reach Close and Half/Whole with Tab,
-    and close.
-16. Close removes the pane and the secretary keeps running (`terminal.park`,
-    shown again by Open). Closing the pane with herdr-app's own controls
-    turns the line back to Open at the next Refresh or press.
-17. With the secretary's pane already on screen (beside the screen), Open
-    only moves the input to it; nothing is resized, zoomed or parked.
+10. First, with a throwaway terminal instead of the secretary: a terminal
+    shown in another pane by `terminal.show {terminal, pane}` keeps running
+    when that pane is closed with `pane.close {pane}` (herdr-app's AGENTS.md
+    says closing a pane ends the terminals in it; whether that includes a
+    terminal only shown there is not written down). If it ends, stop here:
+    Close would end the secretary.
+11. herdr-app's `terminals()` lists the makiba session's terminals: the line
+    under the secretary's line shows one button ("conv.open" until makiba's
+    model carries the word). With the secretary's terminal not found, it
+    shows "conv.in_terminal · terminal secretary" with no button, and nothing
+    else changes. Refresh never opens the panel.
+12. Pressing it splits a new pane below the screen's pane, in the screen's
+    tab (`pane.split {direction: "down", pane: <screen's pane>}`), shows the
+    secretary's terminal in it (`terminal.show {terminal, pane: <new pane>}`)
+    and moves the input there (`pane.focus {pane: <new pane>}`). The space
+    does not change, and the secretary's own pane in the makiba space stays
+    where it is, unfocused. The line shows Half (marked), Whole and Close.
+13. The screen's pane is found as the one `panes()` entry with
+    `mod: "makiba-screen"`; with two screens open, Open shows an error and
+    splits nothing.
+14. Whole fills the tab with the panel's pane (`pane.zoom {pane}`); Half
+    brings it back. Neither touches the secretary's own pane.
+15. Escape in the panel's pane goes to the terminal (it interrupts the
+    secretary's turn) and never closes the pane.
+16. Keyboard only: open the panel, move the focus back to the screen with
+    herdr-app's pane keys (`pane.go`), reach Close and Half/Whole, and close.
+17. Close removes only the panel's pane (`pane.close {pane: <new pane>}`).
+    The secretary keeps running and its own pane stays in the makiba space.
+    Closing the panel's pane with herdr-app's own controls turns the line
+    back to Open at the next Refresh or press.
 18. No other terminal is ever shown, and nothing is typed into the
     secretary's terminal.
 

@@ -1,20 +1,27 @@
 // The conversation panel (Issue #1): the secretary's terminal shown by
-// herdr-app in a pane at the foot of the centre, opened only by the person.
+// herdr-app in the panel's own pane, split below the screen's pane in the
+// screen's tab, opened only by the person.
 //
 // Plain JavaScript with no herdr-app import, so it runs under node (see
-// tests/conversation.test.js). The view (main.js) reads herdr-app's
-// terminals() and panes(), and runs the commands panelPlan() returns.
+// tests/conversation.test.js and tests/conversation-split.test.js). The view
+// (main.js) reads herdr-app's terminals() and panes(), and runs the commands
+// panelPlan() and showPlan() return.
 //
 // Only the secretary's terminal is ever shown: its name comes from
 // model.conv alone, and it must be the one terminal of that name on the
 // machine the settings name. The screen plans only the layout commands in
-// PANEL_COMMANDS: never a kill, a pane close, a send or keys. Nothing is
+// PANEL_COMMANDS, on the screen's pane (split) and the panel's own pane
+// (show, focus, zoom, close): the secretary's own pane is never focused,
+// zoomed or closed, and there is never a kill, a park, a send or keys. Nothing is
 // typed into any terminal, and the frame handles no key of the panel:
 // Escape and every other key go to the terminal (herdr-app's own).
 import { SECRETARY_STATES } from "./frame.js";
 
+/** This mod's name, as herdr-app's panes() marks the screen's own pane. */
+export const MOD_NAME = "makiba-screen";
+
 /** The herdr-app commands the panel may run, and no other. */
-export const PANEL_COMMANDS = Object.freeze(["terminal.keep", "pane.focus", "pane.zoom", "terminal.park"]);
+export const PANEL_COMMANDS = Object.freeze(["pane.split", "terminal.show", "pane.focus", "pane.zoom", "pane.close"]);
 
 /** The panel before the person opens it. */
 export const PANEL_CLOSED = Object.freeze({ size: "closed", made: false });
@@ -97,9 +104,14 @@ export function findTerminal(entries, name, on) {
   return { ok: true, found: true, address: here[0].address };
 }
 
+function isId(v) {
+  return isName(v) || Number.isInteger(v);
+}
+
 /**
  * The pane that shows a terminal, among herdr-app's panes(): null when the
- * terminal has none. Several, or a list that is not one, is refused.
+ * terminal has none. Several, or a list that is not one, is refused. The
+ * panel no longer acts on the secretary's own pane; this stays as a reading.
  * @returns {{ok: true, pane: string|number|null} | {ok: false, error: string}}
  */
 export function findPane(entries, address) {
@@ -108,16 +120,51 @@ export function findPane(entries, address) {
   if (shown.length > 1) return { ok: false, error: "the secretary's terminal is in several panes" };
   if (shown.length === 0) return { ok: true, pane: null };
   const pane = shown[0].pane;
-  if (!(isName(pane) || Number.isInteger(pane))) return { ok: false, error: "the secretary's pane has no id" };
+  if (!isId(pane)) return { ok: false, error: "the secretary's pane has no id" };
   return { ok: true, pane };
 }
 
 /**
- * The panel's next state. Only open leaves closed, and only when the panel
- * makes the pane (no pane listed yet): opening always gives the half. With
- * the secretary's pane already on screen, open only moves the input to it.
- * A Refresh (model) or a key never changes the panel; gone (the pane is no
- * longer listed: the person closed it with herdr-app's own controls) closes.
+ * The screen's own pane: the one panes() entry of this mod (terminal null,
+ * mod "makiba-screen"), with its tab. None or several is refused: the panel
+ * then splits nothing.
+ * @returns {{ok: true, pane: string|number, tab: string|number} | {ok: false, error: string}}
+ */
+export function findPanelPane(entries) {
+  if (!Array.isArray(entries)) return { ok: false, error: "herdr-app's panes are not a list" };
+  const mine = entries.filter((e) => isPlainObject(e) && e.mod === MOD_NAME);
+  if (mine.length !== 1) return { ok: false, error: `the screen's own pane is not one pane (${mine.length})` };
+  const { pane, tab } = mine[0];
+  if (!isId(pane) || !isId(tab)) return { ok: false, error: "the screen's own pane has no id or tab" };
+  return { ok: true, pane, tab };
+}
+
+/**
+ * The pane a split made: run() answers nothing, so it is the one pane in
+ * the screen's tab listed after the split and not before. None or several
+ * is refused: the panel then does nothing more.
+ * @returns {{ok: true, pane: string|number} | {ok: false, error: string}}
+ */
+export function findNewPane(before, after, tab) {
+  if (!Array.isArray(before) || !Array.isArray(after)) return { ok: false, error: "herdr-app's panes are not a list" };
+  const old = new Set(before.filter(isPlainObject).map((e) => e.pane));
+  const added = after.filter((e) => isPlainObject(e) && isId(e.pane) && !old.has(e.pane) && e.tab === tab);
+  if (added.length !== 1) return { ok: false, error: `the panel's new pane is not one pane (${added.length})` };
+  return { ok: true, pane: added[0].pane };
+}
+
+/** Whether a pane is listed by panes(); null when the list cannot be read. */
+export function isPaneListed(entries, pane) {
+  if (!Array.isArray(entries)) return null;
+  return entries.some((e) => isPlainObject(e) && e.pane === pane);
+}
+
+/**
+ * The panel's next state. Only open leaves closed: opening always gives the
+ * half, in the panel's own pane, whether or not the secretary has a pane of
+ * its own elsewhere. A Refresh (model) or a key never changes the panel;
+ * gone (its pane is no longer listed: the person closed it with
+ * herdr-app's own controls) closes.
  * @param {{size: string, made: boolean}} state
  * @param {{type: string, paneListed?: boolean, size?: string}} event
  */
@@ -125,7 +172,7 @@ export function panelStep(state, event) {
   const s = state && typeof state.size === "string" ? state : PANEL_CLOSED;
   const type = event && event.type;
   if (type === "open") {
-    if (s.size !== "closed" || event.paneListed) return s;
+    if (s.size !== "closed") return s;
     return { size: "half", made: true };
   }
   if (type === "size") {
@@ -138,21 +185,20 @@ export function panelStep(state, event) {
 
 /**
  * The herdr-app commands for one press: names from PANEL_COMMANDS only.
+ * `pane` is the panel's own pane (the one it made), `panelPane` the
+ * screen's pane. Open splits below the screen's pane (the new pane is then
+ * found by findNewPane and filled by showPlan); Half/Whole zoom and Close
+ * removes the panel's own pane only. The secretary's own pane is never an
+ * argument.
  * @returns {{name: string, args: object}[]}
  */
-export function panelPlan({ before, after, event, address, pane }) {
+export function panelPlan({ before, after, event, address, pane, panelPane }) {
   if (!isAddress(address)) return [];
   const type = event && event.type;
-  const hasPane = pane !== null && pane !== undefined;
+  const hasPane = isId(pane);
   if (type === "open") {
-    if (before.size === "closed" && after.size === "half") {
-      return [
-        { name: "terminal.keep", args: { terminal: address, place: "down" } },
-        { name: "pane.focus", args: { terminal: address } },
-      ];
-    }
-    if (before.size === "closed" && after.size === "closed" && hasPane) {
-      return [{ name: "pane.focus", args: { pane } }];
+    if (before.size === "closed" && after.size === "half" && isId(panelPane)) {
+      return [{ name: "pane.split", args: { direction: "down", pane: panelPane } }];
     }
     return [];
   }
@@ -164,11 +210,24 @@ export function panelPlan({ before, after, event, address, pane }) {
     return [];
   }
   if (type === "close") {
-    // Only a pane the panel made is parked; the terminal keeps running.
-    if (before.size !== "closed" && before.made) return [{ name: "terminal.park", args: { terminal: address } }];
+    if (before.size !== "closed" && before.made && hasPane) return [{ name: "pane.close", args: { pane } }];
     return [];
   }
   return [];
+}
+
+/**
+ * After the split: show the secretary's terminal in the panel's new pane
+ * (in place of that pane's own shell; the secretary's own pane stays where
+ * it is) and move the input to that pane by its id.
+ * @returns {{name: string, args: object}[]}
+ */
+export function showPlan(address, pane) {
+  if (!isAddress(address) || !isId(pane)) return [];
+  return [
+    { name: "terminal.show", args: { terminal: address, pane } },
+    { name: "pane.focus", args: { pane } },
+  ];
 }
 
 /**

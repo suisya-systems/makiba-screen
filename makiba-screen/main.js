@@ -566,7 +566,9 @@ export default class MakibaScreen extends View {
   }
 
   // The range rows: heading, state and budget, and "Ask to change it" on a
-  // range that has not ended. An unreadable part is shown.
+  // range that has not ended; under it the range's project and its first
+  // Issues (ref · title · words) and "N more" (Issue #16). An unreadable
+  // part is shown.
   renderRanges(ranges) {
     const t = theme();
     if (!ranges.ok) return this.line(`Ranges unreadable: ${ranges.error}`, t.blocked);
@@ -574,11 +576,18 @@ export default class MakibaScreen extends View {
       .gap(4)
       .children(
         ranges.rows.map((r) =>
-          h_flex()
-            .gap(4)
-            .items_center()
-            .child(this.line(r.text, t.foreground))
-            .when(r.change, (el) => el.child(this.control(`change:${r.id}`, CARD_WORDS.change, false))),
+          v_flex()
+            .gap(2)
+            .child(
+              h_flex()
+                .gap(4)
+                .items_center()
+                .child(this.line(r.text, t.foreground))
+                .when(r.change, (el) => el.child(this.control(`change:${r.id}`, CARD_WORDS.change, false))),
+            )
+            .child(this.line(r.project, t.muted))
+            .children(r.items.map((it) => div().pl(12).child(this.line(it.text, t.foreground))))
+            .when(r.moreWords !== null, (el) => el.child(div().pl(12).child(this.line(r.moreWords, t.muted)))),
         ),
       );
   }

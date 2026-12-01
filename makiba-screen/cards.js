@@ -69,9 +69,33 @@ export function readAnswers(model) {
   return { ok: true, cards, withSecretary: isCount(a.with_secretary) ? a.with_secretary : null };
 }
 
+/** How many Issues a range row shows before "N more" (Issue #16). */
+export const RANGE_ITEMS_SHOWN = 5;
+
+// The Issues of one range (g.items, in the model's order): the first few as
+// ref · title · words, as the model gives them, and how many are left.
+function readItems(g) {
+  if (!Array.isArray(g.items)) return { error: `range ${g.id} has no items` };
+  const items = [];
+  for (let k = 0; k < g.items.length; k++) {
+    const it = g.items[k];
+    if (!isPlainObject(it) || typeof it.ref !== "string" || typeof it.title !== "string" || typeof it.words !== "string") {
+      return { error: `range ${g.id} item ${k + 1} has no ref, title or words` };
+    }
+    if (k < RANGE_ITEMS_SHOWN) {
+      items.push({ ref: it.ref, title: it.title, words: it.words, text: [it.ref, it.title, it.words].join(" · ") });
+    }
+  }
+  const more = g.items.length - items.length;
+  return { items, more, moreWords: more > 0 ? `${more} more` : null };
+}
+
 /**
  * The range rows (model.ranges): one row each; an ended range offers no change.
- * @returns {{ok: true, rows: {id: number, heading: string, status: string, text: string, change: boolean}[]}
+ * Each row names its project and the first Issues inside it (Issue #16).
+ * @returns {{ok: true, rows: {id: number, heading: string, status: string, text: string, change: boolean,
+ *     project: string, items: {ref: string, title: string, words: string, text: string}[], more: number,
+ *     moreWords: string|null}[]}
  *   | {ok: false, error: string}}
  */
 export function readRanges(model) {
@@ -90,8 +114,21 @@ export function readRanges(model) {
     }
     if (seen.has(g.id)) return { ok: false, error: `range ${g.id} is listed twice` };
     seen.add(g.id);
+    if (typeof g.project !== "string" || g.project === "") return { ok: false, error: `range ${g.id} has no project` };
+    const issues = readItems(g);
+    if (issues.error) return { ok: false, error: issues.error };
     const text = [g.heading, g.status_words, ...(typeof g.budget_words === "string" ? [g.budget_words] : [])].join(" · ");
-    rows.push({ id: g.id, heading: g.heading, status: g.status, text, change: g.status !== "ended" });
+    rows.push({
+      id: g.id,
+      heading: g.heading,
+      status: g.status,
+      text,
+      change: g.status !== "ended",
+      project: g.project,
+      items: issues.items,
+      more: issues.more,
+      moreWords: issues.moreWords,
+    });
   }
   return { ok: true, rows };
 }

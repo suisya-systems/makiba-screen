@@ -72,6 +72,15 @@ const TONE_COLORS = Object.freeze({
   muted: "muted",
 });
 
+/**
+ * The index of the body among the root's children, as main.js render()
+ * draws them: the panel's line when the panel is open, the header, the top
+ * line when it is drawn (phase "ok"), the settings, then the body.
+ */
+export function rootBodyIndex(panelOpen, topShown) {
+  return (panelOpen ? 1 : 0) + 1 + (topShown ? 1 : 0) + 1;
+}
+
 /** The herdr theme colour name of a segment's tone. */
 export function toneColor(tone) {
   return Object.prototype.hasOwnProperty.call(TONE_COLORS, tone) ? TONE_COLORS[tone] : "muted";

@@ -74,7 +74,7 @@ import {
 } from "./cards.js";
 import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
-import { toneColor } from "./top.js";
+import { toneColor, rootBodyIndex } from "./top.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -701,7 +701,8 @@ export default class MakibaScreen extends View {
   // After an "Ask to start" press: the body's top (the secretary's line and
   // the line to type) is scrolled into the root's view.
   revealBody() {
-    this.rootScroll.scroll_to_item(this.panelState.panel.size !== "closed" ? 3 : 2);
+    const panelOpen = this.panelState.panel.size !== "closed";
+    this.rootScroll.scroll_to_item(rootBodyIndex(panelOpen, this.state.phase === "ok"));
   }
 
   // The panel's line under the secretary's: Open, Half/Whole/Close, or where

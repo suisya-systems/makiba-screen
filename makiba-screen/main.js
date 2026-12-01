@@ -53,6 +53,8 @@ export default class MakibaScreen extends View {
     this.runSettings = { program: this.settings.program, on: this.settings.on, prefix: [] };
     this.refresher = createRefresher({ exec, settings: () => this.runSettings });
     this.state = { phase: "idle" };
+    // Counts settings changes: a run started before a change is not drawn after it.
+    this.revision = 0;
     this.refresh(cx);
   }
 
@@ -62,7 +64,14 @@ export default class MakibaScreen extends View {
       on: this.settings.on,
       prefixText: String(this.prefixInput.value() ?? ""),
     };
+    this.settingsChanged(cx);
+  }
+
+  // What is shown was read with the old settings: drop it, and drop a run still out.
+  settingsChanged(cx) {
     saveSettings(storage(), this.settings);
+    this.revision += 1;
+    this.state = { phase: "changed" };
     cx.notify();
   }
 
@@ -85,8 +94,10 @@ export default class MakibaScreen extends View {
     // Drop what was shown before: nothing old is drawn as current while a run is out.
     this.state = { phase: "loading" };
     cx.notify();
+    const revision = this.revision;
     cx.spawn(async (cx) => {
       const out = await this.refresher.refresh();
+      if (revision !== this.revision) return;
       this.state = out.answer.ok
         ? { phase: "ok", summary: summarize(out.answer.model), ran: out.ran }
         : { phase: "error", message: out.answer.message, ran: out.ran };
@@ -95,9 +106,9 @@ export default class MakibaScreen extends View {
   }
 
   pickMachine(name, cx) {
+    if (name === this.settings.on) return;
     this.settings = { ...this.settings, on: name };
-    saveSettings(storage(), this.settings);
-    cx.notify();
+    this.settingsChanged(cx);
   }
 
   text(id, md) {
@@ -152,6 +163,9 @@ export default class MakibaScreen extends View {
     const t = theme();
     const s = this.state;
     if (s.phase === "checking") return div().text_color(t.muted).child("herdr-app check: makiba is not run.");
+    if (s.phase === "changed") {
+      return div().text_color(t.muted).child("Settings changed: press Refresh to read makiba with them.");
+    }
     if (s.phase === "idle" || s.phase === "loading") return div().text_color(t.muted).child("Loading…");
     if (s.phase === "error") {
       return v_flex()

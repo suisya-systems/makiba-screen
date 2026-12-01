@@ -79,10 +79,16 @@ import {
 } from "./cards.js";
 import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
 import { OTHERS_PARTS, readRangeBand } from "./others.js";
+import { ONE_OFF_PARTS, readOneOff } from "./oneoff.js";
+import { renderOneOff } from "./oneoff-view.js";
 import { FAILURES_PARTS } from "./failures.js";
 import { renderFailures } from "./failures-view.js";
+import { PROJECT_PARTS, readProjects } from "./projects.js";
+import { projectsElement } from "./projects-view.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 import { toneColor, rootBodyIndex } from "./top.js";
+import { PR_PARTS, readPullRequests } from "./prs.js";
+import { renderPullRequests } from "./prs-view.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
 
@@ -289,7 +295,10 @@ export default class MakibaScreen extends View {
             view: frameView(out.answer),
             cards: cardsView(out.answer.model),
             ready: readReady(out.answer.model),
+            oneOff: readOneOff(out.answer.model),
+            prs: readPullRequests(out.answer.model),
             views: readViews(out.answer.model),
+            projects: readProjects(out.answer.model),
             ran: out.ran,
           }
         : { phase: "error", message: out.answer.message, ran: out.ran };
@@ -534,7 +543,7 @@ export default class MakibaScreen extends View {
     }
     const view = s.view;
     const parts = view.parts
-      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name) && !FAILURES_PARTS.includes(p.name) && !VIEWS_PARTS.includes(p.name))
+      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name) && !FAILURES_PARTS.includes(p.name) && !ONE_OFF_PARTS.includes(p.name) && !PR_PARTS.includes(p.name) && !VIEWS_PARTS.includes(p.name) && !PROJECT_PARTS.includes(p.name))
       .map((p) =>
         div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
       );
@@ -548,7 +557,11 @@ export default class MakibaScreen extends View {
       .child(this.renderAnswers(s.cards.answers, s.cards.words))
       .child(this.renderRanges(s.others))
       .child(this.renderReady(s.ready))
+      .child(renderOneOff(s.oneOff))
+      // The pull requests band (Issue #30, read in prs.js, drawn by prs-view.js).
+      .child(renderPullRequests(this, s.prs, { div, v_flex, h_flex, theme: t }))
       .child(viewsElement(s.views, t))
+      .child(projectsElement(s.projects))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
   }

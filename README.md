@@ -382,17 +382,29 @@ the base running:
     model's words ("Sent: <the message>") or, with a makiba older than
     makiba #1175, `conv.sent_text: <the message>`. The text matches what
     the secretary received.
-32. With a program that fails (point **makiba program** for a moment at an
-    executable that exits 1, for example a file holding `#!/bin/sh` and
-    `exit 1`, or at a path that does not exist), a press shows "Not sent:
-    <the message>" (or `conv.send_failed: <the message>`) in the blocked
-    colour, and the secretary receives nothing. Under it, one muted line
-    says why: the first line makiba printed (its error output, else its
-    output), "exit <code>" when it printed nothing, or "the run did not
-    complete: …" when the program could not start, the machine could not
-    be reached or the run timed out. Set the program back afterwards.
-    With the machine **makiba** picked, a press shows "Not sent: …" with
-    makiba's "denied: no valid key" under it.
+32. A send that makiba refuses, with the real `makiba` program. In the
+    **machine** list, pick **makiba** for a moment (the machine of Install
+    step 4, which step 7 tells you not to keep). The screen says "Settings
+    changed: press Refresh to read makiba with them."; press **Refresh**.
+    Reading works on that machine, so the screen draws makiba's state and
+    its buttons again. Press one send button, for example a ready row's
+    "Ask to start" (it opens nothing). A `makiba` run on that machine runs
+    inside the base's enclosure and cannot read your key, so makiba refuses
+    the send. You should see, under the secretary's line, "Not sent: <the
+    message>" in the blocked colour (in makiba's words: "送れませんでした:
+    <the message>" in Japanese, or `conv.send_failed: <the message>` with a
+    makiba older than makiba #1175), and under it one muted line, makiba's
+    refusal, starting with "denied: no valid key". The secretary receives
+    nothing: no new message shows in its terminal or in the conversation
+    panel. Afterwards pick your own environment again (**wsl**, as in
+    Install step 7) and press **Refresh**; a press then sends as in 30.
+
+    The muted line says "exit <code>" when makiba printed nothing, and "the
+    run did not complete: …" when the program could not start. To see both,
+    use the failing stand-in described after this list. A machine that
+    cannot be reached, or a run that times out, is not checked here (an
+    unreachable machine also fails the Refresh, so no button is drawn to
+    press): `tests/send-detail.test.js` checks those lines under node.
 33. Refresh, Tab, Shift-Tab, Left/Right, moving onto the screen with
     `pane.go`, waiting (the timer) and `herdr-app check` send nothing: the
     secretary receives a message only after a press.
@@ -418,6 +430,42 @@ stand-in, a press runs `stand-in send secretary <line>`, which prints the
 fixture and exits 0, so the screen shows the line as sent while nothing
 reaches the secretary: check 30 and 31 with the real program. Set the
 program back to the absolute path of `makiba` afterwards.
+
+To see the other failed sends of check 32, make a stand-in that prints the
+recorded model for `screen model`, and exits 1 without printing anything
+for `send`. In a WSL terminal, from the top of this repository:
+
+```
+cat > ~/makiba-stand-in-fails <<EOF
+#!/bin/sh
+if [ "\$1" = send ]; then exit 1; fi
+cat "$PWD/tests/fixtures/model-interface-2-answers-ranges.json"
+EOF
+chmod +x ~/makiba-stand-in-fails
+realpath ~/makiba-stand-in-fails
+```
+
+The last line prints the stand-in's full path. Then:
+
+1. Type that path into **makiba program**, keep your own environment
+   picked in **machine**, and press **Refresh**. You should see the
+   recording's cards, ranges and ready rows.
+2. Press a ready row's "Ask to start". The send exits 1, so you should see
+   `conv.send_failed: <the message>` in the blocked colour (the recording
+   carries no words for it), and "exit 1" in a muted line under it.
+   Nothing reaches the secretary.
+3. Without pressing **Refresh**, remove the stand-in, so the next send
+   cannot start:
+
+   ```
+   rm ~/makiba-stand-in-fails
+   ```
+
+   Then press "Ask to start" again. You should see
+   `conv.send_failed: <the message>` again, with a muted line starting
+   with "the run did not complete:" and herdr-app's reason.
+4. Set **makiba program** back to the full path of `makiba` and press
+   **Refresh**.
 
 ## Checks
 

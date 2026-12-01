@@ -1,0 +1,46 @@
+// Drawing the pull requests band (Issue #30) from what prs.js
+// readPullRequests() returns.
+//
+// This module imports nothing of herdr-app: main.js passes the element
+// builders (gpui-kit's div, gpui-base's v_flex and h_flex) and the theme in
+// `ui`, so tests/pull-requests.test.js can draw it under node with
+// stand-ins.
+//
+// The heading, then the rows in a box that scrolls: `ref · title` at the
+// left, the words at the right (the blocked colour when the row's checks
+// failed on an open pull request, else muted), and under the row its marks
+// of what the model does not word, in the blocked colour. With no row, the
+// sentence for an empty list. No control: the band adds no key stop.
+import { NOT_IN } from "./prs.js";
+
+/**
+ * @param {{line: Function}} screen the MakibaScreen (its line())
+ * @param {object} prs readPullRequests()'s result
+ * @param {{div: Function, v_flex: Function, h_flex: Function, theme: object}} ui
+ */
+export function renderPullRequests(screen, prs, ui) {
+  const { div, v_flex, h_flex, theme: t } = ui;
+  if (!prs || prs.ok !== true) {
+    const error = prs && typeof prs.error === "string" ? prs.error : "no reading";
+    return screen.line(`${NOT_IN}pull_requests · ${error}`, t.blocked);
+  }
+  const row = (r) =>
+    v_flex()
+      .gap(2)
+      .child(
+        h_flex()
+          .gap(8)
+          .justify_between()
+          .items_center()
+          .child(screen.line(r.left, t.foreground))
+          .child(screen.line(r.words, r.blocked ? t.blocked : t.muted)),
+      )
+      .children(r.marks.map((m) => screen.line(m, t.blocked)));
+  return v_flex()
+    .gap(4)
+    .child(div().font_semibold().text_color(t.blocked).child(String(prs.heading)))
+    .when(prs.empty !== null, (el) => el.child(screen.line(prs.empty, t.blocked)))
+    .when(prs.rows.length > 0, (el) =>
+      el.child(v_flex().id("pr-rows").gap(4).max_h(320).overflow_y_scrollbar().children(prs.rows.map(row))),
+    );
+}

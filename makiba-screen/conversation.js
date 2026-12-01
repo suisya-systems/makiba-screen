@@ -1,30 +1,32 @@
 // The conversation panel (Issue #1): the secretary's terminal shown by
-// herdr-app in the panel's own pane, split below the screen's pane in the
-// screen's tab, opened only by the person.
+// herdr-app right below the screen's pane, opened only by the person. The
+// secretary has no tab of its own: Open parks the secretary's own pane, if
+// it has one, and keeps the terminal below the screen (terminal.keep, place
+// down); Close parks it again, and it keeps running.
 //
 // Plain JavaScript with no herdr-app import, so it runs under node (see
-// tests/conversation.test.js and tests/conversation-split.test.js). The view
-// (main.js) reads herdr-app's terminals() and panes(), and runs the commands
-// panelPlan() and showPlan() return.
+// tests/conversation.test.js and tests/conversation-keep.test.js). The view
+// (main.js) reads herdr-app's terminals() and panes(), runs the commands
+// panelPlan() returns, and follows an open on its timer with openTick().
 //
 // Only the secretary's terminal is ever shown: its name comes from
 // model.conv alone, and it must be the one terminal of that name on the
 // machine the settings name. The screen plans only the layout commands in
-// PANEL_COMMANDS, on the screen's pane (split) and the panel's own pane
-// (show, focus, zoom, close): the secretary's own pane is never focused,
-// zoomed or closed, and there is never a kill, a park, a send or keys. Nothing is
-// typed into any terminal, and the frame handles no key of the panel:
-// Escape and every other key go to the terminal (herdr-app's own).
+// PANEL_COMMANDS, all on the secretary's terminal or its pane: never a
+// kill, a pane close, a split, a send or keys. Nothing is typed into any
+// terminal, and the frame handles no key of the panel: Escape and every
+// other key go to the terminal (herdr-app's own).
 import { SECRETARY_STATES } from "./frame.js";
 
-/** This mod's name, as herdr-app's panes() marks the screen's own pane. */
-export const MOD_NAME = "makiba-screen";
-
 /** The herdr-app commands the panel may run, and no other. */
-export const PANEL_COMMANDS = Object.freeze(["pane.split", "terminal.show", "pane.focus", "pane.zoom", "pane.close"]);
+export const PANEL_COMMANDS = Object.freeze(["terminal.park", "terminal.keep", "pane.focus", "pane.zoom"]);
 
 /** The panel before the person opens it. */
 export const PANEL_CLOSED = Object.freeze({ size: "closed", made: false });
+
+/** How many timer ticks an open waits for each step, and the tick's period. */
+export const OPEN_LOOKS = 8;
+export const OPEN_LOOK_MS = 250;
 
 const SIZES = ["half", "whole"];
 
@@ -125,87 +127,10 @@ export function findPane(entries, address) {
 }
 
 /**
- * The screen's own pane: the one panes() entry of this mod (terminal null,
- * mod "makiba-screen"), with its tab. None or several is refused: the panel
- * then splits nothing.
- * @returns {{ok: true, pane: string|number, tab: string|number} | {ok: false, error: string}}
- */
-export function findPanelPane(entries) {
-  if (!Array.isArray(entries)) return { ok: false, error: "herdr-app's panes are not a list" };
-  const mine = entries.filter((e) => isPlainObject(e) && e.mod === MOD_NAME);
-  if (mine.length !== 1) return { ok: false, error: `the screen's own pane is not one pane (${mine.length})` };
-  const { pane, tab } = mine[0];
-  if (!isId(pane) || !isId(tab)) return { ok: false, error: "the screen's own pane has no id or tab" };
-  return { ok: true, pane, tab };
-}
-
-/**
- * The pane a split made: run() answers nothing, so it is the one pane in
- * the screen's tab listed after the split and not before. None or several
- * is refused: the panel then does nothing more.
- * @returns {{ok: true, pane: string|number} | {ok: false, error: string}}
- */
-export function findNewPane(before, after, tab) {
-  if (!Array.isArray(before) || !Array.isArray(after)) return { ok: false, error: "herdr-app's panes are not a list" };
-  const old = new Set(before.filter(isPlainObject).map((e) => e.pane));
-  const added = after.filter((e) => isPlainObject(e) && isId(e.pane) && !old.has(e.pane) && e.tab === tab);
-  if (added.length !== 1) return { ok: false, error: `the panel's new pane is not one pane (${added.length})` };
-  return { ok: true, pane: added[0].pane };
-}
-
-/** How many times the view looks for the split's new pane, and how long it waits between looks. */
-export const SPLIT_LOOKS = 8;
-export const SPLIT_LOOK_MS = 250;
-
-/**
- * One look for the split's new pane. herdr-app applies a split after run()
- * returns, so the pane may not be listed yet: with none added, keep waiting
- * until `looks` reaches `max`, then give up. Several added is ambiguous:
- * give up at once.
- * @param {number} looks the looks made so far, this one included (1 for the first)
- * @returns {{state: "seen", pane: string|number} | {state: "wait"} | {state: "give_up", error: string}}
- */
-export function lookForNewPane(before, after, tab, looks, max = SPLIT_LOOKS) {
-  const got = findNewPane(before, after, tab);
-  if (got.ok) return { state: "seen", pane: got.pane };
-  if (Array.isArray(before) && Array.isArray(after)) {
-    const old = new Set(before.filter(isPlainObject).map((e) => e.pane));
-    const added = after.filter((e) => isPlainObject(e) && isId(e.pane) && !old.has(e.pane) && e.tab === tab);
-    if (added.length > 1) return { state: "give_up", error: got.error };
-  }
-  if (looks < max) return { state: "wait" };
-  return { state: "give_up", error: `${got.error} after ${looks} looks` };
-}
-
-/**
- * One tick of the wait for the split's new pane. herdr-app mods have no
- * setTimeout: the view calls this from a cx.timer.every tick (a stand-in
- * timer in the tests). `wait` is {before, tab, looks, revision, ...} or
- * null; `revision` is the view's settings revision now (a change stops the
- * wait). Returns the wait for the next tick (null when it ended) and what
- * happened: idle (no wait), wait, seen (with the pane), give_up (with the
- * error) or stopped.
- */
-export function splitTick(wait, panesNow, revision, max = SPLIT_LOOKS) {
-  if (!wait) return { wait: null, state: "idle" };
-  if (wait.revision !== revision) return { wait: null, state: "stopped" };
-  const looks = wait.looks + 1;
-  const seen = lookForNewPane(wait.before, panesNow, wait.tab, looks, max);
-  if (seen.state === "wait") return { wait: { ...wait, looks }, state: "wait" };
-  return { ...seen, wait: null };
-}
-
-/** Whether a pane is listed by panes(); null when the list cannot be read. */
-export function isPaneListed(entries, pane) {
-  if (!Array.isArray(entries)) return null;
-  return entries.some((e) => isPlainObject(e) && e.pane === pane);
-}
-
-/**
  * The panel's next state. Only open leaves closed: opening always gives the
- * half, in the panel's own pane, whether or not the secretary has a pane of
- * its own elsewhere. A Refresh (model) or a key never changes the panel;
- * gone (its pane is no longer listed: the person closed it with
+ * half, whether or not the secretary had a pane of its own. A Refresh
+ * (model) or a key never changes the panel; gone (the secretary's pane
+ * below the screen is no longer listed: the person closed or moved it with
  * herdr-app's own controls) closes.
  * @param {{size: string, made: boolean}} state
  * @param {{type: string, paneListed?: boolean, size?: string}} event
@@ -227,20 +152,19 @@ export function panelStep(state, event) {
 
 /**
  * The herdr-app commands for one press: names from PANEL_COMMANDS only.
- * `pane` is the panel's own pane (the one it made), `panelPane` the
- * screen's pane. Open splits below the screen's pane (the new pane is then
- * found by findNewPane and filled by showPlan); Half/Whole zoom and Close
- * removes the panel's own pane only. The secretary's own pane is never an
- * argument.
+ * `pane` is the secretary's pane: on open its own pane, if it has one (then
+ * open parks it first, and the view keeps the terminal once the pane is
+ * gone, see openTick); on Half/Whole the pane below the screen. Close parks
+ * the terminal: its pane goes, it keeps running.
  * @returns {{name: string, args: object}[]}
  */
-export function panelPlan({ before, after, event, address, pane, panelPane }) {
+export function panelPlan({ before, after, event, address, pane }) {
   if (!isAddress(address)) return [];
   const type = event && event.type;
   const hasPane = isId(pane);
   if (type === "open") {
-    if (before.size === "closed" && after.size === "half" && isId(panelPane)) {
-      return [{ name: "pane.split", args: { direction: "down", pane: panelPane } }];
+    if (before.size === "closed" && after.size === "half") {
+      return hasPane ? [{ name: "terminal.park", args: { terminal: address } }] : keepPlan(address);
     }
     return [];
   }
@@ -252,24 +176,49 @@ export function panelPlan({ before, after, event, address, pane, panelPane }) {
     return [];
   }
   if (type === "close") {
-    if (before.size !== "closed" && before.made && hasPane) return [{ name: "pane.close", args: { pane } }];
+    if (before.size !== "closed" && before.made) return [{ name: "terminal.park", args: { terminal: address } }];
     return [];
   }
   return [];
 }
 
+/** Keep the secretary's terminal right below the screen's pane. */
+export function keepPlan(address) {
+  if (!isAddress(address)) return [];
+  return [{ name: "terminal.keep", args: { terminal: address, place: "down" } }];
+}
+
+/** Move the input to the secretary's pane below the screen, by its id. */
+export function focusPlan(pane) {
+  if (!isId(pane)) return [];
+  return [{ name: "pane.focus", args: { pane } }];
+}
+
 /**
- * After the split: show the secretary's terminal in the panel's new pane
- * (in place of that pane's own shell; the secretary's own pane stays where
- * it is) and move the input to that pane by its id.
- * @returns {{name: string, args: object}[]}
+ * One timer tick of an open. herdr-app finishes terminal.park and
+ * terminal.keep in the background, so the view follows them on its
+ * cx.timer.every tick (a stand-in timer in the tests). `wait` is
+ * {address, stage: "parking" | "keeping", looks, revision} or null;
+ * `revision` is the view's settings revision now (a change stops the open).
+ * - parking: once the secretary's own pane is gone, state "keep" (the view
+ *   runs keepPlan) and the wait goes on as keeping;
+ * - keeping: once a pane shows the terminal, state "seen" with that pane;
+ * - each stage gives up after `max` looks; an unreadable list only waits;
+ *   several panes of the terminal give up at once.
  */
-export function showPlan(address, pane) {
-  if (!isAddress(address) || !isId(pane)) return [];
-  return [
-    { name: "terminal.show", args: { terminal: address, pane } },
-    { name: "pane.focus", args: { pane } },
-  ];
+export function openTick(wait, panesNow, revision, max = OPEN_LOOKS) {
+  if (!wait) return { wait: null, state: "idle" };
+  if (wait.revision !== revision) return { wait: null, state: "stopped" };
+  const looks = wait.looks + 1;
+  const got = findPane(panesNow, wait.address);
+  if (!got.ok && Array.isArray(panesNow)) return { wait: null, state: "give_up", error: got.error };
+  if (got.ok && wait.stage === "parking" && got.pane === null) {
+    return { wait: { ...wait, stage: "keeping", looks: 0 }, state: "keep" };
+  }
+  if (got.ok && wait.stage === "keeping" && got.pane !== null) return { wait: null, state: "seen", pane: got.pane };
+  if (looks < max) return { wait: { ...wait, looks }, state: "wait" };
+  const what = wait.stage === "parking" ? "the secretary's own pane did not go" : "the secretary's pane did not appear";
+  return { wait: null, state: "give_up", error: `${what} after ${looks} looks` };
 }
 
 /**

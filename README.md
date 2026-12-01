@@ -6,13 +6,15 @@ The person's screen for makiba: a herdr-app mod that runs the read-only verb
 The screen is read-only. It runs only `makiba screen model` with a constant
 argument vector, never builds a shell line, and never types into a terminal.
 
-The conversation panel shows the secretary's terminal in the panel's own
-herdr-app pane, split below the screen's pane in the screen's tab. Only the
-person opens it. To do so the screen runs only five herdr-app layout
-commands: `pane.split` on the screen's pane, and `terminal.show`,
-`pane.focus`, `pane.zoom` and `pane.close` on the panel's own pane. The
-secretary's own pane, in its own space, is never focused, zoomed or closed,
-and the screen never kills or parks a terminal, sends, or types keys.
+The conversation panel shows the secretary's terminal right below the
+screen's pane. The secretary has no tab of its own: when the panel opens,
+the secretary's own pane (if it has one) is parked and the terminal is kept
+below the screen; when the panel closes, the terminal is parked again and
+keeps running. Only the person opens it. To do so the screen runs only four
+herdr-app layout commands, all on the secretary's terminal or its pane:
+`terminal.park`, `terminal.keep`, `pane.focus` and `pane.zoom`. It never
+splits or closes a pane, never kills a terminal, and never sends or types
+keys.
 
 ## Layout
 
@@ -25,9 +27,9 @@ and the screen never kills or parks a terminal, sends, or types keys.
     and the secretary's line (`model.conv`) at interface 2, also plain
     JavaScript tested under node;
   - `conversation.js` — the conversation panel: the secretary's terminal from
-    `model.conv`, its herdr-app terminal, the screen's own pane and the
-    panel's new pane, the panel's states, the commands each press runs and
-    what the line draws, plain JavaScript tested under node.
+    `model.conv`, its herdr-app terminal and pane, the panel's states, the
+    commands each press runs, how an open is followed on the timer and what
+    the line draws, plain JavaScript tested under node.
 - `tests/` — `node --test` tests of `answer.js`, `frame.js` and
   `conversation.js`, with fixtures.
 
@@ -89,42 +91,38 @@ On the host, with the mod installed as above:
 The conversation panel (Issue #1), with the makiba base running and the
 machine **makiba** picked (Install step 6):
 
-10. First, with a throwaway terminal instead of the secretary: a terminal
-    shown in another pane by `terminal.show {terminal, pane}` keeps running
-    when that pane is closed with `pane.close {pane}` (herdr-app's AGENTS.md
-    says closing a pane ends the terminals in it; whether that includes a
-    terminal only shown there is not written down). If it ends, stop here:
-    Close would end the secretary.
-11. herdr-app's `terminals()` lists the makiba session's terminals: the line
+10. herdr-app's `terminals()` lists the makiba session's terminals: the line
     under the secretary's line shows one button ("conv.open" until makiba's
     model carries the word). With the secretary's terminal not found, it
     shows "conv.in_terminal · terminal secretary" with no button, and nothing
     else changes. Refresh never opens the panel.
-12. Pressing it splits a new pane below the screen's pane, in the screen's
-    tab (`pane.split {direction: "down", pane: <screen's pane>}`). herdr-app
-    lists the new pane only after `run` returns, so the screen looks for it
-    in `panes()` up to 8 times, 250 ms apart (one `cx.timer.every` the
-    screen starts when it opens; herdr-app mods have no `setTimeout`); if it
-    is still not listed, the line shows "the panel's new pane is not one
-    pane (0) after 8 looks" and nothing more runs (the
-    split's shell pane is then closed by hand). Once seen, it shows the
-    secretary's terminal in it (`terminal.show {terminal, pane: <new pane>}`)
-    and moves the input there (`pane.focus {pane: <new pane>}`). The space
-    does not change, and the secretary's own pane in the makiba space stays
-    where it is, unfocused. The line shows Half (marked), Whole and Close.
-13. The screen's pane is found as the one `panes()` entry with
-    `mod: "makiba-screen"`; with two screens open, Open shows an error and
-    splits nothing.
-14. Whole fills the tab with the panel's pane (`pane.zoom {pane}`); Half
-    brings it back. Neither touches the secretary's own pane.
-15. Escape in the panel's pane goes to the terminal (it interrupts the
+11. With the secretary in its own pane (another tab or space), pressing it
+    parks that pane (`terminal.park {terminal}`: the pane goes, the
+    secretary keeps running) and, once herdr-app lists it without a pane,
+    keeps the terminal right below the screen
+    (`terminal.keep {terminal, place: "down"}`). With no pane of its own, it
+    keeps it at once. Once the kept pane is listed, the input moves to it
+    (`pane.focus {pane}`). herdr-app finishes park and keep in the
+    background, so the screen follows them on one `cx.timer.every` (250 ms;
+    herdr-app mods have no `setTimeout`), up to 8 looks for each step. The
+    space does not change; the secretary shows live below the screen, and
+    the line shows Half (marked), Whole and Close.
+12. If the own pane does not go, or the kept pane does not appear, within 8
+    looks, the line shows "the secretary's own pane did not go after 8
+    looks" or "the secretary's pane did not appear after 8 looks" and runs
+    nothing more.
+13. Whole fills the tab with the secretary's pane (`pane.zoom {pane}`);
+    Half brings it back.
+14. Escape in the secretary's pane goes to the terminal (it interrupts the
     secretary's turn) and never closes the pane.
-16. Keyboard only: open the panel, move the focus back to the screen with
+15. Keyboard only: open the panel, move the focus back to the screen with
     herdr-app's pane keys (`pane.go`), reach Close and Half/Whole, and close.
-17. Close removes only the panel's pane (`pane.close {pane: <new pane>}`).
-    The secretary keeps running and its own pane stays in the makiba space.
-    Closing the panel's pane with herdr-app's own controls turns the line
-    back to Open at the next Refresh or press.
+16. Close parks the secretary (`terminal.park {terminal}`): its pane below
+    the screen goes and it keeps running, with no tab of its own; Open shows
+    it again. Moving or closing that pane with herdr-app's own controls
+    turns the line back to Open at the next Refresh or press.
+17. While the panel is closed, the screen ticks every 250 ms but reads
+    nothing and draws nothing.
 18. No other terminal is ever shown, and nothing is typed into the
     secretary's terminal.
 

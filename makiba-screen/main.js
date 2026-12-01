@@ -664,7 +664,8 @@ export default class MakibaScreen extends View {
   // project and its first Issues (ref · title · words) and "N more" (Issue
   // #16). Then one line per other range (with its "Ask to change it"), the
   // mark for runs not closed and the count of the rest. An unreadable part
-  // is shown.
+  // is shown. Each range's open-tasks line and the fold line are the
+  // model's words when it sends them (Issue #47).
   renderRanges(ranges) {
     const t = theme();
     if (!ranges.ok) return this.line(`Ranges unreadable: ${ranges.error}`, t.blocked);
@@ -683,17 +684,23 @@ export default class MakibaScreen extends View {
                 .when(r.change, (el) => el.child(this.control(`change:${r.id}`, r.changeWords, false))),
             )
             .child(this.line(r.project, t.muted))
+            .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
             .children(r.items.map((it) => div().pl(12).child(this.line(it.text, it.unreadable ? t.blocked : t.foreground))))
             .when(r.moreWords !== null, (el) => el.child(div().pl(12).child(this.line(r.moreWords, t.muted)))),
         ),
       )
       .children(
         ranges.others.map((o) =>
-          h_flex()
-            .gap(4)
-            .items_center()
-            .child(this.line(o.text, o.mark ? t.blocked : t.foreground))
-            .when(o.change, (el) => el.child(this.control(`change:${o.id}`, o.changeWords, false))),
+          v_flex()
+            .gap(2)
+            .child(
+              h_flex()
+                .gap(4)
+                .items_center()
+                .child(this.line(o.text, o.mark ? t.blocked : t.foreground))
+                .when(o.change, (el) => el.child(this.control(`change:${o.id}`, o.changeWords, false))),
+            )
+            .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted)))),
         ),
       )
       .when(ranges.runsMark !== null, (el) => el.child(this.line(ranges.runsMark, t.muted)))

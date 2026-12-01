@@ -6,10 +6,11 @@
 // row's button from the row's `control`, the same descriptor readyControls()
 // lists, so what the tests check is what the keys walk.
 //
-// The screen is read-only: the button only shows the fixed line built by
-// cards.js readyAskLine (a constant template and the checked OWNER/NAME#N,
-// never the model's text). It runs nothing and types nothing.
-import { CARD_WORDS, readyAskLine, controlAction } from "./cards.js";
+// The button's press sends the fixed message built by cards.js
+// readyAskMessage (a constant template and the checked OWNER/NAME#N, never
+// the model's text) with `makiba send secretary` (Issue #17, send.js). It
+// types nothing.
+import { CARD_WORDS, readyAskLine, readyAskMessage, controlAction } from "./cards.js";
 
 /** The model part this module draws. */
 export const READY_PARTS = Object.freeze(["ready"]);
@@ -34,7 +35,7 @@ function askLabel(row) {
  * for the entries it does not list. A row's control is null when the row
  * offers no line (or its repo or issue cannot make one).
  * @returns {{ok: true, heading: string|null, rows: {n: number, text: string, why: string|null,
- *   line: string|null, control: {id: string, label: string}|null}[], moreWords: string[]}
+ *   line: string|null, message: string|null, control: {id: string, label: string}|null}[], moreWords: string[]}
  *   | {ok: false, error: string}}
  */
 export function readReady(model) {
@@ -55,6 +56,7 @@ export function readReady(model) {
       text,
       why: isText(row.why) ? row.why : null,
       line,
+      message: line === null ? null : readyAskMessage(row),
       control: line === null ? null : { id: `start:${n}`, label: askLabel(row) },
     });
   }
@@ -68,11 +70,18 @@ export function readyControls(ready) {
   return ready.rows.filter((r) => r.control !== null).map((r) => r.control);
 }
 
-/** The line a press of a ready button shows, or null. */
+/** The shell form of a ready row's message (`makiba send secretary '...'`), or null. */
 export function readyLine(ready, n) {
   if (!ready || ready.ok !== true || !Number.isInteger(n)) return null;
   const row = ready.rows[n];
   return row && typeof row.line === "string" ? row.line : null;
+}
+
+/** The message a press of a ready button sends, or null. */
+export function readyMessage(ready, n) {
+  if (!ready || ready.ok !== true || !Number.isInteger(n)) return null;
+  const row = ready.rows[n];
+  return row && typeof row.message === "string" ? row.message : null;
 }
 
 /**

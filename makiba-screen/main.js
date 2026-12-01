@@ -5,9 +5,11 @@
 // `makiba screen model` once (no overlap, no retry) with the program, machine
 // and prefix the person set, checks the interface, and draws the band of the
 // whole organization, the secretary's line, the `top` entries and the other
-// model parts as placeholders. It never runs a makiba verb that changes
-// state, never builds a shell line and never types into a terminal. The
-// reading and checking of the answer is in answer.js and frame.js.
+// model parts as placeholders. Its one exception to read-only (Issue #17,
+// send.js): a press by the person on one of four controls sends a fixed
+// line with `makiba send secretary`. It runs no other makiba verb that
+// changes state, never builds a shell line and never types into a terminal.
+// The reading and checking of the answer is in answer.js and frame.js.
 //
 // The conversation panel (Issue #1): on the person's press only, it runs
 // herdr-app's layout commands (conversation.js PANEL_COMMANDS: terminal.park,
@@ -25,11 +27,13 @@
 // window's Tab order spans all of herdr-app, so the screen binds Tab in its
 // own key context and moves the cursor among the controls it draws.
 // Answer cards and range rows (Issue #6, read in cards.js): "Discuss it
-// first" and "Ask to change it" open the panel through its open event; an
-// ask only shows a fixed `makiba send secretary` line to type.
-// The ready part (Issue #15, read in ready.js): each row's "Ask to start"
-// only shows the fixed `makiba send secretary` line, as an ask does. Its rows
-// scroll in their own box, which follows the keys' cursor (ScrollHandle).
+// first" and "Ask to change it" open the panel through its open event.
+// The ready part (Issue #15, read in ready.js): its rows scroll in their own
+// box, which follows the keys' cursor (ScrollHandle).
+// Sending (Issue #17, send.js): a press of "Ask the secretary to look",
+// "Discuss it first", "Ask to change it" or "Ask to start" sends its fixed
+// message once with `makiba send secretary`; what was sent, or that it was
+// not, is shown under the secretary's line.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
 import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
@@ -44,7 +48,7 @@ import { frameView } from "./frame.js";
 import {
   PANEL_COMMANDS,
   PANEL_START,
-  findTerminal,
+  findSecretary,
   OPEN_LOOK_MS,
   panelReduce,
   commandWanted,
@@ -68,7 +72,8 @@ import {
   markDiscussing,
   controlAction,
 } from "./cards.js";
-import { READY_PARTS, readReady, readyLine, readyRowAt } from "./ready.js";
+import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
+import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -156,6 +161,8 @@ export default class MakibaScreen extends View {
     this.prefixInput.on("change", (_e, cx) => this.keepFields(cx));
     this.runSettings = { program: this.settings.program, on: this.settings.on, prefix: [] };
     this.refresher = createRefresher({ exec, settings: () => this.runSettings });
+    // The one sender of the screen (send.js): run only from sendPressed.
+    this.sender = createSender({ exec, settings: () => this.runSettings });
     this.state = { phase: "idle" };
     // The panel's whole state (conversation.js panelReduce): closed until the
     // person opens it; what the open made, how far Whole moved the border,
@@ -178,9 +185,10 @@ export default class MakibaScreen extends View {
     // Every control drawn last, in draw order, for the root's keys (Issue
     // #6: the panel line, the band's asks, the cards and the range rows).
     this.lineControls = [];
-    // Screen memories (Issue #6, lost on restart): the line to type shown
-    // after an ask, Sent (cards.js sentStart) and the cards marked Discussing.
-    this.sendShown = null;
+    // Screen memories (Issue #6, lost on restart): the sends and what was
+    // sent (send.js sendReduce, Issue #17), Sent (cards.js sentStart) and the
+    // cards marked Discussing.
+    this.sendState = SEND_START;
     this.sent = null;
     this.discussing = [];
     // The ready rows' box and the root scroll from code (Issue #15): the keys'
@@ -230,7 +238,7 @@ export default class MakibaScreen extends View {
     this.revision += 1;
     this.state = { phase: "changed" };
     // The memories belong to what the old settings read.
-    this.sendShown = null;
+    this.sendState = sendReduce(this.sendState, { type: "settings_changed" }).state;
     this.sent = null;
     this.discussing = [];
     this.dispatch({ type: "settings_changed" }, cx);
@@ -348,7 +356,7 @@ export default class MakibaScreen extends View {
     const s = this.state;
     if (s.phase !== "ok" || !s.view.conversation || s.view.conversation.ok !== true) return null;
     if (!panelAvailable()) return { ok: true, found: false };
-    return findTerminal(listTerminals(), s.view.conversation.name, this.runSettings.on);
+    return findSecretary(listTerminals(), s.view.conversation.name);
   }
 
   // The person's press on the panel line: open, half, whole or close. What
@@ -378,8 +386,8 @@ export default class MakibaScreen extends View {
   // Any drawn control's press, by mouse or key (cards.js controlAction).
   // Discuss and change open the panel through its open event (it opens at
   // half; an open panel keeps its size); a card is marked Discussing only
-  // when the panel is open or opening after the press. Ask shows the fixed
-  // line to type and starts Sent: it runs nothing and opens nothing.
+  // when the panel is open or opening after the press. Then ask, start,
+  // discuss and change send their fixed message (send.js pressMessage) once.
   pressControl(id, cx) {
     const action = controlAction(id);
     if (action === null) return;
@@ -390,17 +398,35 @@ export default class MakibaScreen extends View {
     if (action.kind === "discuss" || action.kind === "change") {
       this.pressPanel("open", cx);
       if (action.kind === "discuss") this.discussing = markDiscussing(this.discussing, action.n, panelHeld(this.panelState));
-      cx.notify();
-      return;
     }
     const s = this.state;
-    if (s.phase !== "ok") return;
-    const line = action.kind === "start" ? readyLine(s.ready, action.n) : s.cards.asks[action.n];
-    if (typeof line !== "string") return;
-    this.sendShown = line;
-    this.sent = sentStart(s.cards.conv);
-    if (action.kind === "start") this.revealBody();
+    if (s.phase === "ok") {
+      const message = pressMessage({ cards: s.cards, ready: s.ready }, action);
+      if (message !== null) this.sendPressed(message, cx);
+      if (action.kind === "start") this.revealBody();
+    }
     cx.notify();
+  }
+
+  // The only place the screen sends (Issue #17), called only from
+  // pressControl: one `makiba send secretary <message>` per press, never
+  // during herdr-app's check. Its result is shown under the secretary's line;
+  // a send that went through starts Sent from the reading at the press.
+  sendPressed(message, cx) {
+    if (checking()) return;
+    const s = this.state;
+    const conv = s.phase === "ok" ? s.cards.conv : null;
+    const out = sendReduce(this.sendState, { type: "press", message, conv });
+    this.sendState = out.state;
+    for (const command of out.commands) {
+      cx.spawn(async (cx) => {
+        const result = await this.sender.send(command.message);
+        const done = sendReduce(this.sendState, { type: "done", id: command.id, ok: result.ok === true, detail: result.detail });
+        this.sendState = done.state;
+        if (done.sent !== undefined) this.sent = sentStart(done.sent);
+        cx.notify();
+      });
+    }
   }
 
   // A control the root's keys reach: drawn in order, with the bold border
@@ -505,9 +531,9 @@ export default class MakibaScreen extends View {
       .gap(8)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks)))
       .child(this.renderSecretaryLine(view.secretary))
-      .when(this.sendShown !== null, (el) => el.child(this.renderSendLine()))
+      .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
       .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
-      .child(this.renderAnswers(s.cards.answers))
+      .child(this.renderAnswers(s.cards.answers, s.cards.words))
       .child(this.renderRanges(s.cards.ranges))
       .child(this.renderReady(s.ready))
       .child(v_flex().gap(4).children(top))
@@ -548,20 +574,25 @@ export default class MakibaScreen extends View {
   renderSecretaryLine(line) {
     const t = theme();
     if (!line.ok) return this.line(`Secretary's line unreadable: ${line.error}`, t.blocked);
-    return this.line(secretaryText(line, this.sent), line.attention ? t.blocked : t.muted);
+    const words = this.state.phase === "ok" ? this.state.cards.words : null;
+    return this.line(secretaryText(line, this.sent, words), line.attention ? t.blocked : t.muted);
   }
 
-  // The fixed line an ask shows, to type in a shell (cards.js builds it).
-  renderSendLine() {
+  // What the last press sent, or that it was not sent (send.js), with the
+  // model's words or their record names.
+  // A failed send also shows, under it, the one line makiba or exec said.
+  renderSendLine(words) {
+    const shown = this.sendState.shown;
+    const detail = sendDetailText(shown);
     return v_flex()
       .gap(2)
-      .child(this.label("Type this in a shell:"))
-      .child(this.text("send-line", plain(this.sendShown)));
+      .child(this.line(sendShownText(shown, words), shown.ok ? theme().muted : theme().blocked))
+      .when(detail !== null, (el) => el.child(this.line(detail, theme().muted)));
   }
 
   // The answer cards: heading, question (a long one scrolls in its box), the
   // Discussing mark and "Discuss it first". An unreadable part is shown.
-  renderAnswers(answers) {
+  renderAnswers(answers, words) {
     const t = theme();
     if (!answers.ok) return this.line(`Answers unreadable: ${answers.error}`, t.blocked);
     return v_flex()
@@ -576,8 +607,8 @@ export default class MakibaScreen extends View {
             .border_color(t.border)
             .child(div().font_semibold().child(c.heading))
             .child(div().id(`question-${c.id}`).max_h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground)))
-            .when(this.discussing.includes(c.id), (el) => el.child(this.line(CARD_WORDS.discussing, t.muted)))
-            .child(h_flex().gap(4).child(this.control(`discuss:${c.id}`, CARD_WORDS.discuss, false))),
+            .when(this.discussing.includes(c.id), (el) => el.child(this.line(words.discussing, t.muted)))
+            .child(h_flex().gap(4).child(this.control(`discuss:${c.id}`, words.discuss, false))),
         ),
       );
   }
@@ -600,7 +631,7 @@ export default class MakibaScreen extends View {
                 .gap(4)
                 .items_center()
                 .child(this.line(r.text, t.foreground))
-                .when(r.change, (el) => el.child(this.control(`change:${r.id}`, CARD_WORDS.change, false))),
+                .when(r.change, (el) => el.child(this.control(`change:${r.id}`, r.changeWords, false))),
             )
             .child(this.line(r.project, t.muted))
             .children(r.items.map((it) => div().pl(12).child(this.line(it.text, it.unreadable ? t.blocked : t.foreground))))
@@ -673,7 +704,10 @@ export default class MakibaScreen extends View {
     // body while closed); the cursor shows only while the screen holds the
     // keyboard (this.control).
     if (line.kind === "none") return div();
-    if (line.kind === "in_terminal") return this.line(line.text, t.muted);
+    if (line.kind === "in_terminal") {
+      if (typeof line.error !== "string") return this.line(line.text, t.muted);
+      return v_flex().gap(2).child(this.line(line.text, t.muted)).child(this.line(line.error, t.blocked));
+    }
     return v_flex()
       .id("panel-line")
       .gap(4)

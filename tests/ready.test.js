@@ -111,7 +111,7 @@ test("the keys reach and press the ready buttons after the other controls, and r
   assert.equal(readyRowAt(controls, 1), null, "a cursor on another control scrolls no ready row");
 });
 
-test("main.js draws the ready part after the range rows from the tested descriptors; a press only shows the line", () => {
+test("main.js draws the ready part after the range rows from the tested descriptors; a press sends only through send.js", () => {
   const src = readFileSync(new URL("../makiba-screen/main.js", import.meta.url), "utf8");
   assert.match(src, /from "\.\/ready\.js"/);
   assert.match(src, /ready: readReady\(out\.answer\.model\)/, "the ready part is read from the raw model");
@@ -119,6 +119,6 @@ test("main.js draws the ready part after the range rows from the tested descript
   const ready = src.indexOf(".child(this.renderReady(");
   assert.ok(ranges > 0 && ready > ranges, "the ready part is drawn after the range rows");
   assert.match(src, /this\.control\(r\.control\.id, r\.control\.label, false\)/, "buttons come from the row's control");
-  assert.match(src, /readyLine\(s\.ready, action\.n\)/);
-  assert.ok(!/\b(exec|run)\([^)]*(send|start|ready)/.test(src), "no send is run");
+  assert.match(src, /pressMessage\(\{ cards: s\.cards, ready: s\.ready \}, action\)/, "a press's message comes from send.js");
+  assert.ok(!/\bexec\(/.test(src), "main.js runs no program itself (sends go through send.js's sender)");
 });

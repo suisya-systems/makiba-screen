@@ -12,9 +12,11 @@ function line(text, color) {
 
 /**
  * The heading with the count, then each row in the model's order: ref ·
- * title · task_id, the words in the tone's colour with the age at the right,
- * and the marks of what the model does not send; an empty list is said by
- * its mark, an unreadable part by its error.
+ * title · task_id, the words in the tone's colour (needs you in the theme's
+ * accent, else the foreground) with the age at the right, the kind's words
+ * and the history control's words as quiet labels (no press, no send), and
+ * the marks of what the model does not send; an empty list is said by the
+ * model's words or its mark, an unreadable part by its error.
  */
 export function renderOneOff(oneOff) {
   const t = theme();
@@ -29,14 +31,22 @@ export function renderOneOff(oneOff) {
       oneOff.rows.map((r) =>
         v_flex()
           .gap(2)
-          .child(line(r.text, r.words === null ? t[TONE_COLORS[r.tone]] : t.foreground))
+          .child(line(r.text, r.words === null ? (t[TONE_COLORS[r.tone]] ?? t.foreground) : t.foreground))
           .when(r.words !== null, (el) =>
             el.child(
               h_flex()
                 .gap(8)
                 .justify_between()
-                .child(line(r.words, t[TONE_COLORS[r.tone]]))
+                .child(line(r.words, (t[TONE_COLORS[r.tone]] ?? t.foreground)))
                 .when(r.age !== null, (row) => row.child(line(r.age, t.muted))),
+            ),
+          )
+          .when(r.kind !== null || r.history !== null, (el) =>
+            el.child(
+              h_flex()
+                .gap(8)
+                .when(r.kind !== null, (row) => row.child(line(r.kind, t.muted)))
+                .when(r.history !== null, (row) => row.child(line(r.history, t.muted))),
             ),
           )
           .children(r.marks.map((m) => line(m, t.muted))),

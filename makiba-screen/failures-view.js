@@ -12,7 +12,8 @@
 // screen's own control (screen.control), so the keys reach it and its press
 // goes through pressControl, the screen's one send path. The others are
 // labels with no click and no place in the keys' list. Under the rows, the
-// fold line.
+// fold lines (failures.js fold: "N more" muted, "N stuck (...)" and any mark
+// blocked). A null heading draws no heading.
 
 /**
  * @param {{control: Function, line: Function}} screen the MakibaScreen (its control() and line())
@@ -52,9 +53,9 @@ export function renderFailures(screen, failures, ui) {
     .rounded(4)
     .border(1)
     .border_color(t.border)
-    .child(div().font_semibold().text_color(t.blocked).child(String(failures.heading)))
+    .when(failures.heading !== null, (el) =>
+      el.child(div().font_semibold().text_color(t.blocked).child(String(failures.heading))),
+    )
     .children(failures.rows.map(row))
-    .when(failures.moreWords !== null, (el) =>
-el.child(screen.line(failures.moreWords, failures.moreUnattended > 0 ? t.blocked : t.muted)),
-    );
+    .children(failures.fold.map((l) => screen.line(l.text, l.tone === "blocked" ? t.blocked : t.muted)));
 }

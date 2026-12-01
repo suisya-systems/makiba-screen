@@ -6,12 +6,15 @@
 // as the rows views-view.js draws, each text with its theme colour, so what
 // the tests check is what the screen draws.
 //
-// Every word of a view comes from the model (mark_words). The model sends no
-// view names, no heading, no words for the issues entry's extra counts and no
-// Task history entry: each is drawn as a visible mark naming what is missing
-// ("not in the model: tab.failures"), never dropped. Those marks, and the
-// marks of a field the screen cannot read, are this screen's own words.
-// The entries are not controls: nothing opens a view.
+// Every word of a view comes from the model (Issue #45, makiba#1192): the
+// heading and the Task history entry (views_words.heading, .history), each
+// view's name (views.<name>.words), its mark (mark_words) and the issues
+// entry's lines (not_ready_words, unchecked_words). A word that is null draws
+// nothing. A word the model does not send (an older makiba) is drawn as a
+// visible mark naming what is missing ("not in the model: tab.failures"),
+// never dropped, and a word that cannot be read is marked with its value.
+// Those marks are this screen's own words. The entries are not controls:
+// nothing opens a view.
 
 /** The model part this module draws. */
 export const VIEWS_PARTS = Object.freeze(["views"]);
@@ -52,11 +55,42 @@ function gap(what) {
   return { text: `not in the model: ${what}`, tone: "gap" };
 }
 
-function readEntry(key, v) {
-  const name = gap(has(NAME_KEYS, key) ? NAME_KEYS[key] : `name of views.${key}`);
-  if (!isPlainObject(v)) {
-    return { key, name, count: { text: `absent from the model: views.${key}`, tone: "unreadable" }, mark: null, extras: [] };
+function notReadable(path, value) {
+  return { text: `not readable: ${path} = ${JSON.stringify(value) ?? String(value)}`, tone: "unreadable" };
+}
+
+// One word of the model at container[key], read as: absent (the container or
+// its own key is missing: an older makiba), null (draw nothing), the words, or
+// a value that cannot be read.
+function word(container, key) {
+  if (!isPlainObject(container) || !has(container, key)) return { state: "absent" };
+  const value = container[key];
+  if (value === null) return { state: "null" };
+  if (typeof value === "string" && value !== "") return { state: "words", text: value };
+  return { state: "unreadable", value };
+}
+
+// A word drawn on its own line: the words, nothing (null), the given mark
+// when absent, or a mark with its value when it cannot be read.
+function wordOr(w, path, mark) {
+  switch (w.state) {
+    case "words":
+      return { text: w.text, tone: "plain" };
+    case "null":
+      return null;
+    case "absent":
+      return mark;
+    default:
+      return notReadable(path, w.value);
   }
+}
+
+function readEntry(key, v) {
+  const nameMark = gap(has(NAME_KEYS, key) ? NAME_KEYS[key] : `name of views.${key}`);
+  if (!isPlainObject(v)) {
+    return { key, name: nameMark, count: { text: `absent from the model: views.${key}`, tone: "unreadable" }, mark: null, extras: [] };
+  }
+  const name = wordOr(word(v, "words"), `views.${key}.words`, nameMark) ?? { text: "", tone: "plain" };
   const count = isCount(v.count)
     ? { text: String(v.count), tone: "plain" }
     : { text: `not a count: views.${key}.count`, tone: "unreadable" };
@@ -73,22 +107,30 @@ function readEntry(key, v) {
   for (const x of EXTRAS) {
     if (!has(v, x.field) && key !== "issues") continue;
     const value = v[x.field];
-    extras.push(
-      isCount(value)
-        ? { text: `${value} · not in the model: ${x.words(key)}`, tone: "gap" }
-        : { text: `not a count: views.${key}.${x.field}`, tone: "unreadable" },
-    );
+    const notCount = { text: `not a count: views.${key}.${x.field}`, tone: "unreadable" };
+    const w = word(v, `${x.field}_words`);
+    if (w.state === "absent") {
+      // An older makiba: the count with a mark naming its missing words.
+      extras.push(isCount(value) ? { text: `${value} · not in the model: ${x.words(key)}`, tone: "gap" } : notCount);
+      continue;
+    }
+    // The words carry the count; a count that cannot be read is still marked.
+    const line = wordOr(w, `views.${key}.${x.field}_words`, null);
+    if (line !== null) extras.push(line);
+    if (!isCount(value)) extras.push(notCount);
   }
   return { key, name, count, mark, extras };
 }
 
 /**
  * The views band (model.views): one entry per view in VIEW_ORDER, then any
- * other key of model.views in the model's order, each with its name (a mark,
- * since the model sends none), its count, its mark words (or null) and its
- * extra counts; the heading and the Task history entry, which the model does
- * not send, are marks.
- * @returns {{ok: true, heading: {text: string, tone: string}, entries: object[], tail: {text: string, tone: string}[]}
+ * other key of model.views in the model's order, each with its name (the
+ * model's words), its count, its mark words (or null) and its extra lines
+ * (the issues entry's not-ready and unchecked words); the heading (null when
+ * the model's heading is null) and the tail (the Task history entry, with no
+ * count) come from model.views_words. A word an older makiba does not send is
+ * a mark.
+ * @returns {{ok: true, heading: {text: string, tone: string}|null, entries: object[], tail: {text: string, tone: string}[]}
  *   | {ok: false, error: string}}
  */
 export function readViews(model) {
@@ -96,11 +138,26 @@ export function readViews(model) {
   if (v === undefined) return { ok: false, error: "the views part is absent from the answer" };
   if (!isPlainObject(v)) return { ok: false, error: "the views part is not an object keyed by view" };
   const keys = [...VIEW_ORDER, ...Object.keys(v).filter((k) => !VIEW_ORDER.includes(k))];
+  const headingMark = gap("col.more");
+  const historyMark = gap("the Task history view");
+  let heading;
+  let history;
+  if (!has(model, "views_words")) {
+    // An older makiba: today's marks.
+    heading = headingMark;
+    history = historyMark;
+  } else if (!isPlainObject(model.views_words)) {
+    heading = notReadable("views_words", model.views_words);
+    history = null;
+  } else {
+    heading = wordOr(word(model.views_words, "heading"), "views_words.heading", headingMark);
+    history = wordOr(word(model.views_words, "history"), "views_words.history", historyMark);
+  }
   return {
     ok: true,
-    heading: gap("col.more"),
+    heading,
     entries: keys.map((k) => readEntry(k, v[k])),
-    tail: [gap("the Task history view")],
+    tail: history === null ? [] : [history],
   };
 }
 
@@ -138,7 +195,7 @@ export function viewsRows(views, t) {
     const error = views && typeof views.error === "string" ? views.error : "not read";
     return [{ left: { text: `Views unreadable: ${error}`, color: t.blocked }, right: null, heading: false }];
   }
-  const rows = [{ left: c(views.heading), right: null, heading: true }];
+  const rows = views.heading === null ? [] : [{ left: c(views.heading), right: null, heading: true }];
   for (const e of views.entries) {
     rows.push({ left: c(e.name), right: c(e.count), heading: false });
     if (e.mark !== null) rows.push({ left: c(e.mark), right: null, heading: false });

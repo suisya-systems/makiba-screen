@@ -1,0 +1,49 @@
+{
+  "interface": 2,
+  "model": {
+    "projects_words": {
+      "heading": "すべてのリポジトリ"
+    },
+    "projects": [
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "no_repo_words": "リポジトリが未登録",
+        "proposal": null,
+        "range_id": null,
+        "range_words": null,
+        "repo": null,
+        "shared_with": [],
+        "slug": "notes",
+        "state_words": null,
+        "status_words": null
+      },
+      {
+        "budget_words": "3 件中 2 件着手",
+        "heading_words": null,
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": 83,
+        "range_words": "まとめて任せた仕事 #83",
+        "repo": "example-org/loom",
+        "shared_with": [],
+        "slug": "loom",
+        "state_words": null,
+        "status_words": "進行中"
+      },
+      {
+        "budget_words": "9 件中 0 件着手",
+        "heading_words": null,
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": 84,
+        "range_words": "まとめて任せた仕事 #84",
+        "repo": "example-org/loom-screen",
+        "shared_with": [],
+        "slug": "loom-screen",
+        "state_words": null,
+        "status_words": "承認待ち"
+      }
+    ]
+  }
+}

@@ -634,6 +634,16 @@ export function panelReduce(state, event) {
 }
 
 /**
+ * Whether the panel is held (Issue #6): open, or an open under way (its wait
+ * or a pending command of it). A card's "Discussing" mark lasts only while it is.
+ */
+export function panelHeld(state) {
+  if (!state || typeof state !== "object" || !state.panel) return false;
+  if (state.panel.size !== "closed") return true;
+  return state.wait != null || (Array.isArray(state.pending) && state.pending.some(ofOpen));
+}
+
+/**
  * Whether the view runs a command now: only one still pending (a drop or a
  * give-up removes the commands of an open) and planned at the current
  * settings revision. The view feeds command_skipped for one it does not run.

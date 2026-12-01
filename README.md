@@ -32,8 +32,12 @@ types keys.
     the line draws, with the panel's whole view state machine
     (`panelReduce`: events in, state and commands out), plain JavaScript
     tested under node. `main.js` only reads herdr-app and runs the commands.
-- `tests/` — `node --test` tests of `answer.js`, `frame.js` and
-  `conversation.js`, with fixtures.
+  - `cards.js` — the answer cards (`model.answers.entries`), the range rows
+    (`model.ranges`), the fixed `makiba send secretary` lines an ask shows
+    (a task id or OWNER/NAME#N only, never record text), and the screen's
+    Sent and Discussing memories, plain JavaScript tested under node.
+- `tests/` — `node --test` tests of `answer.js`, `frame.js`,
+  `conversation.js` and `cards.js`, with fixtures.
 
 ## Install
 
@@ -152,6 +156,39 @@ machine **makiba** picked (Install step 6):
     nothing and draws nothing.
 19. No other terminal is ever shown, and nothing is typed into the
     secretary's terminal.
+
+Answer cards and range rows (Issue #6). The model carries no words for
+these controls yet, so they show their record names:
+
+20. Each escalated entry is a card under the secretary's line: its heading
+    (bold), its question, and one button `answer.discuss`. A long question
+    scrolls inside its box (about 96 px high); the heading and the button
+    stay. No `makiba answer` line is drawn.
+21. `answer.discuss` opens the conversation panel at half, like Open; the
+    card then shows `answer.discussing`. The mark goes when the panel is
+    closed (Close, or its pane closed or moved with herdr-app's controls)
+    and, at a Refresh, when the entry is no longer listed. With the panel
+    already open, the press keeps the panel as it is and marks the card.
+    With no secretary's terminal to show, nothing opens and nothing is
+    marked.
+22. Each range is one row: "Approved work #N · <state> · <budget>", with a
+    button `range.change` on a range that has not ended. It opens the
+    panel at half, like Open, and marks nothing.
+23. A band row of a task (the row has a task id) has a button
+    `act.ask_look`. Pressing it opens nothing and runs nothing; under the
+    secretary's line the screen shows "Type this in a shell:" and
+    `makiba send secretary 'Please look at <task id>.'`. A band row with no
+    task id (a fault of the whole organization) has no button.
+24. After that press the secretary's line reads "Secretary:
+    conv.sent_only"; after a Refresh that finds the secretary working,
+    "Secretary: conv.sent"; after a Refresh where the secretary's state
+    has changed and it is not working, the ordinary line again. Restarting
+    the screen or changing a setting forgets it.
+25. Keyboard: Tab, Shift-Tab and Left/Right move the bold border over every
+    button drawn, top to bottom as drawn: while the panel is open, its line
+    first, then the band's asks; while it is closed, the band's asks, then
+    Open; then the cards' `answer.discuss` and the ranges' `range.change`.
+    Enter presses the one under it, as a click does.
 
 To see the band and a waiting secretary without making the organization
 fail, point **makiba program** for a moment at a stand-in that prints a

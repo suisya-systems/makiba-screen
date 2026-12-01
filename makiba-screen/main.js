@@ -91,7 +91,7 @@ import { PR_PARTS, readPullRequests } from "./prs.js";
 import { renderPullRequests } from "./prs-view.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
-import { PICK_START, pickReduce, pickedModel, rangeList, rangeListRowAt, shownSelected, pickCursor } from "./range-pick.js";
+import { PICK_START, pickReduce, pickedModel, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -220,7 +220,7 @@ export default class MakibaScreen extends View {
     this.pick = PICK_START;
     // The range shown as selected at the last pick: it stays among the lines.
     this.pickPrev = null;
-    // Where the keys' cursor goes once a pick's controls are drawn (pickCursor).
+    // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
     this.cursorAim = null;
     this.rangeListScroll = ScrollHandle.new();
     if (!checking() && !tabKeysBound) {
@@ -439,7 +439,11 @@ export default class MakibaScreen extends View {
       if (action.kind === "pick" && this.state.phase === "ok") this.pickPrev = shownSelected(this.state.others);
       this.pick = pickReduce(this.pick, event);
       this.repick();
-      this.cursorAim = action.kind === "more" ? { kind: "list" } : { kind: "line", id: this.pickPrev };
+      const s = this.state;
+      const list = action.kind === "more" && s.phase === "ok" ? rangeList(s.model, s.cards.ranges, s.others) : [];
+      this.cursorAim = s.phase === "ok" ? pickAim(action.kind, s.others, list, this.pickPrev) : null;
+      if (this.cursorAim === null) this.keyCursor = 0;
+      if (action.kind === "more") this.rangeListScroll.scroll_to_item(0);
       cx.notify();
       return;
     }
@@ -495,8 +499,12 @@ export default class MakibaScreen extends View {
     const i = this.lineControls.length;
     this.lineControls.push({ id, label, inList });
     // The border is on the control the keys act on: render() keeps
-    // keyCursor inside the controls drawn (see the end of render).
-    const cursor = this.focus.is_focused() && i === this.keyCursor;
+    // keyCursor inside the controls drawn (see the end of render); after a
+    // pick it is the aimed range control (range-pick.js drawCursor).
+    const at = drawCursor({ cursor: this.keyCursor, aim: this.cursorAim }, i, { id, inList });
+    this.keyCursor = at.cursor;
+    this.cursorAim = at.aim;
+    const cursor = this.focus.is_focused() && at.border;
     return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor);
   }
 
@@ -938,12 +946,10 @@ export default class MakibaScreen extends View {
     // The keys act on the controls drawn now: a cursor past them (the list
     // shrank, e.g. "Loading…") goes back to the first, so the border and
     // Enter never point at different controls.
-    // After a pick or the fold's press the controls' order changed: the
-    // cursor goes onto a range control, never onto another control at the
-    // old index (range-pick.js pickCursor, Issue #57).
+    // An aim whose control was not drawn (Issue #57) goes no further.
     if (this.cursorAim !== null) {
-      this.keyCursor = pickCursor(this.lineControls, this.cursorAim, this.keyCursor);
       this.cursorAim = null;
+      this.keyCursor = 0;
     }
     if (!(this.keyCursor < this.lineControls.length)) this.keyCursor = 0;
     return root;

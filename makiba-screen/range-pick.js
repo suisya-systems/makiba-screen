@@ -142,25 +142,40 @@ export function rangeList(model, ranges, band) {
 }
 
 /**
- * Where the keys' cursor goes after a press of a range line or the fold,
- * once the controls are drawn again (the lines and the list change the
- * controls' order, so the old index could point at another control, e.g.
- * an "Ask to start"): `{kind: "list"}` (the fold opened the list) aims at
- * the list's first line; `{kind: "line", id}` (a pick) at the line of the
- * range shown before, else the first range line. Found nowhere: the first
- * control, as render() does with a cursor past the controls.
- * @param {{id: string, inList?: boolean}[]} controls
+ * The control the keys' cursor goes to after a press of a range line or the
+ * fold (the lines and the list change the controls' order, so the old index
+ * could point at another control, e.g. an "Ask to start"), decided from the
+ * band read after the press: the fold ("more") aims at the list's first
+ * line; a pick at the line of the range shown before (`prev`), else the
+ * first range line. null: no range control will be drawn.
+ * @returns {{id: string, inList: boolean}|null}
  */
-export function pickCursor(controls, aim, cursor) {
-  if (!Array.isArray(controls) || !isPlainObject(aim)) return Number.isInteger(cursor) ? cursor : 0;
-  const find = (ok) => controls.findIndex((c) => isPlainObject(c) && typeof c.id === "string" && ok(c));
-  let at = -1;
-  if (aim.kind === "list") at = find((c) => c.inList === true);
-  else if (aim.kind === "line") {
-    if (isCount(aim.id)) at = find((c) => c.id === `pick:${aim.id}`);
-    if (at < 0) at = find((c) => c.id.startsWith("pick:"));
+export function pickAim(kind, band, list, prev) {
+  if (kind === "more") {
+    return Array.isArray(list) && list.length > 0 ? { id: `pick:${list[0].id}`, inList: true } : null;
   }
-  return at >= 0 ? at : 0;
+  const lines = band && band.ok === true ? band.others.filter((o) => !o.mark && isCount(o.id)) : [];
+  const line = lines.find((o) => o.id === prev) ?? lines[0];
+  return line ? { id: `pick:${line.id}`, inList: false } : null;
+}
+
+/**
+ * One control drawn (main.js control()): whether it gets the cursor's
+ * border, and the cursor and aim after it. While an aim is pending no
+ * control but the aimed one gets the border, and drawing the aimed one
+ * puts the cursor on it, so the border and Enter never point at different
+ * controls.
+ * @param {{cursor: number, aim: {id: string, inList: boolean}|null}} at
+ * @param {number} i the control's index in draw order
+ * @param {{id: string, inList: boolean}} control
+ * @returns {{border: boolean, cursor: number, aim: {id: string, inList: boolean}|null}}
+ */
+export function drawCursor({ cursor, aim }, i, control) {
+  if (aim !== null && aim !== undefined) {
+    if (control.id === aim.id && control.inList === aim.inList) return { border: true, cursor: i, aim: null };
+    return { border: false, cursor, aim };
+  }
+  return { border: i === cursor, cursor, aim: null };
 }
 
 /**

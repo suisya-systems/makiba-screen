@@ -119,8 +119,8 @@ machine **makiba** picked (Install step 6):
     herdr-app's pane keys (`pane.go`), reach Close and Half/Whole, and close.
 16. Close parks the secretary (`terminal.park {terminal}`): its pane below
     the screen goes and it keeps running, with no tab of its own; Open shows
-    it again. Moving or closing that pane with herdr-app's own controls
-    turns the line back to Open at the next Refresh or press.
+    it again. Closing that pane with herdr-app's own controls turns the
+    line back to Open at the next Refresh or press.
 17. While the panel is closed, the screen ticks every 250 ms but reads
     nothing and draws nothing.
 18. No other terminal is ever shown, and nothing is typed into the

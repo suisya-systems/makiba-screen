@@ -115,6 +115,8 @@ export default class MakibaScreen extends View {
     this.panelBusy = false;
     // An open that waits for park and keep to finish (followOpen).
     this.openWait = null;
+    // Counts dropPanel calls: a press or an open from before a drop does nothing after it.
+    this.panelEpoch = 0;
     // herdr-app mods have no setTimeout: an open is followed on one
     // cx.timer.every, which does nothing while no open waits.
     if (!checking()) cx.timer.every(OPEN_LOOK_MS, (cx) => this.followOpen(cx));
@@ -184,6 +186,11 @@ export default class MakibaScreen extends View {
     this.panel = PANEL_CLOSED;
     this.owned = null;
     this.panelError = null;
+    // An open still under way is dropped too: its later steps and ticks see
+    // the new epoch and stop.
+    this.panelEpoch += 1;
+    this.openWait = null;
+    this.panelBusy = false;
   }
 
   // The secretary's terminal for the panel, from the shown model and herdr-app.
@@ -263,13 +270,15 @@ export default class MakibaScreen extends View {
     this.panelBusy = true;
     this.panelError = null;
     const revision = this.revision;
+    const epoch = this.panelEpoch;
     cx.spawn(async (cx) => {
       let waiting = false;
       try {
         if (!(await this.runSteps(steps, revision))) return;
+        if (epoch !== this.panelEpoch) return;
         if (event.type === "open") {
           const stage = pane === null ? "keeping" : "parking";
-          this.openWait = { address, stage, looks: 0, revision, after };
+          this.openWait = { address, stage, looks: 0, revision, after, epoch };
           waiting = true;
           return;
         }
@@ -278,7 +287,7 @@ export default class MakibaScreen extends View {
       } catch (err) {
         this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
       } finally {
-        if (!waiting) this.panelBusy = false;
+        if (!waiting && epoch === this.panelEpoch) this.panelBusy = false;
         cx.notify();
       }
     });
@@ -291,6 +300,10 @@ export default class MakibaScreen extends View {
   followOpen(cx) {
     const w = this.openWait;
     if (!w) return;
+    if (w.epoch !== this.panelEpoch) {
+      this.openWait = null;
+      return;
+    }
     const got = openTick(w, listPanes(), this.revision);
     this.openWait = got.wait;
     if (got.state === "wait") return;

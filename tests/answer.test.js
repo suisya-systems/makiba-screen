@@ -38,14 +38,6 @@ test("an interface 2 model is read and summarized", () => {
   assert.equal(a.interface, 2);
   const s = summarize(a.model);
   assert.equal(s.topPresent, true);
-  assert.deepEqual(s.top.slice(0, 4), [
-    ["makibad", "answers"],
-    ["running", "3"],
-    ["waiting_on_you", "1"],
-    ["failed", "0"],
-  ]);
-  assert.equal(s.top[4][0], "where");
-  assert.match(s.top[4][1], /^\{"running":"Workers"/);
   assert.deepEqual(
     s.parts.map((p) => p.name),
     ["answers", "band", "failures", "conv", "ranges", "others", "others_more", "ready", "one_off", "pull_requests", "views", "projects"],

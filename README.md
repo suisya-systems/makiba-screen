@@ -191,10 +191,18 @@ the list.
    load error would show no panel).
 3. With the makiba program empty or relative, the panel shows "Could not read
    makiba screen model" and why, and runs nothing.
-4. With the right program, the panel shows the secretary's line, then the
-   `top` entries as `key: value`, and the parts not drawn yet as
-   "— not drawn yet". With no fault of the whole organization there is no
-   band.
+4. With the right program, the panel shows, right under its title and
+   Refresh, one top line: the organization's name, "Needs you N",
+   "Failed N" (followed by "unattended N" only when N is above 0) and
+   "Running · updated N s ago". "Needs you" is in the accent colour when N
+   is above 0, "Failed" and "unattended" in the blocked colour when failed
+   is above 0, and the running words in the blocked colour when makiba has
+   stopped ("makiba has not responded for N min"); otherwise they are
+   muted. No `key: value` line and no repository name is shown there; a word
+   the model does not send shows as "not in the model: top.words.<name>".
+   Below the settings come the secretary's line and the parts not drawn yet
+   as "— not drawn yet". With no fault of the whole organization there is
+   no band.
 5. With a fault of the whole organization, a framed band in the blocked
    colour stands above the secretary's line: the heading ("Whole
    organization"), the rows the model marks as shown (makiba shows the first

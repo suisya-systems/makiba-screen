@@ -4,8 +4,9 @@
 // A read-only herdr-app view. On open and on Refresh it runs
 // `makiba screen model` once (no overlap, no retry) with the program, machine
 // and prefix the person set, checks the interface, and draws the band of the
-// whole organization, the secretary's line, the `top` entries and the other
-// model parts as placeholders. Its one exception to read-only (Issue #17,
+// whole organization, the secretary's line, the top line under the header
+// (Issue #26, top.js: the model's words, never raw `key: value` lines) and
+// the other model parts as placeholders. Its one exception to read-only (Issue #17,
 // send.js): a press by the person on one of four controls sends a fixed
 // line with `makiba send secretary`. It runs no other makiba verb that
 // changes state, never builds a shell line and never types into a terminal.
@@ -34,6 +35,9 @@
 // "Discuss it first", "Ask to change it" or "Ask to start" sends its fixed
 // message once with `makiba send secretary`; what was sent, or that it was
 // not, is shown under the secretary's line.
+// The failures band (Issue #27, read in failures.js, drawn by
+// failures-view.js) is drawn under the organization band; its
+// act.ask_look sends as the band's does.
 // The views band (Issue #31, read in views.js, drawn by views-view.js): each
 // view's count and its failed or needs-you mark; the entries are not controls.
 import { View, div } from "gpui-kit";
@@ -75,7 +79,10 @@ import {
 } from "./cards.js";
 import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
 import { OTHERS_PARTS, readRangeBand } from "./others.js";
+import { FAILURES_PARTS } from "./failures.js";
+import { renderFailures } from "./failures-view.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
+import { toneColor, rootBodyIndex } from "./top.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
 
@@ -526,17 +533,15 @@ export default class MakibaScreen extends View {
         .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)));
     }
     const view = s.view;
-    const top = view.topPresent
-      ? view.top.map(([k, v], i) => this.text(`top-${i}`, `**${plain(k)}**: ${plain(v)}`))
-      : [div().text_color(t.blocked).child("top is absent from the answer")];
     const parts = view.parts
-      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name) && !VIEWS_PARTS.includes(p.name))
+      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name) && !FAILURES_PARTS.includes(p.name) && !VIEWS_PARTS.includes(p.name))
       .map((p) =>
         div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
       );
     return v_flex()
       .gap(8)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords)))
+      .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }))
       .child(this.renderSecretaryLine(view.secretary))
       .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
       .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
@@ -544,9 +549,26 @@ export default class MakibaScreen extends View {
       .child(this.renderRanges(s.others))
       .child(this.renderReady(s.ready))
       .child(viewsElement(s.views, t))
-      .child(v_flex().gap(4).children(top))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
+  }
+
+  // The top line (Issue #26, read in top.js): the model's words, one
+  // segment each, in its tone's colour; a mark where a word is missing.
+  renderTop(top) {
+    const t = theme();
+    if (!top.ok) return this.line(top.error, t.blocked);
+    return h_flex()
+      .gap(8)
+      .flex_wrap()
+      .children(
+        top.segments.map((seg) =>
+          div()
+            .text_color(t[toneColor(seg.tone)])
+            .when(seg.key === "organization" && !seg.mark, (el) => el.font_semibold())
+            .child(seg.text),
+        ),
+      );
   }
 
   // With no fault of the whole organization there is no band; an unreadable band is shown.
@@ -709,7 +731,8 @@ export default class MakibaScreen extends View {
   // After an "Ask to start" press: the body's top (the secretary's line and
   // the line to type) is scrolled into the root's view.
   revealBody() {
-    this.rootScroll.scroll_to_item(this.panelState.panel.size !== "closed" ? 3 : 2);
+    const panelOpen = this.panelState.panel.size !== "closed";
+    this.rootScroll.scroll_to_item(rootBodyIndex(panelOpen, this.state.phase === "ok"));
   }
 
   // The panel's line under the secretary's: Open, Half/Whole/Close, or where
@@ -820,6 +843,7 @@ export default class MakibaScreen extends View {
             this.button("refresh", this.state.phase === "loading" ? "Refreshing…" : "Refresh", (cx) => this.refresh(cx), false),
           ),
       )
+      .when(s.phase === "ok", (el) => el.child(this.renderTop(s.view.top)))
       .child(this.renderSettings())
       .child(this.renderBody());
     // The keys act on the controls drawn now: a cursor past them (the list

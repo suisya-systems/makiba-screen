@@ -73,6 +73,7 @@ import {
   controlAction,
 } from "./cards.js";
 import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
+import { OTHERS_PARTS, readRangeBand } from "./others.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 import { toneColor, rootBodyIndex } from "./top.js";
 
@@ -282,6 +283,8 @@ export default class MakibaScreen extends View {
             ran: out.ran,
           }
         : { phase: "error", message: out.answer.message, ran: out.ran };
+      // The range band (Issue #28) from the same range rows the change control's send reads.
+      if (out.answer.ok) this.state.others = readRangeBand(out.answer.model, this.state.cards.ranges);
       // On a new read, an open under way whose secretary is no longer the
       // one it opens stops, and an open panel whose pane is no longer listed
       // (closed or moved with herdr-app's own controls) is closed.
@@ -521,7 +524,7 @@ export default class MakibaScreen extends View {
     }
     const view = s.view;
     const parts = view.parts
-      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name))
+      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name))
       .map((p) =>
         div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
       );
@@ -532,7 +535,7 @@ export default class MakibaScreen extends View {
       .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
       .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
       .child(this.renderAnswers(s.cards.answers, s.cards.words))
-      .child(this.renderRanges(s.cards.ranges))
+      .child(this.renderRanges(s.others))
       .child(this.renderReady(s.ready))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
@@ -629,17 +632,21 @@ export default class MakibaScreen extends View {
       );
   }
 
-  // The range rows: heading, state and budget, and "Ask to change it" on a
-  // range that has not ended; under it the range's project and its first
-  // Issues (ref · title · words) and "N more" (Issue #16). An unreadable
-  // part is shown.
+  // The range band (others.js, Issue #28): marks for what the model does not
+  // send, then the selected range's row: heading, state and budget, and "Ask
+  // to change it" on a range that has not ended; under it the range's
+  // project and its first Issues (ref · title · words) and "N more" (Issue
+  // #16). Then one line per other range (with its "Ask to change it"), the
+  // mark for runs not closed and the count of the rest. An unreadable part
+  // is shown.
   renderRanges(ranges) {
     const t = theme();
     if (!ranges.ok) return this.line(`Ranges unreadable: ${ranges.error}`, t.blocked);
     return v_flex()
       .gap(4)
+      .children([...ranges.partMarks, ...ranges.selectedMarks].map((w) => this.line(w, t.blocked)))
       .children(
-        ranges.rows.map((r) =>
+        ranges.selected.map((r) =>
           v_flex()
             .gap(2)
             .child(
@@ -653,7 +660,18 @@ export default class MakibaScreen extends View {
             .children(r.items.map((it) => div().pl(12).child(this.line(it.text, it.unreadable ? t.blocked : t.foreground))))
             .when(r.moreWords !== null, (el) => el.child(div().pl(12).child(this.line(r.moreWords, t.muted)))),
         ),
-      );
+      )
+      .children(
+        ranges.others.map((o) =>
+          h_flex()
+            .gap(4)
+            .items_center()
+            .child(this.line(o.text, o.mark ? t.blocked : t.foreground))
+            .when(o.change, (el) => el.child(this.control(`change:${o.id}`, o.changeWords, false))),
+        ),
+      )
+      .when(ranges.runsMark !== null, (el) => el.child(this.line(ranges.runsMark, t.muted)))
+      .when(ranges.more !== null, (el) => el.child(this.line(ranges.more.text, t.muted)));
   }
 
   // The ready part (Issue #15): the model's heading words, then each row of

@@ -65,10 +65,11 @@ Then:
 
 2. Copy the mod into herdr-app's mods folder, from the top of this
    repository, so herdr-app can load it (the folder must keep the name
-   `makiba-screen`):
+   `makiba-screen`; the same two lines also update an earlier copy):
 
    ```
-   cp -R makiba-screen "$APP_HOME/mods/makiba-screen"
+   mkdir -p "$APP_HOME/mods/makiba-screen"
+   cp -R makiba-screen/. "$APP_HOME/mods/makiba-screen/"
    ```
 
 3. Check that herdr-app accepts the mod; the command must end without an

@@ -153,6 +153,30 @@ export function findNewPane(before, after, tab) {
   return { ok: true, pane: added[0].pane };
 }
 
+/** How many times the view looks for the split's new pane, and how long it waits between looks. */
+export const SPLIT_LOOKS = 10;
+export const SPLIT_LOOK_MS = 100;
+
+/**
+ * One look for the split's new pane. herdr-app applies a split after run()
+ * returns, so the pane may not be listed yet: with none added, keep waiting
+ * until `looks` reaches `max`, then give up. Several added is ambiguous:
+ * give up at once.
+ * @param {number} looks the looks made so far, this one included (1 for the first)
+ * @returns {{state: "seen", pane: string|number} | {state: "wait"} | {state: "give_up", error: string}}
+ */
+export function lookForNewPane(before, after, tab, looks, max = SPLIT_LOOKS) {
+  const got = findNewPane(before, after, tab);
+  if (got.ok) return { state: "seen", pane: got.pane };
+  if (Array.isArray(before) && Array.isArray(after)) {
+    const old = new Set(before.filter(isPlainObject).map((e) => e.pane));
+    const added = after.filter((e) => isPlainObject(e) && isId(e.pane) && !old.has(e.pane) && e.tab === tab);
+    if (added.length > 1) return { state: "give_up", error: got.error };
+  }
+  if (looks < max) return { state: "wait" };
+  return { state: "give_up", error: `${got.error} after ${looks} looks` };
+}
+
 /** Whether a pane is listed by panes(); null when the list cannot be read. */
 export function isPaneListed(entries, pane) {
   if (!Array.isArray(entries)) return null;

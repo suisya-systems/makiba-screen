@@ -31,7 +31,8 @@ import {
   PANEL_CLOSED,
   findTerminal,
   findPanelPane,
-  findNewPane,
+  lookForNewPane,
+  SPLIT_LOOK_MS,
   isPaneListed,
   panelStep,
   panelPlan,
@@ -54,6 +55,13 @@ async function runPanel(steps) {
     if (!PANEL_COMMANDS.includes(step.name)) throw new Error(`not a panel command: ${step.name}`);
     await herdr.run(step.name, step.args);
   }
+}
+
+// A short wait between looks for the split's pane, so herdr-app can apply
+// it. Uses the runtime's setTimeout; without one it only yields once.
+function pause(ms) {
+  if (typeof globalThis.setTimeout === "function") return new Promise((resolve) => globalThis.setTimeout(resolve, ms));
+  return Promise.resolve();
 }
 
 function listTerminals() {
@@ -268,12 +276,20 @@ export default class MakibaScreen extends View {
       try {
         if (!(await this.runSteps(steps, revision))) return;
         if (event.type === "open") {
-          // run() answers nothing: the new pane is the one added in the screen's tab.
-          const made = findNewPane(panesBefore, listPanes(), screen.tab);
-          if (!made.ok) {
-            this.panelError = made.error;
-            return;
+          // run() answers nothing and herdr-app applies the split after it
+          // returns: look for the one pane added in the screen's tab a few
+          // times, waiting between looks, and give up after SPLIT_LOOKS.
+          let made = null;
+          for (let looks = 1; made === null; looks++) {
+            if (revision !== this.revision) return;
+            const seen = lookForNewPane(panesBefore, listPanes(), screen.tab, looks);
+            if (seen.state === "seen") made = seen;
+            else if (seen.state === "give_up") {
+              this.panelError = seen.error;
+              return;
+            } else await pause(SPLIT_LOOK_MS);
           }
+          if (revision !== this.revision) return;
           // From here the panel owns that pane, even if showing fails: Close removes it.
           this.panel = after;
           this.owned = { address, pane: made.pane };

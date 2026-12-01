@@ -39,11 +39,19 @@ function value(v) {
   return v === undefined ? "(absent)" : oneLine(typeof v === "string" ? v : JSON.stringify(v));
 }
 
+const ORDER_KEYS = ["after", "number", "by", "landed", "reason"];
+
+// A merge order entry's record values, marked; every key beyond the five
+// named ones (event_id, and any the model adds) is carried as written.
 function orderMark(entry) {
   if (!isPlainObject(entry)) return `${NOT_IN}merge_order entry · ${value(entry)}`;
+  const rest = Object.keys(entry)
+    .filter((k) => !ORDER_KEYS.includes(k))
+    .map((k) => `, ${oneLine(k)} ${value(entry[k])}`)
+    .join("");
   return (
     `${NOT_IN}merge_order words · after ${value(entry.after)} #${value(entry.number)} by ${value(entry.by)}, ` +
-    `landed ${value(entry.landed)}, reason ${value(entry.reason)}`
+    `landed ${value(entry.landed)}, reason ${value(entry.reason)}${rest}`
   );
 }
 
@@ -58,6 +66,10 @@ function readRow(row, n) {
   if (merged && typeof row.merged_by === "string") words += ` · ${oneLine(row.merged_by)}`;
 
   const marks = [];
+  // state and ci choose the colour and the merged_by suffix; one the frame
+  // cannot read is marked with its value, never taken as an ordinary row.
+  if (!isText(row.state)) marks.push(`${NOT_IN}state · ${value(row.state)}`);
+  if (row.ci !== null && !isText(row.ci)) marks.push(`${NOT_IN}ci · ${value(row.ci)}`);
   if (typeof row.merge_state === "string") {
     marks.push(`${NOT_IN}merge_state words · ${oneLine(row.merge_state)}`);
   } else if (row.state === "open" || row.merge_state !== null) {

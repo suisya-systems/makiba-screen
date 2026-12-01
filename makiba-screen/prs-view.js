@@ -11,6 +11,7 @@
 // failed on an open pull request, else muted), and under the row its marks
 // of what the model does not word, in the blocked colour. With no row, the
 // sentence for an empty list. No control: the band adds no key stop.
+import { NOT_IN } from "./prs.js";
 
 /**
  * @param {{line: Function}} screen the MakibaScreen (its line())
@@ -21,7 +22,7 @@ export function renderPullRequests(screen, prs, ui) {
   const { div, v_flex, h_flex, theme: t } = ui;
   if (!prs || prs.ok !== true) {
     const error = prs && typeof prs.error === "string" ? prs.error : "no reading";
-    return screen.line(`Pull requests unreadable: ${error}`, t.blocked);
+    return screen.line(`${NOT_IN}pull_requests · ${error}`, t.blocked);
   }
   const row = (r) =>
     v_flex()

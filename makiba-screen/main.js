@@ -4,8 +4,9 @@
 // A read-only herdr-app view. On open and on Refresh it runs
 // `makiba screen model` once (no overlap, no retry) with the program, machine
 // and prefix the person set, checks the interface, and draws the band of the
-// whole organization, the secretary's line, the `top` entries and the other
-// model parts as placeholders. Its one exception to read-only (Issue #17,
+// whole organization, the secretary's line, the top line under the header
+// (Issue #26, top.js: the model's words, never raw `key: value` lines) and
+// the other model parts as placeholders. Its one exception to read-only (Issue #17,
 // send.js): a press by the person on one of four controls sends a fixed
 // line with `makiba send secretary`. It runs no other makiba verb that
 // changes state, never builds a shell line and never types into a terminal.
@@ -73,6 +74,7 @@ import {
 } from "./cards.js";
 import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
+import { toneColor } from "./top.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -518,9 +520,6 @@ export default class MakibaScreen extends View {
         .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)));
     }
     const view = s.view;
-    const top = view.topPresent
-      ? view.top.map(([k, v], i) => this.text(`top-${i}`, `**${plain(k)}**: ${plain(v)}`))
-      : [div().text_color(t.blocked).child("top is absent from the answer")];
     const parts = view.parts
       .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name))
       .map((p) =>
@@ -535,9 +534,26 @@ export default class MakibaScreen extends View {
       .child(this.renderAnswers(s.cards.answers, s.cards.words))
       .child(this.renderRanges(s.cards.ranges))
       .child(this.renderReady(s.ready))
-      .child(v_flex().gap(4).children(top))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
+  }
+
+  // The top line (Issue #26, read in top.js): the model's words, one
+  // segment each, in its tone's colour; a mark where a word is missing.
+  renderTop(top) {
+    const t = theme();
+    if (!top.ok) return this.line(top.error, t.blocked);
+    return h_flex()
+      .gap(8)
+      .flex_wrap()
+      .children(
+        top.segments.map((seg) =>
+          div()
+            .text_color(t[toneColor(seg.tone)])
+            .when(seg.key === "organization" && !seg.mark, (el) => el.font_semibold())
+            .child(seg.text),
+        ),
+      );
   }
 
   // With no fault of the whole organization there is no band; an unreadable band is shown.
@@ -796,6 +812,7 @@ export default class MakibaScreen extends View {
             this.button("refresh", this.state.phase === "loading" ? "Refreshing…" : "Refresh", (cx) => this.refresh(cx), false),
           ),
       )
+      .when(s.phase === "ok", (el) => el.child(this.renderTop(s.view.top)))
       .child(this.renderSettings())
       .child(this.renderBody());
     // The keys act on the controls drawn now: a cursor past them (the list

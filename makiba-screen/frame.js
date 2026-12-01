@@ -11,6 +11,7 @@
 // controls (lines to type) are not drawn.
 import { summarize } from "./answer.js";
 import { readConversation } from "./conversation.js";
+import { readTop } from "./top.js";
 
 /** The secretary's line states makiba writes (model.conv.state). */
 export const SECRETARY_STATES = Object.freeze(["ordinary", "waiting_input", "no_secretary"]);
@@ -155,7 +156,7 @@ export function readSecretaryLine(model) {
 /**
  * What the frame draws from a readAnswer() result: an error with nothing of
  * the model, or the band, the secretary's line, the conversation (the
- * secretary's terminal for the panel, conversation.js), the top entries and
+ * secretary's terminal for the panel, conversation.js), the top line (top.js) and
  * the parts (band and conv drawn, the others placeholders).
  */
 export function frameView(answer) {
@@ -169,8 +170,7 @@ export function frameView(answer) {
     band: readBand(model),
     secretary: readSecretaryLine(model),
     conversation: readConversation(model),
-    topPresent: sum.topPresent,
-    top: sum.top,
+    top: readTop(model),
     parts: sum.parts.map((p) => ({ ...p, drawn: DRAWN_PARTS.includes(p.name) })),
   };
 }

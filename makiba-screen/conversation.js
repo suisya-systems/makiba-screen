@@ -312,6 +312,56 @@ export function panelKey({ controls, cursor, key }) {
 }
 
 /**
+ * What a key does on the screen (Issue #12). The screen's root holds the
+ * keyboard handle; a key reaches it also when it was typed in the program or
+ * prefix field (it bubbles up), so only a key the root itself holds
+ * (`focused`) acts. Tab is left to the window's Tab order, which moves the
+ * keyboard between the screen and the two fields. Otherwise it is panelKey;
+ * `handled` says the key moved the cursor or pressed a control.
+ * @param {{focused: boolean, controls: {id: string}[], cursor: number, key: string}} a
+ * @returns {{cursor: number, press: string|null, handled: boolean}}
+ */
+export function screenKey({ focused, controls, cursor, key }) {
+  const n = Array.isArray(controls) ? controls.length : 0;
+  const at = Number.isInteger(cursor) && cursor >= 0 && cursor < n ? cursor : 0;
+  const k = typeof key === "string" ? key.toLowerCase() : "";
+  if (focused !== true || n === 0 || k === "tab") return { cursor: at, press: null, handled: false };
+  const got = panelKey({ controls, cursor: at, key: k });
+  const handled = got.press !== null || PANEL_MOVE_KEYS.includes(k);
+  return { cursor: got.cursor, press: got.press, handled };
+}
+
+const PANEL_MOVE_KEYS = Object.freeze(["left", "right", "h", "l"]);
+
+/**
+ * What Tab (or Shift-Tab, `back`) does on the screen (follow-up of Issue
+ * #12). The window's own Tab order spans all of herdr-app, so it would carry
+ * the keyboard to tab stops the screen does not draw; the screen takes Tab
+ * itself instead. While the screen's root holds the keyboard (`focused`),
+ * Tab moves the cursor among the controls drawn now and only those; from one
+ * of the screen's fields, Tab brings the keyboard back to the screen
+ * (`focusScreen`). Nothing is pressed.
+ * @param {{focused: boolean, controls: {id: string}[], cursor: number, back: boolean}} a
+ * @returns {{cursor: number, focusScreen: boolean}}
+ */
+export function tabKey({ focused, controls, cursor, back }) {
+  const n = Array.isArray(controls) ? controls.length : 0;
+  const at = Number.isInteger(cursor) && cursor >= 0 && cursor < n ? cursor : 0;
+  if (focused !== true) return { cursor: at, focusScreen: true };
+  if (n === 0) return { cursor: 0, focusScreen: false };
+  return { cursor: back === true ? (at + n - 1) % n : (at + 1) % n, focusScreen: false };
+}
+
+/** The screen's key context and its Tab actions (main.js binds them once). */
+export const SCREEN_KEY_CONTEXT = "MakibaScreen";
+export const TAB_NEXT = "makiba_screen::TabNext";
+export const TAB_PREV = "makiba_screen::TabPrev";
+export const TAB_BINDINGS = Object.freeze([
+  Object.freeze({ keystroke: "tab", action: TAB_NEXT, context: SCREEN_KEY_CONTEXT }),
+  Object.freeze({ keystroke: "shift-tab", action: TAB_PREV, context: SCREEN_KEY_CONTEXT }),
+]);
+
+/**
  * The screen's own tab: the tab of the one listed pane whose mod is the
  * screen. null when it cannot be told (none, several, or no list).
  */

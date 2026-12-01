@@ -8,7 +8,17 @@
 // controls' words). Where the model does not send a word or a field the
 // frame needs, a visible mark ("not in the model: ..." or "unreadable: ...")
 // stands in its place, on that row or heading; the other fields and rows are
-// still drawn. The fold line is the band's own (frame.js moreWords).
+// still drawn.
+//
+// The heading and the fold lines come from failures.words (Issue #42, makiba
+// 3e1262d): heading, more ("N more") and more_stuck ("N stuck (projects)"),
+// drawn as sent. A null word draws nothing; an absent word draws "not in the
+// model: failures.words.<name>", one of another type "unreadable: ...". A
+// fold word that disagrees with its count (null while the count is above 0,
+// text while it is 0) is drawn as unreadable, so no folded row goes unsaid.
+// An older makiba that sends no failures.words keeps today's look: the
+// heading mark "not in the model: fail.title" and the band's own fold line
+// (frame.js moreWords).
 //
 // Only act.ask_look presses anything: its press sends the fixed message of
 // Issue #17 ("Please look at <task id>.", built by cards.js askLookMessage,
@@ -22,6 +32,9 @@ export const FAILURES_PARTS = Object.freeze(["failures"]);
 
 /** The word the model does not send for the heading (makiba en.tsv fail.title). */
 export const FAILURES_HEADING_KEY = "fail.title";
+
+/** The words of the heading and fold lines (model.failures.words). */
+export const FAILURES_WORDS = "failures.words";
 
 /** The one control that presses something. */
 export const ASK_LOOK_KEY = "act.ask_look";
@@ -51,6 +64,41 @@ export function unreadable(name) {
 // The mark for one field: absent (undefined) or of another type.
 function gap(r, field) {
   return r[field] === undefined ? notInModel(field) : unreadable(field);
+}
+
+// Today's fold line, for an older makiba with no failures.words.
+function oldFold(more, moreUnattended) {
+  const text = moreWords(more, moreUnattended);
+  return text === null ? [] : [{ text, tone: moreUnattended > 0 ? "blocked" : "muted" }];
+}
+
+// One fold word of failures.words against its count: text (in tone) when the
+// count is above 0, nothing when null and the count is 0, else a mark.
+function foldWord(w, name, count, tone) {
+  const v = w[name];
+  const path = `${FAILURES_WORDS}.${name}`;
+  if (v === undefined) return count > 0 ? [{ text: notInModel(path), tone: "blocked" }] : [];
+  if (v === null) return count > 0 ? [{ text: unreadable(path), tone: "blocked" }] : [];
+  if (!isText(v) || count === 0) return [{ text: unreadable(path), tone: "blocked" }];
+  return [{ text: v, tone }];
+}
+
+// The heading and the fold lines of the band, from failures.words.
+function readWords(f) {
+  const w = f.words;
+  if (w === undefined) {
+    return { heading: notInModel(FAILURES_HEADING_KEY), fold: oldFold(f.more, f.more_unattended), moreWords: moreWords(f.more, f.more_unattended) };
+  }
+  if (!isPlainObject(w)) {
+    return { heading: unreadable(FAILURES_WORDS), fold: oldFold(f.more, f.more_unattended), moreWords: moreWords(f.more, f.more_unattended) };
+  }
+  let heading;
+  if (w.heading === null) heading = null;
+  else if (w.heading === undefined) heading = notInModel(`${FAILURES_WORDS}.heading`);
+  else if (isText(w.heading)) heading = w.heading;
+  else heading = unreadable(`${FAILURES_WORDS}.heading`);
+  const fold = [...foldWord(w, "more", f.more, "muted"), ...foldWord(w, "more_stuck", f.more_unattended, "blocked")];
+  return { heading, fold, moreWords: null };
 }
 
 function readControls(r, i, message) {
@@ -126,12 +174,13 @@ function readRow(r, i, askMessage) {
 }
 
 /**
- * The failures band (model.failures: {rows, shown, more, more_unattended}).
+ * The failures band (model.failures: {rows, shown, more, more_unattended, words}).
  * @param {object} model
  * @param {(row: object) => string|null} askMessage the message act.ask_look sends for a row
  * @returns {{ok: true, hidden: true}
- *   | {ok: true, hidden: false, heading: string, rows: object[], more: number, moreUnattended: number,
- *      moreWords: string|null}
+ *   | {ok: true, hidden: false, heading: string|null, rows: object[], more: number, moreUnattended: number,
+ *      fold: {text: string, tone: "muted"|"blocked"}[], moreWords: string|null}
+ *   (moreWords: today's fold line, only when the model sends no failures.words)
  *   | {ok: false, error: string}}
  */
 export function readFailures(model, askMessage) {
@@ -146,14 +195,16 @@ export function readFailures(model, askMessage) {
   }
   if (f.rows.length === 0) return { ok: true, hidden: true };
   if (f.shown.length === 0) return { ok: false, error: "the failures have rows but show none" };
+  const words = readWords(f);
   return {
     ok: true,
     hidden: false,
-    heading: notInModel(FAILURES_HEADING_KEY),
+    heading: words.heading,
     rows: f.shown.map((r, i) => readRow(r, i, askMessage)),
     more: f.more,
     moreUnattended: f.more_unattended,
-    moreWords: moreWords(f.more, f.more_unattended),
+    fold: words.fold,
+    moreWords: words.moreWords,
   };
 }
 

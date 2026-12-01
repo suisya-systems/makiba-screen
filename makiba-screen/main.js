@@ -72,6 +72,8 @@ import {
   controlAction,
 } from "./cards.js";
 import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
+import { PROJECT_PARTS, readProjects } from "./projects.js";
+import { projectsElement } from "./projects-view.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
@@ -277,6 +279,7 @@ export default class MakibaScreen extends View {
             view: frameView(out.answer),
             cards: cardsView(out.answer.model),
             ready: readReady(out.answer.model),
+            projects: readProjects(out.answer.model),
             ran: out.ran,
           }
         : { phase: "error", message: out.answer.message, ran: out.ran };
@@ -522,7 +525,7 @@ export default class MakibaScreen extends View {
       ? view.top.map(([k, v], i) => this.text(`top-${i}`, `**${plain(k)}**: ${plain(v)}`))
       : [div().text_color(t.blocked).child("top is absent from the answer")];
     const parts = view.parts
-      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name))
+      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !PROJECT_PARTS.includes(p.name))
       .map((p) =>
         div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
       );
@@ -535,6 +538,7 @@ export default class MakibaScreen extends View {
       .child(this.renderAnswers(s.cards.answers, s.cards.words))
       .child(this.renderRanges(s.cards.ranges))
       .child(this.renderReady(s.ready))
+      .child(projectsElement(s.projects))
       .child(v_flex().gap(4).children(top))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));

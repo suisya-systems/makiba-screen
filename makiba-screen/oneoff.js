@@ -2,20 +2,23 @@
 // ones first, from model.one_off.
 //
 // Plain JavaScript with no herdr-app import, so it runs under node (see
-// tests/one-off.test.js). oneoff-view.js draws what readOneOff() returns.
+// tests/one-off.test.js and tests/one-off-words.test.js). oneoff-view.js
+// draws what readOneOff() returns.
 //
 // The rows come in the model's order ("stopped first", makiba screen.rs
 // one_off()); they are neither sorted nor cut here. The words are the
-// model's; what the model does not send (the heading words, a run's kind,
-// the "Show its history" control, the words for an empty list, the state a
-// row's words name) and every field the frame cannot read is drawn as a
-// visible mark `not in the model: ...`, never dropped.
+// model's. Since makiba#1192 (Issue #43) the model also sends the heading
+// and the empty-list words (model.one_off_words), and per row its state,
+// its kind's words and the "Show its history" control. Where one of those
+// is null the frame draws nothing for it; where it is absent (an older
+// makiba) the frame draws the visible mark `not in the model: ...` it drew
+// before, and where it is sent but cannot be read, a mark `unreadable: ...`
+// with the value, so nothing is dropped.
 //
-// A row's `status` is the run's own status: "failed" is a failed launch and
-// is drawn in the blocked colour. An anomaly or a "needs you" row keeps the
-// run's status (e.g. "in_use") and the model sends no field that says which
-// state its words name, only the words; so such a row is drawn muted, with
-// the mark that its state is not in the model.
+// A row's tone follows its `state` (launch_failed and anomaly: blocked;
+// needs_you: waiting, drawn in the theme's accent; other: muted). Without a
+// readable state the tone is read from the run's `status` as before: a
+// "failed" run is a failed launch, drawn blocked; any other is drawn muted.
 import { ageText } from "./frame.js";
 
 /** The model part this module draws. */
@@ -24,17 +27,34 @@ export const ONE_OFF_PARTS = Object.freeze(["one_off"]);
 /** The prefix of every mark for what the model does not give. */
 export const NOT_IN_MODEL = "not in the model: ";
 
-/** What the model does not send for this part (Issue #29), named by their records. */
+/** The prefix of every mark for what the model sends but the frame cannot read. */
+export const UNREADABLE = "unreadable: ";
+
+/** What an older model does not send for this part (Issues #29 and #43), named by their records. */
 export const MISSING = Object.freeze({
   heading: `${NOT_IN_MODEL}tab.one_off`,
   empty: `${NOT_IN_MODEL}the words for no one-off task`,
   title: `${NOT_IN_MODEL}title`,
   kindAndHistory: `${NOT_IN_MODEL}task.kind · Show its history`,
+  kind: `${NOT_IN_MODEL}task.kind`,
+  history: `${NOT_IN_MODEL}act.history`,
   state: `${NOT_IN_MODEL}the row's state (anomaly, needs you or other)`,
 });
 
 /** The theme colour (herdr theme() names) each row tone's words are drawn in. */
-export const TONE_COLORS = Object.freeze({ blocked: "blocked", muted: "muted" });
+export const TONE_COLORS = Object.freeze({ blocked: "blocked", waiting: "accent", muted: "muted" });
+
+/** The tone of each row state the model sends (one_off[].state). */
+export const STATE_TONES = Object.freeze({
+  launch_failed: "blocked",
+  anomaly: "blocked",
+  needs_you: "waiting",
+  other: "muted",
+});
+
+function has(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
 
 function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -44,13 +64,45 @@ function isCount(v) {
   return Number.isInteger(v) && v >= 0;
 }
 
+function isText(v) {
+  return typeof v === "string" && v !== "";
+}
+
 function fieldMark(i, field) {
   return `${NOT_IN_MODEL}one_off[${i}].${field}`;
 }
 
+function valueText(v) {
+  try {
+    const s = JSON.stringify(v);
+    return s === undefined ? String(v) : s;
+  } catch {
+    return String(v);
+  }
+}
+
+function unreadableMark(i, field, v) {
+  return `${UNREADABLE}one_off[${i}].${field} = ${valueText(v)}`;
+}
+
+// The history control's label: the control's words ({key: "act.history",
+// words, line: null, confirm: null}, makiba screen.rs control()). It is a
+// label only: its line is never read, nothing is pressed or sent.
+function historyLabel(h) {
+  return isPlainObject(h) && isText(h.words) ? h.words : null;
+}
+
 function readRow(r, i) {
   if (!isPlainObject(r)) {
-    return { text: `${NOT_IN_MODEL}one_off[${i}]`, words: null, age: null, tone: "blocked", marks: [] };
+    return {
+      text: `${NOT_IN_MODEL}one_off[${i}]`,
+      words: null,
+      age: null,
+      tone: "blocked",
+      kind: null,
+      history: null,
+      marks: [],
+    };
   }
   const marks = [];
   const pieces = [];
@@ -69,35 +121,79 @@ function readRow(r, i) {
   else if (r.age_s !== null) marks.push(fieldMark(i, "age_s"));
   if (!statusOk) marks.push(fieldMark(i, "status"));
   const failed = statusOk && r.status === "failed";
-  if (statusOk && !failed) marks.push(MISSING.state);
-  marks.push(MISSING.kindAndHistory);
+
+  // The state: a known state gives the tone; otherwise the status does, as before.
+  const stateSent = has(r, "state");
+  const stateKnown = stateSent && typeof r.state === "string" && has(STATE_TONES, r.state);
+  let tone;
+  if (stateKnown) {
+    tone = STATE_TONES[r.state];
+  } else {
+    tone = failed ? "blocked" : "muted";
+    if (stateSent) marks.push(unreadableMark(i, "state", r.state));
+    else if (statusOk && !failed) marks.push(MISSING.state);
+  }
+  if (!wordsOk || !statusOk) tone = "blocked";
+
+  // The kind's words and the history control: null draws nothing.
+  const kindSent = has(r, "kind_words");
+  const historySent = has(r, "history");
+  let kind = null;
+  let history = null;
+  if (!kindSent && !historySent) {
+    marks.push(MISSING.kindAndHistory);
+  } else {
+    if (!kindSent) marks.push(MISSING.kind);
+    else if (isText(r.kind_words)) kind = r.kind_words;
+    else if (r.kind_words !== null) marks.push(unreadableMark(i, "kind_words", r.kind_words));
+    if (!historySent) marks.push(MISSING.history);
+    else if (r.history !== null) {
+      history = historyLabel(r.history);
+      if (history === null) marks.push(unreadableMark(i, "history", r.history));
+    }
+  }
+
   return {
     text: pieces.join(" · "),
     words: wordsOk ? r.words : fieldMark(i, "words"),
     age,
-    tone: failed || !wordsOk || !statusOk ? "blocked" : "muted",
+    tone,
+    kind,
+    history,
     marks,
   };
 }
 
+// The part's words (model.one_off_words): the heading, and the empty list's words.
+function readWords(model, count) {
+  const w = has(model, "one_off_words") && isPlainObject(model.one_off_words) ? model.one_off_words : null;
+  const heading = w !== null && isText(w.heading) ? w.heading : MISSING.heading;
+  if (count !== 0) return { heading, empty: null };
+  if (w === null || !has(w, "none")) return { heading, empty: MISSING.empty };
+  if (w.none === null) return { heading, empty: null };
+  return { heading, empty: isText(w.none) ? w.none : `${UNREADABLE}one_off_words.none = ${valueText(w.none)}` };
+}
+
 /**
- * The one-off tasks part (model.one_off).
+ * The one-off tasks part (model.one_off, model.one_off_words).
  * @returns {{ok: true, heading: string, count: number, empty: string|null,
- *   rows: {text: string, words: string|null, age: string|null, tone: "blocked"|"muted", marks: string[]}[]}
+ *   rows: {text: string, words: string|null, age: string|null, tone: "blocked"|"waiting"|"muted",
+ *     kind: string|null, history: string|null, marks: string[]}[]}
  *   | {ok: false, error: string}}
  */
 export function readOneOff(model) {
-  if (!isPlainObject(model) || !Object.prototype.hasOwnProperty.call(model, "one_off")) {
+  if (!isPlainObject(model) || !has(model, "one_off")) {
     return { ok: false, error: "the one-off tasks part is absent from the answer" };
   }
   const list = model.one_off;
   if (!Array.isArray(list)) return { ok: false, error: "the one-off tasks part is not a list" };
   const count = list.length;
+  const words = readWords(model, count);
   return {
     ok: true,
-    heading: `${MISSING.heading} · ${count}`,
+    heading: `${words.heading} · ${count}`,
     count,
-    empty: count === 0 ? MISSING.empty : null,
+    empty: words.empty,
     rows: list.map(readRow),
   };
 }

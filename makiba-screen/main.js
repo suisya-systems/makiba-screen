@@ -1,22 +1,24 @@
-// makiba screen: the frame base (Issue #3).
+// makiba screen: the frame base (Issue #3), the organization band and the
+// secretary's line (Issue #2).
 //
 // A read-only herdr-app view. On open and on Refresh it runs
 // `makiba screen model` once (no overlap, no retry) with the program, machine
-// and prefix the person set, checks the interface, and draws the `top`
-// entries and the other model parts as placeholders. It never runs a verb
-// that changes state, never builds a shell line and never types into a
-// terminal. The reading and checking of the answer is in answer.js.
+// and prefix the person set, checks the interface, and draws the band of the
+// whole organization, the secretary's line, the `top` entries and the other
+// model parts as placeholders. It never runs a verb that changes state,
+// never builds a shell line and never types into a terminal. The reading
+// and checking of the answer is in answer.js and frame.js.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
 import { exec, machines, theme, checking } from "herdr";
 import {
   EXPECTED_INTERFACE,
   parsePrefix,
-  summarize,
   createRefresher,
   loadSettings,
   saveSettings,
 } from "./answer.js";
+import { frameView } from "./frame.js";
 
 function storage() {
   try {
@@ -99,7 +101,7 @@ export default class MakibaScreen extends View {
       const out = await this.refresher.refresh();
       if (revision !== this.revision) return;
       this.state = out.answer.ok
-        ? { phase: "ok", summary: summarize(out.answer.model), ran: out.ran }
+        ? { phase: "ok", view: frameView(out.answer), ran: out.ran }
         : { phase: "error", message: out.answer.message, ran: out.ran };
       cx.notify();
     });
@@ -174,18 +176,54 @@ export default class MakibaScreen extends View {
         .child(this.text("error-message", plain(s.message)))
         .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)));
     }
-    const sum = s.summary;
-    const top = sum.topPresent
-      ? sum.top.map(([k, v], i) => this.text(`top-${i}`, `**${plain(k)}**: ${plain(v)}`))
+    const view = s.view;
+    const top = view.topPresent
+      ? view.top.map(([k, v], i) => this.text(`top-${i}`, `**${plain(k)}**: ${plain(v)}`))
       : [div().text_color(t.blocked).child("top is absent from the answer")];
-    const parts = sum.parts.map((p) =>
-      div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
-    );
+    const parts = view.parts
+      .filter((p) => !p.drawn)
+      .map((p) =>
+        div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
+      );
     return v_flex()
       .gap(8)
+      .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band)))
+      .child(this.renderSecretaryLine(view.secretary))
       .child(v_flex().gap(4).children(top))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
+  }
+
+  // With no fault of the whole organization there is no band; an unreadable band is shown.
+  bandShown(band) {
+    return !(band.ok && band.hidden);
+  }
+
+  // The band of the whole organization: heading, the shown rows, "and N more". No controls.
+  renderBand(band) {
+    const t = theme();
+    if (!band.ok) return this.line(`Band unreadable: ${band.error}`, t.blocked);
+    return v_flex()
+      .gap(2)
+      .p(6)
+      .rounded(4)
+      .border(1)
+      .border_color(t.blocked)
+      .child(div().font_semibold().text_color(t.blocked).child(String(band.heading)))
+      .children(band.rows.map((r) => this.line(r.text, t.blocked)))
+      .when(band.moreWords !== null, (el) => el.child(this.line(band.moreWords, t.blocked)));
+  }
+
+  // The secretary's line: waiting for input and no secretary stand out, ordinary is quiet.
+  renderSecretaryLine(line) {
+    const t = theme();
+    if (!line.ok) return this.line(`Secretary's line unreadable: ${line.error}`, t.blocked);
+    return this.line(line.text, line.attention ? t.blocked : t.muted);
+  }
+
+  // Model text as plain text (never markdown), wrapping in the panel's width.
+  line(text, color) {
+    return div().text_color(color).child(String(text));
   }
 
   render(_cx) {

@@ -154,8 +154,8 @@ export function findNewPane(before, after, tab) {
 }
 
 /** How many times the view looks for the split's new pane, and how long it waits between looks. */
-export const SPLIT_LOOKS = 10;
-export const SPLIT_LOOK_MS = 100;
+export const SPLIT_LOOKS = 8;
+export const SPLIT_LOOK_MS = 250;
 
 /**
  * One look for the split's new pane. herdr-app applies a split after run()
@@ -178,20 +178,21 @@ export function lookForNewPane(before, after, tab, looks, max = SPLIT_LOOKS) {
 }
 
 /**
- * Look for the split's new pane until lookForNewPane says seen or give up,
- * waiting SPLIT_LOOK_MS between looks with the given timer, `after(ms,
- * callback)` (in herdr-app, cx.timer.after; a stand-in in the tests).
- * `stop()` true ends the wait at once (the settings changed).
- * @returns {Promise<{state: "seen", pane: string|number} | {state: "give_up", error: string} | {state: "stopped"}>}
+ * One tick of the wait for the split's new pane. herdr-app mods have no
+ * setTimeout: the view calls this from a cx.timer.every tick (a stand-in
+ * timer in the tests). `wait` is {before, tab, looks, revision, ...} or
+ * null; `revision` is the view's settings revision now (a change stops the
+ * wait). Returns the wait for the next tick (null when it ended) and what
+ * happened: idle (no wait), wait, seen (with the pane), give_up (with the
+ * error) or stopped.
  */
-export async function waitForNewPane({ before, tab, listPanes, after, stop = () => false, max = SPLIT_LOOKS }) {
-  if (typeof after !== "function") return { state: "give_up", error: "no timer to wait for the panel's new pane" };
-  for (let looks = 1; ; looks++) {
-    if (stop()) return { state: "stopped" };
-    const seen = lookForNewPane(before, listPanes(), tab, looks, max);
-    if (seen.state !== "wait") return seen;
-    await new Promise((resolve) => after(SPLIT_LOOK_MS, () => resolve()));
-  }
+export function splitTick(wait, panesNow, revision, max = SPLIT_LOOKS) {
+  if (!wait) return { wait: null, state: "idle" };
+  if (wait.revision !== revision) return { wait: null, state: "stopped" };
+  const looks = wait.looks + 1;
+  const seen = lookForNewPane(wait.before, panesNow, wait.tab, looks, max);
+  if (seen.state === "wait") return { wait: { ...wait, looks }, state: "wait" };
+  return { ...seen, wait: null };
 }
 
 /** Whether a pane is listed by panes(); null when the list cannot be read. */

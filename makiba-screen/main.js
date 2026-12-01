@@ -17,7 +17,7 @@
 // and the frame handles no key of that pane.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
-import * as herdr from "herdr";
+import { exec, machines, theme, checking, run, terminals, panes } from "herdr";
 import {
   EXPECTED_INTERFACE,
   parsePrefix,
@@ -31,7 +31,8 @@ import {
   PANEL_CLOSED,
   findTerminal,
   findPanelPane,
-  waitForNewPane,
+  splitTick,
+  SPLIT_LOOK_MS,
   isPaneListed,
   panelStep,
   panelPlan,
@@ -39,12 +40,10 @@ import {
   panelLine,
 } from "./conversation.js";
 
-const { exec, machines, theme, checking } = herdr;
-
 // Whether this herdr-app gives the panel's commands: without them the line
 // says where the conversation is and the rest of the screen works as before.
 function panelAvailable() {
-  return typeof herdr.run === "function" && typeof herdr.terminals === "function" && typeof herdr.panes === "function";
+  return typeof run === "function" && typeof terminals === "function" && typeof panes === "function";
 }
 
 // The only place the panel reaches herdr-app's layout. Each step is checked
@@ -52,22 +51,13 @@ function panelAvailable() {
 async function runPanel(steps) {
   for (const step of steps) {
     if (!PANEL_COMMANDS.includes(step.name)) throw new Error(`not a panel command: ${step.name}`);
-    await herdr.run(step.name, step.args);
+    await run(step.name, step.args);
   }
-}
-
-// The timer the wait for the split's pane uses: herdr-app mods have no
-// setTimeout; they wait with cx.timer.after(ms, callback). Without it the
-// wait gives up with an error (conversation.js waitForNewPane).
-function timerOf(cx) {
-  const timer = cx && cx.timer;
-  if (!timer || typeof timer.after !== "function") return null;
-  return (ms, callback) => timer.after(ms, callback);
 }
 
 function listTerminals() {
   try {
-    return herdr.terminals();
+    return terminals();
   } catch {
     return undefined;
   }
@@ -75,7 +65,7 @@ function listTerminals() {
 
 function listPanes() {
   try {
-    return herdr.panes();
+    return panes();
   } catch {
     return undefined;
   }
@@ -123,6 +113,11 @@ export default class MakibaScreen extends View {
     this.owned = null;
     this.panelError = null;
     this.panelBusy = false;
+    // A split waiting for its new pane to be listed (lookForSplit).
+    this.splitWait = null;
+    // herdr-app mods have no setTimeout: the looks for the split's new pane
+    // ride on one cx.timer.every, which does nothing while no split waits.
+    if (!checking()) cx.timer.every(SPLIT_LOOK_MS, (cx) => this.lookForSplit(cx));
     // Counts settings changes: a run started before a change is not drawn after it.
     this.revision = 0;
     this.refresh(cx);
@@ -274,32 +269,49 @@ export default class MakibaScreen extends View {
     this.panelError = null;
     const revision = this.revision;
     cx.spawn(async (cx) => {
+      let waiting = false;
       try {
         if (!(await this.runSteps(steps, revision))) return;
         if (event.type === "open") {
-          // run() answers nothing and herdr-app applies the split after it
-          // returns: look for the one pane added in the screen's tab a few
-          // times, waiting between looks, and give up after SPLIT_LOOKS.
-          const made = await waitForNewPane({
-            before: panesBefore,
-            tab: screen.tab,
-            listPanes,
-            after: timerOf(cx),
-            stop: () => revision !== this.revision,
-          });
-          if (made.state === "stopped" || revision !== this.revision) return;
-          if (made.state !== "seen") {
-            this.panelError = made.error;
-            return;
-          }
-          // From here the panel owns that pane, even if showing fails: Close removes it.
-          this.panel = after;
-          this.owned = { address, pane: made.pane };
-          await this.runSteps(showPlan(address, made.pane), revision);
+          // run() answers nothing and herdr-app lists the split's pane only
+          // later: the timer's ticks look for it (lookForSplit). The panel
+          // stays busy until they see it or give up.
+          this.splitWait = { address, before: panesBefore, tab: screen.tab, looks: 0, revision, after };
+          waiting = true;
           return;
         }
         this.panel = after;
         if (after.size === "closed") this.owned = null;
+      } catch (err) {
+        this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
+      } finally {
+        if (!waiting) this.panelBusy = false;
+        cx.notify();
+      }
+    });
+  }
+
+  // One tick of the timer: while a split waits, look once for its new pane
+  // (conversation.js splitTick decides wait, seen, give up or stopped). Once
+  // seen, the panel owns that pane, even if showing fails (Close removes
+  // it), shows the secretary there and moves the input to it.
+  lookForSplit(cx) {
+    const w = this.splitWait;
+    if (!w) return;
+    const seen = splitTick(w, listPanes(), this.revision);
+    this.splitWait = seen.wait;
+    if (seen.state === "wait") return;
+    if (seen.state !== "seen") {
+      if (seen.state === "give_up") this.panelError = seen.error;
+      this.panelBusy = false;
+      cx.notify();
+      return;
+    }
+    this.panel = w.after;
+    this.owned = { address: w.address, pane: seen.pane };
+    cx.spawn(async (cx) => {
+      try {
+        await this.runSteps(showPlan(w.address, seen.pane), w.revision);
       } catch (err) {
         this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
       } finally {

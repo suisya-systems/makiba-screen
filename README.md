@@ -55,8 +55,14 @@ types keys.
   - `send.js` — sending on a press: the message re-checked against the four
     templates, the argument vector of `makiba send secretary`, one run per
     press, and what is shown after it, plain JavaScript tested under node.
+  - `views.js` — the views band (`model.views`): each view's count and its
+    failed or needs-you mark (failed in the theme's blocked colour,
+    needs-you in its accent), with a visible mark for each word the model
+    does not send, and the rows the view draws with their colours, plain
+    JavaScript tested under node; `views-view.js` draws those rows.
 - `tests/` — `node --test` tests of `answer.js`, `frame.js`,
-  `conversation.js`, `cards.js`, `ready.js` and `send.js`, with fixtures.
+  `conversation.js`, `cards.js`, `ready.js`, `send.js` and `views.js`, with
+  fixtures.
 
 ## Install
 

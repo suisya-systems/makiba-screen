@@ -34,6 +34,8 @@
 // "Discuss it first", "Ask to change it" or "Ask to start" sends its fixed
 // message once with `makiba send secretary`; what was sent, or that it was
 // not, is shown under the secretary's line.
+// The views band (Issue #31, read in views.js, drawn by views-view.js): each
+// view's count and its failed or needs-you mark; the entries are not controls.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
 import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
@@ -73,6 +75,8 @@ import {
 } from "./cards.js";
 import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
+import { VIEWS_PARTS, readViews } from "./views.js";
+import { viewsElement } from "./views-view.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -277,6 +281,7 @@ export default class MakibaScreen extends View {
             view: frameView(out.answer),
             cards: cardsView(out.answer.model),
             ready: readReady(out.answer.model),
+            views: readViews(out.answer.model),
             ran: out.ran,
           }
         : { phase: "error", message: out.answer.message, ran: out.ran };
@@ -522,7 +527,7 @@ export default class MakibaScreen extends View {
       ? view.top.map(([k, v], i) => this.text(`top-${i}`, `**${plain(k)}**: ${plain(v)}`))
       : [div().text_color(t.blocked).child("top is absent from the answer")];
     const parts = view.parts
-      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name))
+      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !VIEWS_PARTS.includes(p.name))
       .map((p) =>
         div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
       );
@@ -535,6 +540,7 @@ export default class MakibaScreen extends View {
       .child(this.renderAnswers(s.cards.answers, s.cards.words))
       .child(this.renderRanges(s.cards.ranges))
       .child(this.renderReady(s.ready))
+      .child(viewsElement(s.views, t))
       .child(v_flex().gap(4).children(top))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));

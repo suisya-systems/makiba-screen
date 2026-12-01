@@ -136,7 +136,9 @@ Then:
    `makiba`. If it is already listed from an earlier install, skip the
    `add` line. The same list should also show a machine for your own WSL
    environment, named `wsl`: that is the machine you pick in step 7, and
-   the screen's **machine** list shows the machines of this list.
+   the screen's **machine** list shows the machines of this list. If
+   `hc.exe machine ls` shows no `wsl`, run `hc.exe machine add wsl` first
+   (in Windows PowerShell), then the two lines above.
 
 5. Open the screen in herdr-app: press **Ctrl+Shift+P** to open the command
    palette (the bottom bar shows "Ctrl+Shift+P commands"), type

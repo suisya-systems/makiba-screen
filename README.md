@@ -36,8 +36,11 @@ types keys.
     (`model.ranges`), the fixed `makiba send secretary` lines an ask shows
     (a task id or OWNER/NAME#N only, never record text), and the screen's
     Sent and Discussing memories, plain JavaScript tested under node.
+  - `ready.js` — the ready part (`model.ready`): its rows in the model's
+    order, each with an "Ask to start" button that only shows the fixed
+    line `cards.js` builds, plain JavaScript tested under node.
 - `tests/` — `node --test` tests of `answer.js`, `frame.js`,
-  `conversation.js` and `cards.js`, with fixtures.
+  `conversation.js`, `cards.js` and `ready.js`, with fixtures.
 
 ## Install
 
@@ -190,9 +193,37 @@ these controls yet, so they show their record names:
     Open; then the cards' `answer.discuss` and the ranges' `range.change`.
     Enter presses the one under it, as a click does.
 
+The ready part (Issue #15):
+
+26. Under the range rows, the model's heading for the part (for example
+    "95 Issues, not yet approved"), then one row per Issue in the model's
+    order: "<ref> · <title> · <size>", its reason muted below, and a button
+    with the model's words ("Ask to start"; the record name `ready.ask`
+    where the model gives none). The rows scroll in their own box (about
+    320 px high); under it, the model's words for the entries not listed
+    (for example "52 more entries not listed"). `ready — not drawn yet` is
+    no longer in the list of parts.
+27. Pressing "Ask to start" opens nothing and runs nothing; the screen
+    scrolls up to the secretary's line and shows "Type this in a shell:"
+    and `makiba send secretary 'Please take up <OWNER/NAME>#<N>.'` for that
+    row, and the secretary's line reads "Secretary: conv.sent_only" as
+    after an ask (24).
+28. Keyboard: the ready buttons come last in the order of 25, after the
+    ranges' `range.change`, top to bottom. Shift-Tab from the first
+    control reaches the last ready row: the rows' box scrolls so that row
+    and its bold border are in view, and Enter on it shows its line as in
+    27. Tab and Left/Right through the rows keep the bordered row in view
+    inside the box. The screen itself does not follow the cursor: with the
+    box scrolled out of the screen, scroll the screen to see it.
+
+To see the ready part, use the stand-in program below with
+`tests/fixtures/model-interface-2-answers-ranges.json` in place of the
+org-fault fixture (a recording of makiba's screen model with escalated
+entries, ranges and 95 ready rows).
+
 A range row's project and Issues (Issue #16):
 
-26. Under each range row's line, a quiet line names the range's project
+29. Under each range row's line, a quiet line names the range's project
     (the project name alone), then one line per Issue of the range, in the
     model's order: "<ref> · <title> · <words>", the title as the model
     gives it (English titles untranslated). A range with more than five
@@ -203,7 +234,7 @@ A range row's project and Issues (Issue #16):
     "Approved work #67" shows `loom` and three lines, the first "loom#1160 ·
     Stand-in title 85. · in review", and no "more"; "Approved work #68"
     shows `loom-screen` and four lines. No new button is drawn: the
-    keyboard (25) still moves over the same buttons.
+    keyboard (25, 28) still moves over the same buttons.
 
 To see the band and a waiting secretary without making the organization
 fail, point **makiba program** for a moment at a stand-in that prints a
@@ -215,8 +246,8 @@ cat /abs/path/makiba-screen/tests/fixtures/model-interface-2-org-fault.json
 ```
 
 (the fixture is real output of makiba's screen model with one fault of the
-whole organization and the secretary waiting for input). For the cards and
-the range rows (20–26), let the stand-in print
+whole organization and the secretary waiting for input). For the cards, the
+range rows and the ready part (20–29), let the stand-in print
 `tests/fixtures/model-interface-2-answers-ranges.json` instead. Set the
 program back to the absolute path of `makiba` afterwards.
 

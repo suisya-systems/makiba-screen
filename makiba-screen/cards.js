@@ -272,13 +272,14 @@ const PANEL_IDS = ["open", "half", "whole", "close"];
 
 /**
  * What a drawn control's id does: a panel control, a discuss of an answer,
- * a change of a range, or an ask of a band row (its index).
- * @returns {{kind: "panel", id: string} | {kind: "discuss"|"change"|"ask", n: number} | null}
+ * a change of a range, an ask of a band row (its index), or an "Ask to
+ * start" of a ready row (its index, ready.js).
+ * @returns {{kind: "panel", id: string} | {kind: "discuss"|"change"|"ask"|"start", n: number} | null}
  */
 export function controlAction(id) {
   if (typeof id !== "string") return null;
   if (PANEL_IDS.includes(id)) return { kind: "panel", id };
-  const m = /^(discuss|change|ask):(0|[1-9][0-9]{0,9})$/.exec(id);
+  const m = /^(discuss|change|ask|start):(0|[1-9][0-9]{0,9})$/.exec(id);
   if (!m) return null;
   return { kind: m[1], n: Number(m[2]) };
 }

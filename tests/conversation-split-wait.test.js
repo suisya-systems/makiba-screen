@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { SPLIT_LOOKS, SPLIT_LOOK_MS, lookForNewPane } from "../makiba-screen/conversation.js";
+import { SPLIT_LOOKS, SPLIT_LOOK_MS, lookForNewPane, waitForNewPane } from "../makiba-screen/conversation.js";
 
 const SCREEN = { pane: "s1", tab: "tab-a", terminal: null, mod: "makiba-screen" };
 const BEFORE = [SCREEN, { pane: "p2", tab: "tab-m", terminal: "makiba/t1h9", mod: null }];
@@ -43,4 +43,47 @@ test("a new pane in another tab is not the panel's: keep waiting", () => {
 test("an unreadable list waits like an unlisted pane, and gives up at the last look", () => {
   assert.deepEqual(lookForNewPane(BEFORE, undefined, "tab-a", 1), { state: "wait" });
   assert.equal(lookForNewPane(BEFORE, undefined, "tab-a", SPLIT_LOOKS).state, "give_up");
+});
+
+// A stand-in for herdr-app's cx.timer.after(ms, callback): it records each
+// wait and calls back at once (no real time passes in the test).
+function standInTimer() {
+  const waits = [];
+  return { waits, after: (ms, callback) => { waits.push(ms); callback(); } };
+}
+
+test("the wait looks again after each timer wait until the pane is listed", async () => {
+  const timer = standInTimer();
+  const lists = [BEFORE, BEFORE, [...BEFORE, MADE]];
+  let reads = 0;
+  const got = await waitForNewPane({ before: BEFORE, tab: "tab-a", listPanes: () => lists[reads++], after: timer.after });
+  assert.deepEqual(got, { state: "seen", pane: "p9" });
+  assert.equal(reads, 3);
+  assert.deepEqual(timer.waits, [SPLIT_LOOK_MS, SPLIT_LOOK_MS]);
+});
+
+test("the wait gives up after the last look, with one timer wait fewer than looks", async () => {
+  const timer = standInTimer();
+  let reads = 0;
+  const got = await waitForNewPane({ before: BEFORE, tab: "tab-a", listPanes: () => (reads++, BEFORE), after: timer.after });
+  assert.equal(got.state, "give_up");
+  assert.equal(reads, SPLIT_LOOKS);
+  assert.equal(timer.waits.length, SPLIT_LOOKS - 1);
+});
+
+test("without a timer the wait gives up and does not look; stop ends it at once", async () => {
+  let reads = 0;
+  const none = await waitForNewPane({ before: BEFORE, tab: "tab-a", listPanes: () => (reads++, BEFORE), after: null });
+  assert.equal(none.state, "give_up");
+  assert.match(none.error, /no timer/);
+  assert.equal(reads, 0);
+  const stopped = await waitForNewPane({
+    before: BEFORE,
+    tab: "tab-a",
+    listPanes: () => (reads++, BEFORE),
+    after: standInTimer().after,
+    stop: () => true,
+  });
+  assert.deepEqual(stopped, { state: "stopped" });
+  assert.equal(reads, 0);
 });

@@ -103,8 +103,8 @@ machine **makiba** picked (Install step 6):
 12. Pressing it splits a new pane below the screen's pane, in the screen's
     tab (`pane.split {direction: "down", pane: <screen's pane>}`). herdr-app
     lists the new pane only after `run` returns, so the screen looks for it
-    in `panes()` up to 10 times, 100 ms apart (`setTimeout` of herdr-app's
-    script runtime); if it is still not listed, the line shows "the panel's
+    in `panes()` up to 10 times, 100 ms apart (`cx.timer.after`; herdr-app
+    mods have no `setTimeout`); if it is still not listed, the line shows "the panel's
     new pane is not one pane (0) after 10 looks" and nothing more runs (the
     split's shell pane is then closed by hand). Once seen, it shows the
     secretary's terminal in it (`terminal.show {terminal, pane: <new pane>}`)

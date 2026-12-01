@@ -31,8 +31,7 @@ import {
   PANEL_CLOSED,
   findTerminal,
   findPanelPane,
-  lookForNewPane,
-  SPLIT_LOOK_MS,
+  waitForNewPane,
   isPaneListed,
   panelStep,
   panelPlan,
@@ -57,11 +56,13 @@ async function runPanel(steps) {
   }
 }
 
-// A short wait between looks for the split's pane, so herdr-app can apply
-// it. Uses the runtime's setTimeout; without one it only yields once.
-function pause(ms) {
-  if (typeof globalThis.setTimeout === "function") return new Promise((resolve) => globalThis.setTimeout(resolve, ms));
-  return Promise.resolve();
+// The timer the wait for the split's pane uses: herdr-app mods have no
+// setTimeout; they wait with cx.timer.after(ms, callback). Without it the
+// wait gives up with an error (conversation.js waitForNewPane).
+function timerOf(cx) {
+  const timer = cx && cx.timer;
+  if (!timer || typeof timer.after !== "function") return null;
+  return (ms, callback) => timer.after(ms, callback);
 }
 
 function listTerminals() {
@@ -279,17 +280,18 @@ export default class MakibaScreen extends View {
           // run() answers nothing and herdr-app applies the split after it
           // returns: look for the one pane added in the screen's tab a few
           // times, waiting between looks, and give up after SPLIT_LOOKS.
-          let made = null;
-          for (let looks = 1; made === null; looks++) {
-            if (revision !== this.revision) return;
-            const seen = lookForNewPane(panesBefore, listPanes(), screen.tab, looks);
-            if (seen.state === "seen") made = seen;
-            else if (seen.state === "give_up") {
-              this.panelError = seen.error;
-              return;
-            } else await pause(SPLIT_LOOK_MS);
+          const made = await waitForNewPane({
+            before: panesBefore,
+            tab: screen.tab,
+            listPanes,
+            after: timerOf(cx),
+            stop: () => revision !== this.revision,
+          });
+          if (made.state === "stopped" || revision !== this.revision) return;
+          if (made.state !== "seen") {
+            this.panelError = made.error;
+            return;
           }
-          if (revision !== this.revision) return;
           // From here the panel owns that pane, even if showing fails: Close removes it.
           this.panel = after;
           this.owned = { address, pane: made.pane };

@@ -177,6 +177,23 @@ export function lookForNewPane(before, after, tab, looks, max = SPLIT_LOOKS) {
   return { state: "give_up", error: `${got.error} after ${looks} looks` };
 }
 
+/**
+ * Look for the split's new pane until lookForNewPane says seen or give up,
+ * waiting SPLIT_LOOK_MS between looks with the given timer, `after(ms,
+ * callback)` (in herdr-app, cx.timer.after; a stand-in in the tests).
+ * `stop()` true ends the wait at once (the settings changed).
+ * @returns {Promise<{state: "seen", pane: string|number} | {state: "give_up", error: string} | {state: "stopped"}>}
+ */
+export async function waitForNewPane({ before, tab, listPanes, after, stop = () => false, max = SPLIT_LOOKS }) {
+  if (typeof after !== "function") return { state: "give_up", error: "no timer to wait for the panel's new pane" };
+  for (let looks = 1; ; looks++) {
+    if (stop()) return { state: "stopped" };
+    const seen = lookForNewPane(before, listPanes(), tab, looks, max);
+    if (seen.state !== "wait") return seen;
+    await new Promise((resolve) => after(SPLIT_LOOK_MS, () => resolve()));
+  }
+}
+
 /** Whether a pane is listed by panes(); null when the list cannot be read. */
 export function isPaneListed(entries, pane) {
   if (!Array.isArray(entries)) return null;

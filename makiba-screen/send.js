@@ -103,8 +103,8 @@ export const DETAIL_CAP = 200;
 function firstLine(text) {
   if (typeof text !== "string") return null;
   const line = text
-    .split(/\r?\n|\r/)
-    .map((l) => l.replace(/[\u0000-\u001f\u007f]/g, " ").trim())
+    .split(/\r\n|[\n\r\u000b\u000c\u0085\u2028\u2029]/)
+    .map((l) => l.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").trim())
     .find((l) => l !== "");
   if (line === undefined) return null;
   return line.length > DETAIL_CAP ? `${line.slice(0, DETAIL_CAP)}…` : line;

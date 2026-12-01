@@ -95,3 +95,12 @@ test("main.js passes the detail into the memory and draws it under the failed li
   assert.match(body, /this\.line\(detail, /, "drawn as plain text");
   assert.equal((src.match(/\.send\(/g) || []).length, 1, "still one send");
 });
+
+test("Unicode line separators and C1 controls do not reach the shown line", () => {
+  for (const sep of [" ", " ", "\u0085", "\u000b", "\u000c"]) {
+    const got = sendDetailText({ ok: false, message: M, detail: `first${sep}second` });
+    assert.equal(got, "first", JSON.stringify(sep));
+  }
+  const c1 = exitDetail({ code: 1, stdout: "", stderr: "a\u0090b\u009bc" });
+  assert.ok(!/[\u0080-\u009f]/.test(c1), JSON.stringify(c1));
+});

@@ -156,7 +156,13 @@ The conversation panel (Issue #1), with the makiba base running, the
 makiba session registered (Install step 4) and the machine of Install step 7
 picked. The screen looks for the secretary's terminal among herdr-app's
 `terminals()` on the machine picked (an address starting with that
-machine's name):
+machine's name). Whether herdr-app lists the base's terminals under your
+own environment's machine, and not only under **makiba**, is for the host
+to show: if, with your own environment picked, the line under the
+secretary's line shows "conv.in_terminal · terminal secretary" and no
+Open, the panel cannot open with that setting (the screen has one machine
+setting for reading, sending and the panel), while reading and sending
+still work. What to check:
 
 10. herdr-app's `terminals()` lists the makiba session's terminals: the line
     under the secretary's line shows one button ("conv.open" until makiba's

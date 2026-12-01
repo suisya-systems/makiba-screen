@@ -29,7 +29,7 @@ const ran = (stdout, code = 0, stderr = "") => ({ code, stdout, stderr });
 test("the screen reads interface 2 and the constant verb", () => {
   assert.equal(EXPECTED_INTERFACE, 2);
   assert.deepEqual([...MODEL_ARGS], ["screen", "model"]);
-  assert.equal(MODEL_PARTS.length, 12);
+  assert.equal(MODEL_PARTS.length, 13);
 });
 
 test("an interface 2 model is read and summarized", () => {
@@ -48,9 +48,9 @@ test("an interface 2 model is read and summarized", () => {
   assert.match(s.top[4][1], /^\{"running":"Workers"/);
   assert.deepEqual(
     s.parts.map((p) => p.name),
-    ["answers", "band", "failures", "conv", "ranges", "others", "ready", "one_off", "pull_requests", "views", "projects"],
+    ["answers", "band", "failures", "conv", "ranges", "others", "others_more", "ready", "one_off", "pull_requests", "views", "projects"],
   );
-  assert.ok(s.parts.every((p) => p.present));
+  assert.deepEqual(s.parts.filter((p) => !p.present).map((p) => p.name), ["others_more"]);
 });
 
 test("an interface 1 model is an error, never current data", () => {

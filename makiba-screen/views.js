@@ -53,7 +53,7 @@ function gap(what) {
 }
 
 function readEntry(key, v) {
-  const name = gap(NAME_KEYS[key] ?? `name of views.${key}`);
+  const name = gap(has(NAME_KEYS, key) ? NAME_KEYS[key] : `name of views.${key}`);
   if (!isPlainObject(v)) {
     return { key, name, count: { text: `absent from the model: views.${key}`, tone: "unreadable" }, mark: null, extras: [] };
   }

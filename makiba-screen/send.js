@@ -85,12 +85,60 @@ export function createSender({ exec, settings, timeout = RUN_TIMEOUT_MS }) {
       if (run.on !== null) opts.on = run.on;
       try {
         const result = await exec(run.program, run.args, opts);
-        return { ok: !!result && result.code === 0, message };
+        const ok = !!result && result.code === 0;
+        return ok ? { ok, message } : { ok, message, detail: exitDetail(result) };
       } catch (err) {
-        return { ok: false, message, error: err && typeof err.message === "string" ? err.message : String(err) };
+        const error = err && typeof err.message === "string" ? err.message : String(err);
+        return { ok: false, message, error, detail: rejectionDetail(error) };
       }
     },
   };
+}
+
+/** The longest failure detail shown, in characters. */
+export const DETAIL_CAP = 200;
+
+// The first line of a text with something on it, as one line of plain text
+// (control characters dropped), cut to DETAIL_CAP; null when there is none.
+function firstLine(text) {
+  if (typeof text !== "string") return null;
+  const line = text
+    .split(/\r?\n|\r/)
+    .map((l) => l.replace(/[\u0000-\u001f\u007f]/g, " ").trim())
+    .find((l) => l !== "");
+  if (line === undefined) return null;
+  return line.length > DETAIL_CAP ? `${line.slice(0, DETAIL_CAP)}…` : line;
+}
+
+/**
+ * Why a send that ran did not go through: the first line of what makiba
+ * returned (stderr, else stdout), else the exit code.
+ * @param {{code?: number, stdout?: string, stderr?: string}|null|undefined} result
+ * @returns {string}
+ */
+export function exitDetail(result) {
+  const r = result && typeof result === "object" ? result : {};
+  return firstLine(r.stderr) ?? firstLine(r.stdout) ?? `exit ${Number.isInteger(r.code) ? r.code : "unknown"}`;
+}
+
+/**
+ * Why a send did not run to its end (the program could not start, the
+ * machine was unreachable, the run timed out): the first line of exec's
+ * rejection.
+ * @returns {string}
+ */
+export function rejectionDetail(error) {
+  const line = firstLine(typeof error === "string" ? error : "");
+  return `the run did not complete${line === null ? "" : `: ${line}`}`;
+}
+
+/**
+ * The one line shown under a failed send: what makiba or exec said, or null
+ * (a send that went through, or no detail).
+ */
+export function sendDetailText(shown) {
+  if (!shown || shown.ok === true) return null;
+  return typeof shown.detail === "string" ? firstLine(shown.detail) : null;
 }
 
 /** The send memory before any press. */
@@ -101,8 +149,9 @@ export const SEND_START = Object.freeze({ nextId: 1, last: null, revision: 0, ou
  * - press {message, conv}: one command {id, message} per press whose
  *   message is one of the templates (none otherwise); a press while another
  *   is out sends its own.
- * - done {id, ok}: only the latest press's result, from the same settings,
- *   is shown ({ok, message}); on ok, `sent` is the secretary's reading at
+ * - done {id, ok, detail?}: only the latest press's result, from the same
+ *   settings, is shown ({ok, message}, with the failure's detail when it
+ *   has one); on ok, `sent` is the secretary's reading at
  *   that press, for cards.js sentStart.
  * - settings_changed: what is shown is dropped, and so is any result of a
  *   press made before it.
@@ -126,7 +175,9 @@ export function sendReduce(state, event) {
     const out = s.out.filter((e) => e.id !== event.id);
     if (entry.id !== s.last || entry.revision !== s.revision) return { state: { ...s, out }, commands: [] };
     const ok = event.ok === true;
-    const next = { ...s, out, shown: { ok, message: entry.message } };
+    const shown = { ok, message: entry.message };
+    if (!ok && typeof event.detail === "string") shown.detail = event.detail;
+    const next = { ...s, out, shown };
     return ok ? { state: next, commands: [], sent: entry.conv } : { state: next, commands: [] };
   }
   if (event.type === "settings_changed") {

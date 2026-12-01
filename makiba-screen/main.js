@@ -73,7 +73,7 @@ import {
   controlAction,
 } from "./cards.js";
 import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
-import { pressMessage, createSender, sendReduce, sendShownText, SEND_START } from "./send.js";
+import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -421,7 +421,7 @@ export default class MakibaScreen extends View {
     for (const command of out.commands) {
       cx.spawn(async (cx) => {
         const result = await this.sender.send(command.message);
-        const done = sendReduce(this.sendState, { type: "done", id: command.id, ok: result.ok === true });
+        const done = sendReduce(this.sendState, { type: "done", id: command.id, ok: result.ok === true, detail: result.detail });
         this.sendState = done.state;
         if (done.sent !== undefined) this.sent = sentStart(done.sent);
         cx.notify();
@@ -580,9 +580,14 @@ export default class MakibaScreen extends View {
 
   // What the last press sent, or that it was not sent (send.js), with the
   // model's words or their record names.
+  // A failed send also shows, under it, the one line makiba or exec said.
   renderSendLine(words) {
     const shown = this.sendState.shown;
-    return this.line(sendShownText(shown, words), shown.ok ? theme().muted : theme().blocked);
+    const detail = sendDetailText(shown);
+    return v_flex()
+      .gap(2)
+      .child(this.line(sendShownText(shown, words), shown.ok ? theme().muted : theme().blocked))
+      .when(detail !== null, (el) => el.child(this.line(detail, theme().muted)));
   }
 
   // The answer cards: heading, question (a long one scrolls in its box), the

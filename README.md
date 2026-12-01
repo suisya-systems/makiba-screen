@@ -95,8 +95,9 @@ Then:
    herdr-app check "$APP_HOME/mods/makiba-screen"
    ```
 
-4. Register makiba's session as a herdr machine, once, so the screen can
-   reach the base and find the secretary's terminal:
+4. Register makiba's session as a herdr machine, once, so herdr-app lists
+   the base's terminals (the secretary's among them) for the conversation
+   panel:
 
    ```
    hc machine add wsl --name makiba --session makiba
@@ -106,10 +107,12 @@ Then:
    **makiba screen**; it opens as a panel beside the current pane.
 6. Tell the screen where makiba is: type the full path of the `makiba`
    program into the **makiba program** field.
-7. Choose the way to the base: in the **machine** list, pick **makiba** (the
-   machine from step 4), which the conversation panel needs to find the
-   secretary; without the panel, the machine the base runs on ("this
-   computer" when it is local) also works. If the base is reached through a
+7. Choose where the screen runs `makiba`: in the **machine** list, pick your
+   own environment, the one where you run `makiba` yourself (for example
+   **wsl**, or "this computer" when makiba runs there). Do not pick
+   **makiba** (the machine from step 4): a `makiba` run there runs inside
+   the base's enclosure, cannot read your key, and makiba refuses every send
+   ("denied: no valid key"). If your own environment is reached through a
    program such as WSL, type `["wsl.exe", "-e"]` into the **prefix** field;
    otherwise leave it empty.
 8. Check that it works: press **Refresh**; after "Loading…" the screen shows
@@ -149,8 +152,11 @@ the list.
 9. After closing and reopening the panel, the program, prefix and machine are
    still set.
 
-The conversation panel (Issue #1), with the makiba base running and the
-machine **makiba** picked (Install steps 4 and 7):
+The conversation panel (Issue #1), with the makiba base running, the
+makiba session registered (Install step 4) and the machine of Install step 7
+picked. The screen looks for the secretary's terminal among herdr-app's
+`terminals()` on the machine picked (an address starting with that
+machine's name):
 
 10. herdr-app's `terminals()` lists the makiba session's terminals: the line
     under the secretary's line shows one button ("conv.open" until makiba's
@@ -310,8 +316,13 @@ the base running:
     executable that exits 1, for example a file holding `#!/bin/sh` and
     `exit 1`, or at a path that does not exist), a press shows "Not sent:
     <the message>" (or `conv.send_failed: <the message>`) in the blocked
-    colour, and the secretary receives nothing. Set the program back
-    afterwards.
+    colour, and the secretary receives nothing. Under it, one muted line
+    says why: the first line makiba printed (its error output, else its
+    output), "exit <code>" when it printed nothing, or "the run did not
+    complete: …" when the program could not start, the machine could not
+    be reached or the run timed out. Set the program back afterwards.
+    With the machine **makiba** picked, a press shows "Not sent: …" with
+    makiba's "denied: no valid key" under it.
 33. Refresh, Tab, Shift-Tab, Left/Right, moving onto the screen with
     `pane.go`, waiting (the timer) and `herdr-app check` send nothing: the
     secretary receives a message only after a press.

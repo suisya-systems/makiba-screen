@@ -1,0 +1,141 @@
+// The screen's own choice of range (Issue #57; makiba docs/design/screen.md
+// 2.1, the row "The range"): pressing another range's line selects it, and
+// "and N more ranges" opens the full list of them in place.
+//
+// Plain JavaScript with no herdr-app import, so it runs under node (see
+// tests/range-pick.test.js). The pick is the screen's memory only: it sends
+// nothing to makiba and runs no verb. It survives a Refresh while its range
+// is still in the model; otherwise the screen falls back to the model's own
+// ranges[].selected.
+//
+// The band itself is still read by others.js readRangeBand: pickedModel()
+// gives it the model with only ranges[].selected and `others` rewritten, and
+// only when the model is in a form readRangeBand draws without a mark, so
+// every mark of a model that does not agree with itself is kept.
+
+/** The pick before any press: the model's own selection, the list closed. */
+export const PICK_START = Object.freeze({ id: null, list: false });
+
+function isPlainObject(v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+
+function isCount(v) {
+  return Number.isInteger(v) && v >= 0;
+}
+
+function own(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function rangeIds(model) {
+  const m = isPlainObject(model) ? model : {};
+  const list = own(m, "ranges") && Array.isArray(m.ranges) ? m.ranges : [];
+  return list.filter((g) => isPlainObject(g) && own(g, "id") && isCount(g.id)).map((g) => g.id);
+}
+
+/**
+ * The pick after one event:
+ *   {type: "pick", id}          a press on a drawn range line; closes the list
+ *   {type: "open_list"}         a press on "and N more ranges"
+ *   {type: "read", model}       a readable model after a Refresh
+ *   {type: "settings_changed"}  the settings changed: back to PICK_START
+ * Anything else leaves the pick as it is.
+ * @returns {{id: number|null, list: boolean}}
+ */
+export function pickReduce(state, event) {
+  const s = isPlainObject(state) ? state : PICK_START;
+  const e = isPlainObject(event) ? event : {};
+  if (e.type === "pick") return isCount(e.id) ? { id: e.id, list: false } : s;
+  if (e.type === "open_list") return { id: s.id, list: true };
+  if (e.type === "settings_changed") return PICK_START;
+  if (e.type === "read") {
+    const ids = rangeIds(e.model);
+    const id = s.id !== null && ids.includes(s.id) ? s.id : null;
+    const m = isPlainObject(e.model) ? e.model : {};
+    const more = own(m, "others_more") && isCount(m.others_more) && m.others_more > 0;
+    return { id, list: s.list === true && more };
+  }
+  return s;
+}
+
+// The model's own selected range id, when the model is in the form the
+// rewrite needs (see pickedModel), else null.
+function cleanSelected(m) {
+  if (!own(m, "ranges") || !Array.isArray(m.ranges)) return null;
+  const ids = [];
+  let selected = null;
+  for (const g of m.ranges) {
+    if (!isPlainObject(g) || !own(g, "id") || !isCount(g.id) || !own(g, "selected")) return null;
+    if (ids.includes(g.id)) return null;
+    ids.push(g.id);
+    if (g.selected === true) {
+      if (selected !== null) return null;
+      selected = g.id;
+    } else if (g.selected !== false) return null;
+  }
+  if (selected === null) return null;
+  if (!own(m, "others") || !Array.isArray(m.others)) return null;
+  const seen = new Set();
+  for (const id of m.others) {
+    if (!isCount(id) || !ids.includes(id) || id === selected || seen.has(id)) return null;
+    seen.add(id);
+  }
+  if (!own(m, "others_more") || !isCount(m.others_more)) return null;
+  if (ids.length - 1 - seen.size !== m.others_more) return null;
+  return selected;
+}
+
+/**
+ * The model the range band is read from for a pick: the model itself when
+ * nothing is picked, the pick is the model's own selection, or the model
+ * does not agree with itself (readRangeBand then marks it as today).
+ * Otherwise a copy with the picked range selected and the previous one first
+ * among the lines; the lines are cut to the model's own number, so
+ * others_more and its words stay true.
+ */
+export function pickedModel(model, id) {
+  if (!isCount(id) || !isPlainObject(model)) return model;
+  const previous = cleanSelected(model);
+  if (previous === null || previous === id || !rangeIds(model).includes(id)) return model;
+  const others = [previous, ...model.others.filter((o) => o !== id)].slice(0, model.others.length);
+  return {
+    ...model,
+    ranges: model.ranges.map((g) => ({ ...g, selected: g.id === id })),
+    others,
+  };
+}
+
+/**
+ * The full list "and N more ranges" opens: every range read by readRanges
+ * but the ones drawn as selected, in ranges[] order, worded as an other
+ * line is (heading · project · status words · budget words).
+ * @returns {{id: number, text: string}[]}
+ */
+export function rangeList(model, ranges, band) {
+  if (!ranges || ranges.ok !== true) return [];
+  const m = isPlainObject(model) ? model : {};
+  const entries = Array.isArray(m.ranges) ? m.ranges : [];
+  const selected = new Set(band && band.ok === true ? band.selected.map((r) => r.id) : []);
+  const lines = [];
+  for (const r of ranges.rows) {
+    if (selected.has(r.id)) continue;
+    const g = entries.find((e) => isPlainObject(e) && e.id === r.id) ?? {};
+    const status = typeof g.status_words === "string" ? g.status_words : r.status;
+    const budget = typeof g.budget_words === "string" ? [g.budget_words] : [];
+    lines.push({ id: r.id, text: [r.heading, r.project, status, ...budget].join(" · ") });
+  }
+  return lines;
+}
+
+/**
+ * Where the keys' cursor is in the full list: the index among the drawn
+ * controls marked inList of the one under the cursor, or null when the
+ * cursor is not on a line of the list.
+ */
+export function rangeListRowAt(controls, cursor) {
+  if (!Array.isArray(controls) || !Number.isInteger(cursor)) return null;
+  const c = controls[cursor];
+  if (!c || c.inList !== true) return null;
+  return controls.slice(0, cursor).filter((x) => x && x.inList === true).length;
+}

@@ -560,6 +560,33 @@ The last line prints the stand-in's full path. Then:
 4. Set **makiba program** back to the full path of `makiba` and press
    **Refresh**.
 
+### Selecting another range (Issue #57)
+
+With the real `makiba` and at least two ranges approved:
+
+1. Each other range's line under the selected range is now a button
+   (unlike item 41's "no new button"). Press one: the range part at the
+   top now shows that range (its heading, state, budget, project, Issues
+   and, if it has not ended, "Ask to change it"), and the range shown
+   before is the first of the other lines. The number of other lines and
+   the last line ("and N more", when there is one) stay as they were.
+2. Nothing is sent: the secretary's line and the line under it do not
+   change, and makiba's ledger has no new message from the screen.
+3. Press **Refresh**: the range you chose is still shown at the top.
+4. With that range no longer in makiba's model (or after changing the
+   program, prefix or machine), the screen shows makiba's own selected
+   range again after **Refresh**.
+5. With more than three other ranges, the last line ("and N more") is a
+   button. Press it: a box listing every range but the one shown takes the
+   place of the other lines and scrolls when long. Press a line in it:
+   that range is shown at the top and the box closes.
+6. Keyboard only: Tab, Shift-Tab and Left/Right move the bold border onto
+   each range line, the "and N more" button and each line of the open
+   box (the box scrolls to the line under the border); Enter selects it
+   as a press does.
+7. A line marked as unreadable (for example "range N · not in the model")
+   is not a button.
+
 ## Checks
 
 ```

@@ -54,8 +54,9 @@ On the host, with the mod installed as above:
    band.
 5. With a fault of the whole organization, a framed band in the blocked
    colour stands above the secretary's line: the heading ("Whole
-   organization"), at most two rows ("what it is · who is on it · age") and,
-   when there are more, "and N more". No control or command line is drawn.
+   organization"), the rows the model marks as shown (makiba shows the first
+   two; each "what it is · who is on it · age") and, when there are more,
+   "and N more". No control or command line is drawn.
 6. The secretary's line reads "Secretary: <state words>" with " · terminal
    <name>" and the count of questions with the secretary when there are any;
    it is in the blocked colour while the secretary waits for input or has no

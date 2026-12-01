@@ -82,6 +82,16 @@ export function readBand(model) {
   ) {
     return { ok: false, error: "the band does not have rows, shown, more, more_unattended and heading_words" };
   }
+  // The counts must agree before anything is hidden or cut: shown is the head
+  // of rows and more counts the rest (makiba screen.rs), so a band that
+  // contradicts itself is unreadable, never "no fault".
+  if (
+    b.shown.length > b.rows.length ||
+    b.more !== b.rows.length - b.shown.length ||
+    b.more_unattended > b.more
+  ) {
+    return { ok: false, error: "the band's rows, shown and more do not agree" };
+  }
   if (b.rows.length === 0) return { ok: true, hidden: true };
   if (b.shown.length === 0) return { ok: false, error: "the band has faults but shows none" };
   const rows = [];

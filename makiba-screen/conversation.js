@@ -297,9 +297,13 @@ export function panelLine({ conversation, terminal, state, available, words }) {
   if (!readable) return { kind: "none", controls: [] };
   const w = conversation.words;
   if (!available || !terminal || terminal.ok !== true || terminal.found !== true) {
+    // Why the terminal could not be told (e.g. a name on several
+    // machines), when herdr-app's list was read but refused.
+    const error = available && terminal && terminal.ok === false && typeof terminal.error === "string" ? terminal.error : null;
     return {
       kind: "in_terminal",
       text: [w.inTerminal, w.where].filter((p) => p !== null).join(" · "),
+      error,
       controls: [],
     };
   }

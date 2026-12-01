@@ -75,3 +75,16 @@ test("main.js's panel line looks on every machine, not on the reading machine", 
   assert.equal((conv.match(/findSecretary\(event\.terminals, event\.name\)/g) || []).length, 1, "the open press");
   assert.equal((conv.match(/findSecretary\(c\.terminals, c\.name\)/g) || []).length, 1, "a read during an open");
 });
+
+test("a name on several machines is shown on the panel line, naming them", () => {
+  const conversation = { ok: true, name: "secretary", words: { open: "Open", close: "Close", half: "Half", whole: "Whole", inTerminal: "in terminal", where: "terminal secretary" } };
+  const two = [...TERMINALS, { name: "secretary", address: "wsl/t8" }];
+  const line = panelLine({ conversation, terminal: findSecretary(two, "secretary"), state: PANEL_START.panel, available: true, words: null });
+  assert.equal(line.kind, "in_terminal");
+  assert.deepEqual(line.controls, []);
+  assert.ok(line.error.includes("makiba") && line.error.includes("wsl"), line.error);
+  const none = panelLine({ conversation, terminal: { ok: true, found: false }, state: PANEL_START.panel, available: true, words: null });
+  assert.equal(none.error, null, "no terminal of that name is not an error");
+  const src = readFileSync(new URL("../makiba-screen/main.js", import.meta.url), "utf8");
+  assert.match(src, /this\.line\(line\.error, t\.blocked\)/, "main.js draws it");
+});

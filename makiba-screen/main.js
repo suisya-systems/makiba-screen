@@ -704,7 +704,10 @@ export default class MakibaScreen extends View {
     // body while closed); the cursor shows only while the screen holds the
     // keyboard (this.control).
     if (line.kind === "none") return div();
-    if (line.kind === "in_terminal") return this.line(line.text, t.muted);
+    if (line.kind === "in_terminal") {
+      if (typeof line.error !== "string") return this.line(line.text, t.muted);
+      return v_flex().gap(2).child(this.line(line.text, t.muted)).child(this.line(line.error, t.blocked));
+    }
     return v_flex()
       .id("panel-line")
       .gap(4)

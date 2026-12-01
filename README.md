@@ -124,13 +124,18 @@ machine **makiba** picked (Install step 6):
     while Whole, Half brings the screen back to its height before Whole.
 14. Escape in the secretary's pane goes to the terminal (it interrupts the
     secretary's turn) and never closes the pane.
-15. Keyboard only (`"focusable": true` in `mod.json`): open the panel, move
-    the focus back to the screen with herdr-app's pane keys (`pane.go`): the
-    panel line's first control gets a bold border. Left/Right (or h/l, Tab)
-    move it among Half, Whole and Close; Enter (or Space) presses it: Whole,
-    then Half, then Close, all without the mouse. Typing in the program or
-    prefix field never presses a panel control. Leave the screen with
-    `pane.go`.
+15. Keyboard only (`"focusable": true` in `mod.json`; Issue #12): open the
+    panel, then move back onto the screen with herdr-app's pane keys
+    (`pane.go` up). The panel line's first control (Half) gets a bold
+    border. Left/Right (or h/l) move the border among Half, Whole and Close,
+    and Enter (or Space) presses the control under it: Whole, then Half,
+    then Close, all without the mouse. After Close the Open button has the
+    border; Enter opens the panel again, and the keyboard goes to the
+    secretary below (come back with `pane.go` up). On the screen, Tab moves
+    the keyboard to the program field, then the prefix field, then back to
+    the screen, where the bold border shows again. While a field has the
+    keyboard no bold border is shown, and typing, Enter, Space, h, l or the
+    arrows there press no panel control. Leave the screen with `pane.go`.
 16. Close parks the secretary (`terminal.park {terminal}`): its pane below
     the screen goes and it keeps running, with no tab of its own; Open shows
     it again. Closing that pane with herdr-app's own controls, or moving it

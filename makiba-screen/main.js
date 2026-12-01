@@ -16,8 +16,12 @@
 // parks it (it keeps running). Nothing opens the panel by itself, and the
 // frame handles no key of that pane. Once open, the panel keeps Half, Whole
 // and Close while its pane is on screen, whatever a Refresh says (Issue #9).
-// The panel line takes the keyboard when herdr-app's pane.go moves onto the
-// screen ("focusable" in mod.json): Left/Right choose, Enter presses.
+// The keyboard (Issue #12): the screen's root holds the focus handle and is a
+// tab stop, so herdr-app's pane.go onto the screen ("focusable" in mod.json)
+// and Tab from the program or prefix field both reach it. While the root
+// itself holds the keyboard, Left/Right choose a control of the panel line
+// and Enter presses it (conversation.js screenKey); a key typed in a field
+// presses nothing.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
 import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
@@ -38,6 +42,7 @@ import {
   commandWanted,
   panelLine,
   panelKey,
+  screenKey,
 } from "./conversation.js";
 
 // Whether this herdr-app gives the panel's commands: without them the line
@@ -82,12 +87,10 @@ function listPanes() {
   }
 }
 
-// The key's name from on_key_down's event. herdr-app's generated files do
-// not list the event's fields: e.key, else GPUI's e.keystroke.key.
+// The key's name from on_key_down's event (gpui-kit's KeyEvent.key, e.g.
+// "enter", "left", "tab").
 function keyName(e) {
-  if (e && typeof e.key === "string") return e.key;
-  if (e && e.keystroke && typeof e.keystroke.key === "string") return e.keystroke.key;
-  return "";
+  return e && typeof e.key === "string" ? e.key : "";
 }
 
 function storage() {
@@ -139,10 +142,12 @@ export default class MakibaScreen extends View {
     // The panel's words from the last readable conversation: an open panel
     // keeps its controls while the model cannot be read (Issue #9).
     this.panelWords = null;
-    // The keyboard (Issue #9): herdr-app's pane.go onto the screen sends
-    // "focus" ("focusable" in mod.json); the panel line then takes the keys.
+    // The keyboard (Issue #12): herdr-app's pane.go onto the screen sends
+    // "focus" ("focusable" in mod.json); the root, always drawn, holds it.
     this.focus = cx.focus_handle();
     this.keyCursor = 0;
+    // The controls of the panel line drawn last, for the root's keys.
+    this.lineControls = [];
     if (!checking()) {
       cx.spawn(async (cx) => {
         for (;;) {
@@ -437,27 +442,23 @@ export default class MakibaScreen extends View {
       available: panelAvailable(),
       words: this.panelWords,
     });
+    // The root's keys act on the line drawn now (renderPanelLine is drawn
+    // once per render: on top while open, in the body while closed).
+    this.lineControls = line.controls;
     if (line.kind === "none") return div();
     if (line.kind === "in_terminal") return this.line(line.text, t.muted);
     const cursor = panelKey({ controls: line.controls, cursor: this.keyCursor, key: "" }).cursor;
-    // Only this line takes the keys (not the root): typing in the settings
-    // fields never presses a panel control.
+    // The cursor is shown only while the screen itself holds the keyboard.
+    const keys = this.focus.is_focused();
     return v_flex()
       .id("panel-line")
-      .track_focus(this.focus)
-      .on_key_down((e, cx) => {
-        const got = panelKey({ controls: line.controls, cursor, key: keyName(e) });
-        this.keyCursor = got.cursor;
-        if (got.press !== null) this.pressPanel(got.press, cx);
-        cx.notify();
-      })
       .gap(4)
       .child(
         h_flex()
           .gap(4)
           .children(
             line.controls.map((c, i) =>
-              this.button(`panel-${c.id}`, c.label, (cx) => this.pressPanel(c.id, cx), c.selected, i === cursor),
+              this.button(`panel-${c.id}`, c.label, (cx) => this.pressPanel(c.id, cx), c.selected, keys && i === cursor),
             ),
           ),
       )
@@ -469,8 +470,26 @@ export default class MakibaScreen extends View {
     return div().text_color(color).child(String(text));
   }
 
+  // A key on the root (Issue #12): it acts only while the root itself holds
+  // the keyboard, so a key typed in the program or prefix field, which
+  // bubbles up here, presses nothing; Tab is left to the window's Tab order.
+  rootKey(e, cx) {
+    const got = screenKey({
+      focused: this.focus.is_focused(),
+      controls: this.lineControls,
+      cursor: this.keyCursor,
+      key: keyName(e),
+    });
+    if (!got.handled) return;
+    cx.stop_propagation();
+    this.keyCursor = got.cursor;
+    if (got.press !== null) this.pressPanel(got.press, cx);
+    cx.notify();
+  }
+
   render(_cx) {
     const t = theme();
+    this.lineControls = [];
     // While the panel is open its line (Half, Whole, Close) is drawn first,
     // so it stays on screen when Whole leaves the screen KEEP_PX tall.
     // An open panel's line is drawn whatever the phase (Issue #9).
@@ -479,6 +498,9 @@ export default class MakibaScreen extends View {
       this.panelState.panel.size !== "closed" ? this.renderPanelLine(s.phase === "ok" ? s.view.conversation : null) : null;
     return v_flex()
       .id("root")
+      .track_focus(this.focus)
+      .tab_index(0)
+      .on_key_down((e, cx) => this.rootKey(e, cx))
       .on_size_change((size, cx) => {
         this.screenHeight = size && typeof size.height === "number" ? size.height / appZoom() : null;
         this.dispatch({ type: "screen_size", height: this.screenHeight }, cx);

@@ -38,6 +38,8 @@
 // The failures band (Issue #27, read in failures.js, drawn by
 // failures-view.js) is drawn under the organization band; its
 // act.ask_look sends as the band's does.
+// The views band (Issue #31, read in views.js, drawn by views-view.js): each
+// view's count and its failed or needs-you mark; the entries are not controls.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
 import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
@@ -87,6 +89,8 @@ import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, 
 import { toneColor, rootBodyIndex } from "./top.js";
 import { PR_PARTS, readPullRequests } from "./prs.js";
 import { renderPullRequests } from "./prs-view.js";
+import { VIEWS_PARTS, readViews } from "./views.js";
+import { viewsElement } from "./views-view.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -293,6 +297,7 @@ export default class MakibaScreen extends View {
             ready: readReady(out.answer.model),
             oneOff: readOneOff(out.answer.model),
             prs: readPullRequests(out.answer.model),
+            views: readViews(out.answer.model),
             projects: readProjects(out.answer.model),
             ran: out.ran,
           }
@@ -538,7 +543,7 @@ export default class MakibaScreen extends View {
     }
     const view = s.view;
     const parts = view.parts
-      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name) && !FAILURES_PARTS.includes(p.name) && !ONE_OFF_PARTS.includes(p.name) && !PR_PARTS.includes(p.name) && !PROJECT_PARTS.includes(p.name))
+      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name) && !FAILURES_PARTS.includes(p.name) && !ONE_OFF_PARTS.includes(p.name) && !PR_PARTS.includes(p.name) && !VIEWS_PARTS.includes(p.name) && !PROJECT_PARTS.includes(p.name))
       .map((p) =>
         div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
       );
@@ -555,6 +560,7 @@ export default class MakibaScreen extends View {
       .child(renderOneOff(s.oneOff))
       // The pull requests band (Issue #30, read in prs.js, drawn by prs-view.js).
       .child(renderPullRequests(this, s.prs, { div, v_flex, h_flex, theme: t }))
+      .child(viewsElement(s.views, t))
       .child(projectsElement(s.projects))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));

@@ -48,7 +48,7 @@ import { frameView } from "./frame.js";
 import {
   PANEL_COMMANDS,
   PANEL_START,
-  findTerminal,
+  findSecretary,
   OPEN_LOOK_MS,
   panelReduce,
   commandWanted,
@@ -356,7 +356,7 @@ export default class MakibaScreen extends View {
     const s = this.state;
     if (s.phase !== "ok" || !s.view.conversation || s.view.conversation.ok !== true) return null;
     if (!panelAvailable()) return { ok: true, found: false };
-    return findTerminal(listTerminals(), s.view.conversation.name, this.runSettings.on);
+    return findSecretary(listTerminals(), s.view.conversation.name);
   }
 
   // The person's press on the panel line: open, half, whole or close. What

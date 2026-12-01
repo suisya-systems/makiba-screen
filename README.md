@@ -109,10 +109,11 @@ Then:
    program into the **makiba program** field.
 7. Choose where the screen runs `makiba`: in the **machine** list, pick your
    own environment, the one where you run `makiba` yourself (for example
-   **wsl**, or "this computer" when makiba runs there). Do not pick
-   **makiba** (the machine from step 4): a `makiba` run there runs inside
-   the base's enclosure, cannot read your key, and makiba refuses every send
-   ("denied: no valid key"). If your own environment is reached through a
+   **wsl**, or "this computer" when makiba runs there). The conversation
+   panel still finds the secretary in the makiba session (step 4), whatever
+   machine is picked here. Do not pick **makiba** (the machine from step 4):
+   a `makiba` run there runs inside the base's enclosure, cannot read your
+   key, and makiba refuses every send ("denied: no valid key"). If your own environment is reached through a
    program such as WSL, type `["wsl.exe", "-e"]` into the **prefix** field;
    otherwise leave it empty.
 8. Check that it works: press **Refresh**; after "Loading…" the screen shows
@@ -153,16 +154,13 @@ the list.
    still set.
 
 The conversation panel (Issue #1), with the makiba base running, the
-makiba session registered (Install step 4) and the machine of Install step 7
-picked. The screen looks for the secretary's terminal among herdr-app's
-`terminals()` on the machine picked (an address starting with that
-machine's name). Whether herdr-app lists the base's terminals under your
-own environment's machine, and not only under **makiba**, is for the host
-to show: if, with your own environment picked, the line under the
-secretary's line shows "conv.in_terminal · terminal secretary" and no
-Open, the panel cannot open with that setting (the screen has one machine
-setting for reading, sending and the panel), while reading and sending
-still work. What to check:
+makiba session registered (Install step 4) and your own environment picked
+(Install step 7). The screen looks for the secretary's terminal among
+herdr-app's `terminals()` of every machine, so it finds the secretary in
+the makiba core (an address such as `makiba/t7`) while it reads and sends
+on your own environment. If terminals named like the secretary are on
+several machines, the line names them ("several terminals are named
+secretary (on makiba, wsl)") and the panel does not open:
 
 10. herdr-app's `terminals()` lists the makiba session's terminals: the line
     under the secretary's line shows one button ("conv.open" until makiba's

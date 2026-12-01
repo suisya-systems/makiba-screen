@@ -101,9 +101,10 @@ function isAddress(v) {
 }
 
 /**
- * The secretary's terminal among herdr-app's terminals(): the one entry of
+ * A terminal among herdr-app's terminals() on one machine: the one entry of
  * that name on that machine (null: this computer). Several, a list that is
- * not one, or a match without an address is refused: nothing is shown.
+ * not one, or a match without an address is refused: nothing is shown. The
+ * panel looks on every machine (findSecretary below).
  * @returns {{ok: true, found: true, address: string} | {ok: true, found: false} | {ok: false, error: string}}
  */
 export function findTerminal(entries, name, on) {
@@ -117,6 +118,31 @@ export function findTerminal(entries, name, on) {
   if (here.length > 1) return { ok: false, error: `several terminals are named ${name}` };
   if (here.length === 0) return { ok: true, found: false };
   return { ok: true, found: true, address: here[0].address };
+}
+
+/**
+ * The secretary's terminal for the panel, among herdr-app's terminals() of
+ * every machine (herdr.d.ts: "Every core terminal", addresses carrying the
+ * machine): the one terminal of that name, whatever machine the screen reads
+ * and sends on. The secretary lives in the makiba core, which is not the
+ * person's own environment the screen runs makiba in. Several terminals of
+ * that name (on one machine or on several) are refused, naming where they
+ * are: herdr-app gives nothing that tells makiba's core apart.
+ * @returns {{ok: true, found: false} | {ok: true, found: true, address: string} | {ok: false, error: string}}
+ */
+export function findSecretary(entries, name) {
+  if (!Array.isArray(entries)) return { ok: false, error: "herdr-app's terminals are not a list" };
+  if (!isName(name)) return { ok: true, found: false };
+  const named = entries.filter((e) => isPlainObject(e) && e.name === name);
+  if (named.some((e) => !isAddress(e.address))) {
+    return { ok: false, error: `a terminal named ${name} has no address` };
+  }
+  if (named.length === 0) return { ok: true, found: false };
+  if (named.length > 1) {
+    const where = named.map((e) => machineOf(e.address) ?? "this computer").join(", ");
+    return { ok: false, error: `several terminals are named ${name} (on ${where})` };
+  }
+  return { ok: true, found: true, address: named[0].address };
 }
 
 function isId(v) {
@@ -488,7 +514,7 @@ function press(state, event) {
     pane = state.owned.pane;
   } else {
     if (step.type !== "open") return none;
-    const terminal = findTerminal(event.terminals, event.name, event.on ?? null);
+    const terminal = findSecretary(event.terminals, event.name);
     if (!terminal.ok || terminal.found !== true) return none;
     address = terminal.address;
     const own = findPane(event.panes, address);
@@ -583,7 +609,7 @@ function refreshed(state, event) {
   const c = event.conversation;
   if (openUnderWay(s) && isPlainObject(c) && Array.isArray(c.terminals)) {
     const opening = s.wait ? s.wait.address : s.pending.find(ofOpen).op?.address;
-    const t = findTerminal(c.terminals, c.name, c.on ?? null);
+    const t = findSecretary(c.terminals, c.name);
     if (!t.ok || t.found !== true || t.address !== opening) s = stopOpen(s);
   }
   if (s.panel.size === "closed" || s.busy) return { state: s, commands: [] };

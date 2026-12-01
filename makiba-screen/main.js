@@ -191,8 +191,8 @@ export default class MakibaScreen extends View {
   // or the terminal moved to another pane, is not the panel's.
   owns(address, pane) {
     const o = this.owned;
-    if (!o || o.address !== address || !pane.ok || pane.pane === null) return false;
-    return o.pane === null || o.pane === pane.pane;
+    if (!o || o.address !== address || o.pane === null || !pane.ok || pane.pane === null) return false;
+    return o.pane === pane.pane;
   }
 
   // The panel's pane is no longer its own: closed, with no command run.
@@ -237,18 +237,20 @@ export default class MakibaScreen extends View {
       try {
         for (const step of steps) {
           await runPanel([step]);
-          // Once the pane is made the panel owns it, even if a later step fails.
+          // Once the pane is made and listed, the panel owns that exact pane,
+          // even if a later step fails. A pane not listed is never owned.
           if (step.name === "terminal.keep" && revision === this.revision) {
+            const made = findPane(listPanes(), address);
+            if (!made.ok || made.pane === null) {
+              this.panelError = "the secretary's pane did not appear";
+              return;
+            }
             this.panel = after;
-            this.owned = { address, pane: null };
+            this.owned = { address, pane: made.pane };
           }
         }
         if (revision !== this.revision) return;
-        if (event.type === "open" && after.size === "half") {
-          const made = findPane(listPanes(), address);
-          if (made.ok && made.pane !== null) this.owned = { address, pane: made.pane };
-          else this.panelError = "the secretary's pane did not appear";
-        } else if (event.type !== "open") {
+        if (event.type !== "open") {
           this.panel = after;
           if (after.size === "closed") this.owned = null;
         }

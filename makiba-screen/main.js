@@ -603,7 +603,7 @@ export default class MakibaScreen extends View {
                 .when(r.change, (el) => el.child(this.control(`change:${r.id}`, CARD_WORDS.change, false))),
             )
             .child(this.line(r.project, t.muted))
-            .children(r.items.map((it) => div().pl(12).child(this.line(it.text, t.foreground))))
+            .children(r.items.map((it) => div().pl(12).child(this.line(it.text, it.unreadable ? t.blocked : t.foreground))))
             .when(r.moreWords !== null, (el) => el.child(div().pl(12).child(this.line(r.moreWords, t.muted)))),
         ),
       );

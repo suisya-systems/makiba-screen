@@ -72,20 +72,26 @@ export function readAnswers(model) {
 /** How many Issues a range row shows before "N more" (Issue #16). */
 export const RANGE_ITEMS_SHOWN = 5;
 
-// The Issues of one range (g.items, in the model's order): the first few as
-// ref · title · words, as the model gives them, and how many are left.
+// One Issue of a range: ref · title · words as the model gives them, or,
+// when one of the three is not text, a mark that names what is missing
+// (its ref when that is readable, else its place in the list), so one
+// unreadable Issue never hides the range or the other Issues.
+function readItem(it, k) {
+  const fields = isPlainObject(it) ? it : {};
+  const missing = ["ref", "title", "words"].filter((f) => typeof fields[f] !== "string");
+  if (missing.length === 0) {
+    return { ref: it.ref, title: it.title, words: it.words, text: [it.ref, it.title, it.words].join(" · "), unreadable: false };
+  }
+  const ref = typeof fields.ref === "string" ? fields.ref : null;
+  const name = ref ?? `item ${k + 1}`;
+  return { ref, title: null, words: null, text: `${name} · unreadable: no ${missing.join(", ")}`, unreadable: true };
+}
+
+// The Issues of one range (g.items, in the model's order): the first few,
+// and how many are left.
 function readItems(g) {
   if (!Array.isArray(g.items)) return { error: `range ${g.id} has no items` };
-  const items = [];
-  for (let k = 0; k < g.items.length; k++) {
-    const it = g.items[k];
-    if (!isPlainObject(it) || typeof it.ref !== "string" || typeof it.title !== "string" || typeof it.words !== "string") {
-      return { error: `range ${g.id} item ${k + 1} has no ref, title or words` };
-    }
-    if (k < RANGE_ITEMS_SHOWN) {
-      items.push({ ref: it.ref, title: it.title, words: it.words, text: [it.ref, it.title, it.words].join(" · ") });
-    }
-  }
+  const items = g.items.slice(0, RANGE_ITEMS_SHOWN).map(readItem);
   const more = g.items.length - items.length;
   return { items, more, moreWords: more > 0 ? `${more} more` : null };
 }
@@ -94,7 +100,8 @@ function readItems(g) {
  * The range rows (model.ranges): one row each; an ended range offers no change.
  * Each row names its project and the first Issues inside it (Issue #16).
  * @returns {{ok: true, rows: {id: number, heading: string, status: string, text: string, change: boolean,
- *     project: string, items: {ref: string, title: string, words: string, text: string}[], more: number,
+ *     project: string, items: {ref: string|null, title: string|null, words: string|null, text: string,
+ *     unreadable: boolean}[], more: number,
  *     moreWords: string|null}[]}
  *   | {ok: false, error: string}}
  */

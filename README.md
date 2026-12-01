@@ -44,33 +44,68 @@ types keys.
 
 ## Install
 
-herdr-app runs on the host, outside makiba's sandbox; only the person can
-install and try the mod.
+Before you start, you need:
 
-1. Copy the folder `makiba-screen/` of this repository to
-   `<app home>/mods/makiba-screen/` (the folder name must stay
-   `makiba-screen`; `mod.json` names it in its palette entry).
-2. Run `herdr-app check <app home>/mods/makiba-screen`. It must exit 0. The
-   mod runs nothing during the check.
-3. Open the panel from the palette ("makiba screen") beside the secretary's
-   terminal.
-4. In the panel, set **makiba program** to the absolute path of the `makiba`
-   program (herdr runs a program without the person's login `PATH`, so a bare
-   `makiba` is refused; makiba's runbook herdr-app.md section 4.1).
-5. The way to the base: pick the **machine** the base runs on ("this
-   computer" when it is local), and, when the base is reached through a
-   program such as WSL, set **prefix** to a JSON array, for example
-   `["wsl.exe", "-e"]`. The run is then `wsl.exe -e <makiba program> screen model`.
-6. For the conversation panel, the makiba session must be a herdr machine:
-   register it once on the host with
-   `hc machine add wsl --name makiba --session makiba`, and pick the machine
-   **makiba** in the panel. The secretary's terminal is then listed by
-   herdr-app as `makiba/<id>`, and the panel finds it only on that machine.
-7. Press **Refresh**. The settings are kept in the panel's local storage.
+- herdr-app installed on your computer;
+- makiba installed, with its base running;
+- the full path of the `makiba` program, for example `/usr/local/bin/makiba`
+  (herdr-app does not use your login `PATH`, so a bare `makiba` will not be
+  found);
+- a copy of this repository.
+
+Then:
+
+1. Tell your shell where herdr-app keeps its files, so the commands below can
+   be pasted as they are (put herdr-app's home folder in place of the
+   example):
+
+   ```
+   APP_HOME="$HOME/.herdr-app"
+   ```
+
+2. Copy the mod into herdr-app's mods folder, from the top of this
+   repository, so herdr-app can load it (the folder must keep the name
+   `makiba-screen`):
+
+   ```
+   cp -R makiba-screen "$APP_HOME/mods/makiba-screen"
+   ```
+
+3. Check that herdr-app accepts the mod; the command must end without an
+   error (exit 0), and the mod runs nothing during the check:
+
+   ```
+   herdr-app check "$APP_HOME/mods/makiba-screen"
+   ```
+
+4. Register makiba's session as a herdr machine, once, so the screen can
+   reach the base and find the secretary's terminal:
+
+   ```
+   hc machine add wsl --name makiba --session makiba
+   ```
+
+5. Open the screen in herdr-app: open the command palette and choose
+   **makiba screen**; it opens as a panel beside the current pane.
+6. Tell the screen where makiba is: type the full path of the `makiba`
+   program into the **makiba program** field.
+7. Choose the way to the base: in the **machine** list, pick **makiba** (the
+   machine from step 4), which the conversation panel needs to find the
+   secretary; without the panel, the machine the base runs on ("this
+   computer" when it is local) also works. If the base is reached through a
+   program such as WSL, type `["wsl.exe", "-e"]` into the **prefix** field;
+   otherwise leave it empty.
+8. Check that it works: press **Refresh**; after "Loading…" the screen shows
+   the line "Secretary: …" and makiba's counts, not "Could not read makiba
+   screen model". The screen remembers these settings the next time it
+   opens.
 
 ## What only the person can check
 
-On the host, with the mod installed as above:
+This list is what to look at after installing, to be sure the screen shows
+makiba's state truly and does nothing on its own; each item says what you
+should see. Some items need recorded data: see the stand-in at the end of
+the list.
 
 1. `herdr-app check <app home>/mods/makiba-screen` exits 0.
 2. The panel opens from the palette; `main.js` loads `answer.js` (a load error
@@ -98,7 +133,7 @@ On the host, with the mod installed as above:
    still set.
 
 The conversation panel (Issue #1), with the makiba base running and the
-machine **makiba** picked (Install step 6):
+machine **makiba** picked (Install steps 4 and 7):
 
 10. herdr-app's `terminals()` lists the makiba session's terminals: the line
     under the secretary's line shows one button ("conv.open" until makiba's
@@ -234,7 +269,11 @@ A range row's project and Issues (Issue #16):
     "Approved work #67" shows `loom` and three lines, the first "loom#1160 ·
     Stand-in title 85. · in review", and no "more"; "Approved work #68"
     shows `loom-screen` and four lines. No new button is drawn: the
-    keyboard (25, 28) still moves over the same buttons.
+    keyboard (25, 28) still moves over the same buttons. An Issue whose
+    ref, title or words is not text shows as one line in the blocked
+    colour, "<ref> · unreadable: no <what is missing>" (or "item N" when
+    the ref itself is missing), and the other Issues and ranges are drawn
+    as usual; "Ranges unreadable" never appears for one bad Issue.
 
 To see the band and a waiting secretary without making the organization
 fail, point **makiba program** for a moment at a stand-in that prints a

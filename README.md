@@ -29,7 +29,9 @@ types keys.
   - `conversation.js` — the conversation panel: the secretary's terminal from
     `model.conv`, its herdr-app terminal and pane, the panel's states, the
     commands each press runs, how an open is followed on the timer and what
-    the line draws, plain JavaScript tested under node.
+    the line draws, with the panel's whole view state machine
+    (`panelReduce`: events in, state and commands out), plain JavaScript
+    tested under node. `main.js` only reads herdr-app and runs the commands.
 - `tests/` — `node --test` tests of `answer.js`, `frame.js` and
   `conversation.js`, with fixtures.
 

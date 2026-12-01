@@ -314,27 +314,23 @@ for (const drop of [{ type: "refresh_failed" }, { type: "settings_changed" }]) {
     assert.equal(d.state.error, null, "a late refusal of a dropped press is not shown");
   });
 
-  test(`${drop.type} while Whole moves the border back down before the panel goes`, () => {
+  test(`${drop.type} while Whole keeps the panel, its pane and the moved px (Issue #9)`, () => {
     const d = opened({ height: 600 });
     d.press("whole");
     d.runAll();
     d.ran = [];
     d.feed(drop);
-    assert.deepEqual(d.state.panel, PANEL_CLOSED);
-    assert.equal(d.state.moved, 0);
-    assert.equal(d.out.length, 1);
-    assert.equal(d.out[0].revision, null, "run whatever comes after");
-    d.runAll();
-    assert.deepEqual(d.ran, [{ name: "pane.resize", args: { direction: "down", pane: "p9", px: 600 - KEEP_PX } }]);
-    assert.deepEqual(d.state.panel, PANEL_CLOSED, "its end changes nothing");
+    assert.deepEqual(d.state.panel, { size: "whole", made: true });
+    assert.equal(d.state.moved, 600 - KEEP_PX);
+    assert.deepEqual(d.out, [], "nothing is run: the panel's pane is still the panel's");
   });
 }
 
-test("a drop with the panel at half runs nothing", () => {
+test("a drop with the panel at half runs nothing and keeps it open (Issue #9)", () => {
   const d = opened();
   d.feed({ type: "refresh_failed" });
   assert.deepEqual(d.out, []);
-  assert.deepEqual(d.state.panel, PANEL_CLOSED);
+  assert.deepEqual(d.state.panel, { size: "half", made: true });
 });
 
 test("an older open's late refusal leaves a newer open alone", () => {
@@ -406,7 +402,7 @@ test("an open gives up after its looks with the error, and frees the line", () =
   assert.deepEqual(d.ran, [PARK]);
 });
 
-test("a command planned before a settings change is not run; the drop's move back is", () => {
+test("a command planned before a settings change is not run; only a pending command is (Issue #9)", () => {
   const d = opened();
   d.press("whole");
   const resize = d.take();
@@ -414,8 +410,13 @@ test("a command planned before a settings change is not run; the drop's move bac
   assert.equal(commandWanted(d.state, resize), false);
   assert.equal(d.end(resize), false);
   assert.deepEqual(d.ran, []);
-  assert.equal(commandWanted(d.state, { type: "run", id: 99, steps: [], revision: null }), true);
-  assert.equal(commandWanted(d.state, { type: "run", id: 99, steps: [], revision: d.state.revision }), true);
+  assert.equal(commandWanted(d.state, { type: "run", id: 99, steps: [], revision: null }), false);
+  assert.equal(commandWanted(d.state, { type: "run", id: 99, steps: [], revision: d.state.revision }), false, "not pending");
+  d.feed({ type: "command_skipped", id: resize.id });
+  assert.equal(d.state.busy, false, "the skipped press frees the line");
+  d.press("close");
+  const close = d.take();
+  assert.equal(commandWanted(d.state, close), true, "pending, at the current revision");
   assert.equal(commandWanted(d.state, null), false);
 });
 

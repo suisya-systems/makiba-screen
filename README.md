@@ -120,18 +120,29 @@ machine **makiba** picked (Install step 6):
     is always a way back. Half moves the border back down by the same px
     (`pane.resize {direction: "down", pane, px}`). Nothing is zoomed. Before
     the screen has reported its height, or when it is already that small,
-    Whole runs nothing and the line says why.
+    Whole runs nothing and the line says why. After dragging the border
+    while Whole, Half brings the screen back to its height before Whole.
 14. Escape in the secretary's pane goes to the terminal (it interrupts the
     secretary's turn) and never closes the pane.
-15. Keyboard only: open the panel, move the focus back to the screen with
-    herdr-app's pane keys (`pane.go`), reach Close and Half/Whole, and close.
+15. Keyboard only (`"focusable": true` in `mod.json`): open the panel, move
+    the focus back to the screen with herdr-app's pane keys (`pane.go`): the
+    panel line's first control gets a bold border. Left/Right (or h/l, Tab)
+    move it among Half, Whole and Close; Enter (or Space) presses it: Whole,
+    then Half, then Close, all without the mouse. Typing in the program or
+    prefix field never presses a panel control. Leave the screen with
+    `pane.go`.
 16. Close parks the secretary (`terminal.park {terminal}`): its pane below
     the screen goes and it keeps running, with no tab of its own; Open shows
-    it again. Closing that pane with herdr-app's own controls turns the
-    line back to Open at the next Refresh or press.
-17. While the panel is closed, the screen ticks every 250 ms but reads
+    it again. Closing that pane with herdr-app's own controls, or moving it
+    (or the screen) to another tab, turns the line back to Open at the next
+    Refresh or press, with no command run.
+17. While the panel is open (Half or Whole), Half, Whole and Close stay at
+    the top of the screen through a failed Refresh, a Refresh whose model
+    has no secretary, a settings change (machine, program or prefix) and
+    "Loading…", and they still act on the shown secretary's pane.
+18. While the panel is closed, the screen ticks every 250 ms but reads
     nothing and draws nothing.
-18. No other terminal is ever shown, and nothing is typed into the
+19. No other terminal is ever shown, and nothing is typed into the
     secretary's terminal.
 
 To see the band and a waiting secretary without making the organization

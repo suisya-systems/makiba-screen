@@ -28,16 +28,11 @@ import {
 import { frameView } from "./frame.js";
 import {
   PANEL_COMMANDS,
-  PANEL_CLOSED,
+  PANEL_START,
   findTerminal,
-  findPane,
-  openTick,
   OPEN_LOOK_MS,
-  panelStep,
-  panelPlan,
-  sizePlan,
-  keepPlan,
-  focusPlan,
+  panelReduce,
+  commandWanted,
   panelLine,
 } from "./conversation.js";
 
@@ -118,23 +113,14 @@ export default class MakibaScreen extends View {
     this.runSettings = { program: this.settings.program, on: this.settings.on, prefix: [] };
     this.refresher = createRefresher({ exec, settings: () => this.runSettings });
     this.state = { phase: "idle" };
-    // The panel: closed until the person opens it; panelError is the last
-    // failure of a panel press, shown on the panel line.
-    this.panel = PANEL_CLOSED;
-    // What the open panel made: {address, pane}; Half/Whole/Close act only on it.
-    this.owned = null;
-    // How far Whole moved the border up (px), for Half to move it back.
-    this.moved = 0;
+    // The panel's whole state (conversation.js panelReduce): closed until the
+    // person opens it; what the open made, how far Whole moved the border,
+    // the last failure, the open being followed and the commands still out.
+    this.panelState = PANEL_START;
     // The screen's height at zoom 1 (the root's on_size_change over the app zoom), for Whole.
     this.screenHeight = null;
-    this.panelError = null;
-    this.panelBusy = false;
-    // An open that waits for park and keep to finish (followOpen).
-    this.openWait = null;
-    // Counts dropPanel calls: a press or an open from before a drop does nothing after it.
-    this.panelEpoch = 0;
     // herdr-app mods have no setTimeout: an open is followed on one
-    // cx.timer.every, which does nothing while no open waits.
+    // cx.timer.every, which reads nothing while no open waits.
     if (!checking()) cx.timer.every(OPEN_LOOK_MS, (cx) => this.followOpen(cx));
     // Counts settings changes: a run started before a change is not drawn after it.
     this.revision = 0;
@@ -155,7 +141,7 @@ export default class MakibaScreen extends View {
     saveSettings(storage(), this.settings);
     this.revision += 1;
     this.state = { phase: "changed" };
-    this.dropPanel();
+    this.dispatch({ type: "settings_changed" }, cx);
     cx.notify();
   }
 
@@ -163,7 +149,7 @@ export default class MakibaScreen extends View {
   refresh(cx) {
     if (checking()) {
       this.state = { phase: "checking" };
-      this.dropPanel();
+      this.dispatch({ type: "refresh_failed" }, cx);
       cx.notify();
       return;
     }
@@ -172,7 +158,7 @@ export default class MakibaScreen extends View {
     const prefix = parsePrefix(String(this.prefixInput.value() ?? ""));
     if (!prefix.ok) {
       this.state = { phase: "error", message: prefix.error, ran: null };
-      this.dropPanel();
+      this.dispatch({ type: "refresh_failed" }, cx);
       cx.notify();
       return;
     }
@@ -189,34 +175,47 @@ export default class MakibaScreen extends View {
       this.state = out.answer.ok
         ? { phase: "ok", view: frameView(out.answer), ran: out.ran }
         : { phase: "error", message: out.answer.message, ran: out.ran };
-      if (out.answer.ok) this.reconcilePanel();
-      else this.dropPanel();
+      // On a new read, an open panel whose pane is no longer listed (closed
+      // or moved with herdr-app's own controls) is closed.
+      this.dispatch(out.answer.ok ? { type: "refresh_ok", panes: listPanes() } : { type: "refresh_failed" }, cx);
       cx.notify();
     });
   }
 
-  // With nothing current to read the secretary from, the controls go and the
-  // panel is taken as closed; herdr-app's pane is left as it is (a later open
-  // finds it and only moves the input to it).
-  dropPanel() {
-    // Whole left the screen small: move the border back before the panel's
-    // controls go, so the screen is never left without a way back.
-    if (this.owned && this.moved > 0) {
-      const back = sizePlan({ from: "whole", to: "half", pane: this.owned.pane, screenHeight: null, moved: this.moved });
-      runPanel(back.steps).catch(() => {});
-    }
-    this.panel = PANEL_CLOSED;
-    this.owned = null;
-    this.moved = 0;
-    this.panelError = null;
-    // An open still under way is dropped too: its later steps and ticks see
-    // the new epoch and stop.
-    this.panelEpoch += 1;
-    this.openWait = null;
-    this.panelBusy = false;
+  // One event into the panel's state machine (conversation.js panelReduce),
+  // then the commands it gives are run.
+  dispatch(event, cx) {
+    const out = panelReduce(this.panelState, event);
+    this.panelState = out.state;
+    for (const command of out.commands) this.runCommand(command, cx);
   }
 
-  // The secretary's terminal for the panel, from the shown model and herdr-app.
+  // Runs one command of the panel and feeds its end back in, with its id: a
+  // command planned before a settings change is not run, and the end of one
+  // from before a drop changes nothing (panelReduce).
+  runCommand(command, cx) {
+    cx.spawn(async (cx) => {
+      if (!commandWanted(this.panelState, command)) return;
+      let done;
+      try {
+        await runPanel(command.steps);
+        done = { type: "command_done", id: command.id };
+      } catch (err) {
+        done = { type: "command_failed", id: command.id, message: err && typeof err.message === "string" ? err.message : String(err) };
+      }
+      this.dispatch(done, cx);
+      cx.notify();
+    });
+  }
+
+  // Whether a model with a readable conversation is shown, and the secretary's name in it.
+  shownConversation() {
+    const s = this.state;
+    if (s.phase !== "ok" || !s.view.conversation || s.view.conversation.ok !== true) return null;
+    return s.view.conversation;
+  }
+
+  // The secretary's terminal for the panel line, from the shown model and herdr-app.
   panelTerminal() {
     const s = this.state;
     if (s.phase !== "ok" || !s.view.conversation || s.view.conversation.ok !== true) return null;
@@ -224,166 +223,36 @@ export default class MakibaScreen extends View {
     return findTerminal(listTerminals(), s.view.conversation.name, this.runSettings.on);
   }
 
-  // Whether the open panel's pane is still listed: the secretary's terminal
-  // in the same pane the open kept it in. true, false, or null when panes()
-  // cannot be read (then nothing is concluded).
-  ownListed() {
-    if (!this.owned) return false;
-    const got = findPane(listPanes(), this.owned.address);
-    if (!got.ok) return Array.isArray(listPanes()) ? false : null;
-    return got.pane === this.owned.pane;
-  }
-
-  // The panel's pane is no longer listed: closed, with no command run.
-  disown() {
-    this.panel = panelStep(this.panel, { type: "gone" });
-    this.owned = null;
-    this.moved = 0;
-  }
-
-  // Runs steps one by one, stopping before any step once the settings have
-  // changed since the press. Returns false when it stopped.
-  async runSteps(steps, revision) {
-    for (const step of steps) {
-      if (revision !== this.revision) return false;
-      await runPanel([step]);
-    }
-    return revision === this.revision;
-  }
-
-  // The person's press on the panel line: open, half, whole or close.
-  // Open parks the secretary's own pane, if it has one, then keeps the
-  // terminal right below the screen (terminal.keep, place down) and moves
-  // the input to it; herdr-app finishes park and keep in the background, so
-  // the timer's ticks follow them (followOpen). Half and Whole zoom that
-  // pane; Close parks the terminal again (it keeps running).
+  // The person's press on the panel line: open, half, whole or close. What
+  // it runs is decided by panelReduce (Open parks the secretary's own pane,
+  // if any, then keeps the terminal below the screen and focuses it; Half and
+  // Whole move the border by pane.resize; Close parks the terminal).
   pressPanel(id, cx) {
-    if (this.panelBusy || checking() || !panelAvailable()) return;
-    const terminal = this.panelTerminal();
-    if (!terminal || terminal.ok !== true || terminal.found !== true) return;
-    const address = terminal.address;
-    const before = this.panel;
-    if (before.size !== "closed") {
-      const listed = this.ownListed();
-      if (listed === null) {
-        this.panelError = "herdr-app's panes could not be read";
-        cx.notify();
-        return;
-      }
-      if (!listed || this.owned.address !== address) {
-        this.disown();
-        this.panelError = null;
-        cx.notify();
-        return;
-      }
-    }
-    const event = id === "open" ? { type: "open" } : id === "close" ? { type: "close" } : { type: "size", size: id };
-    const after = panelStep(before, event);
-    let pane = this.owned ? this.owned.pane : null;
-    if (event.type === "open") {
-      const own = findPane(listPanes(), address);
-      if (!own.ok) {
-        this.panelError = own.error;
-        cx.notify();
-        return;
-      }
-      pane = own.pane;
-    }
-    let sized = null;
-    if (event.type === "size") {
-      sized = sizePlan({ from: before.size, to: after.size, pane, screenHeight: this.screenHeight, moved: this.moved });
-      if (!sized.ok) {
-        this.panelError = sized.error;
-        cx.notify();
-        return;
-      }
-      if (sized.steps.length === 0) {
-        this.panel = after;
-        this.moved = sized.moved;
-        cx.notify();
-        return;
-      }
-    }
-    const steps = sized ? sized.steps : panelPlan({ before, after, event, address, pane });
-    if (steps.length === 0) return;
-    this.panelBusy = true;
-    this.panelError = null;
-    const revision = this.revision;
-    const epoch = this.panelEpoch;
-    cx.spawn(async (cx) => {
-      let waiting = false;
-      try {
-        if (!(await this.runSteps(steps, revision))) return;
-        if (epoch !== this.panelEpoch) return;
-        if (event.type === "open") {
-          const stage = pane === null ? "keeping" : "parking";
-          this.openWait = { address, stage, looks: 0, revision, after, epoch };
-          this.moved = 0;
-          waiting = true;
-          return;
-        }
-        this.panel = after;
-        if (sized) this.moved = sized.moved;
-        if (after.size === "closed") {
-          this.owned = null;
-          this.moved = 0;
-        }
-      } catch (err) {
-        this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
-      } finally {
-        if (!waiting && epoch === this.panelEpoch) this.panelBusy = false;
-        cx.notify();
-      }
-    });
-  }
-
-  // One tick of the timer: while an open waits, look once (conversation.js
-  // openTick). Once the secretary's own pane is gone, keep the terminal
-  // below the screen; once its pane there is listed, the panel owns that
-  // pane and moves the input to it.
-  followOpen(cx) {
-    const w = this.openWait;
-    if (!w) return;
-    if (w.epoch !== this.panelEpoch) {
-      this.openWait = null;
-      return;
-    }
-    const got = openTick(w, listPanes(), this.revision);
-    this.openWait = got.wait;
-    if (got.state === "wait") return;
-    if (got.state === "keep" || got.state === "seen") {
-      const steps = got.state === "keep" ? keepPlan(w.address) : focusPlan(got.pane);
-      if (got.state === "seen") {
-        this.panel = w.after;
-        this.owned = { address: w.address, pane: got.pane };
-      }
-      cx.spawn(async (cx) => {
-        try {
-          await this.runSteps(steps, w.revision);
-        } catch (err) {
-          // Only this open's own failure ends the wait: an older open's late
-          // rejection leaves a newer open alone.
-          if (w.epoch === this.panelEpoch) {
-            this.openWait = null;
-            this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
-          }
-        } finally {
-          if (w.epoch === this.panelEpoch && !this.openWait) this.panelBusy = false;
-          cx.notify();
-        }
-      });
-      return;
-    }
-    if (got.state === "give_up") this.panelError = got.error;
-    this.panelBusy = false;
+    if (checking() || !panelAvailable()) return;
+    const conversation = this.shownConversation();
+    if (conversation === null) return;
+    this.dispatch(
+      {
+        type: "press",
+        id,
+        name: conversation.name,
+        on: this.runSettings.on,
+        terminals: listTerminals(),
+        panes: listPanes(),
+        screenHeight: this.screenHeight,
+      },
+      cx,
+    );
     cx.notify();
   }
 
-  // On a new read, an open panel whose pane is no longer listed (closed or
-  // moved with herdr-app's own controls) is closed.
-  reconcilePanel() {
-    if (this.panel.size === "closed" || this.panelBusy) return;
-    if (this.ownListed() === false) this.disown();
+  // One tick of the timer: while an open waits, look once at herdr-app's
+  // panes (conversation.js openTick through panelReduce); with no open
+  // waiting, nothing is read.
+  followOpen(cx) {
+    if (!this.panelState.wait) return;
+    this.dispatch({ type: "tick", panes: listPanes() }, cx);
+    cx.notify();
   }
 
   pickMachine(name, cx) {
@@ -468,7 +337,7 @@ export default class MakibaScreen extends View {
       .gap(8)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band)))
       .child(this.renderSecretaryLine(view.secretary))
-      .when(this.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
+      .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
       .child(v_flex().gap(4).children(top))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
@@ -508,7 +377,7 @@ export default class MakibaScreen extends View {
     const line = panelLine({
       conversation,
       terminal: this.panelTerminal(),
-      state: this.panel,
+      state: this.panelState.panel,
       available: panelAvailable(),
     });
     if (line.kind === "none") return div();
@@ -522,7 +391,7 @@ export default class MakibaScreen extends View {
             line.controls.map((c) => this.button(`panel-${c.id}`, c.label, (cx) => this.pressPanel(c.id, cx), c.selected)),
           ),
       )
-      .when(this.panelError !== null, (el) => el.child(this.line(this.panelError, t.blocked)));
+      .when(this.panelState.error !== null, (el) => el.child(this.line(this.panelState.error, t.blocked)));
   }
 
   // Model text as plain text (never markdown), wrapping in the panel's width.
@@ -535,7 +404,7 @@ export default class MakibaScreen extends View {
     // While the panel is open its line (Half, Whole, Close) is drawn first,
     // so it stays on screen when Whole leaves the screen KEEP_PX tall.
     const s = this.state;
-    const panelOnTop = this.panel.size !== "closed" && s.phase === "ok" ? this.renderPanelLine(s.view.conversation) : null;
+    const panelOnTop = this.panelState.panel.size !== "closed" && s.phase === "ok" ? this.renderPanelLine(s.view.conversation) : null;
     return v_flex()
       .id("root")
       .on_size_change((size, cx) => {

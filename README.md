@@ -60,66 +60,114 @@ types keys.
 
 ## Install
 
+These steps are for herdr-app on Windows with makiba in WSL. herdr-app
+keeps its files on the Windows side, in `%USERPROFILE%\.config\herdr-app`
+(seen from WSL: `/mnt/c/Users/<user>/.config/herdr-app`, where `<user>` is
+your Windows user name). Each step says which shell to type it in: a WSL
+terminal, or Windows PowerShell.
+
 Before you start, you need:
 
-- herdr-app installed on your computer;
-- makiba installed, with its base running;
-- the full path of the `makiba` program, for example `/usr/local/bin/makiba`
-  (herdr-app does not use your login `PATH`, so a bare `makiba` will not be
-  found);
-- a copy of this repository.
+- herdr-app installed on Windows and opened at least once, so its folder
+  `%USERPROFILE%\.config\herdr-app` exists;
+- makiba installed in WSL, with its base running;
+- the full path of the `makiba` program in WSL: in a WSL terminal,
+  `command -v makiba` prints it (for example `/home/<you>/.local/bin/makiba`).
+  herdr-app does not use your login `PATH`, so a bare `makiba` will not be
+  found;
+- a copy of this repository in WSL.
 
 Then:
 
-1. Tell your shell where herdr-app keeps its files, so the commands below can
-   be pasted as they are (put herdr-app's home folder in place of the
-   example):
+1. Tell your WSL shell where herdr-app keeps its files, so the commands of
+   step 2 can be pasted as they are. In a WSL terminal, list the Windows
+   user names:
 
    ```
-   APP_HOME="$HOME/.herdr-app"
+   ls /mnt/c/Users
    ```
 
-2. Copy the mod into herdr-app's mods folder, from the top of this
-   repository, so herdr-app can load it (the folder must keep the name
-   `makiba-screen`; the same two lines also update an earlier copy):
+   then set the folder, typing your own Windows user name in place of
+   `<user>`, and look into it:
+
+   ```
+   APP_HOME="/mnt/c/Users/<user>/.config/herdr-app"
+   ls "$APP_HOME"
+   ```
+
+   You should see herdr-app's files, among them `AGENTS.md`, `keys.json`
+   and `mods`. If `ls` says "No such file or directory", the user name is
+   wrong, or herdr-app has not been opened yet.
+
+2. Copy the mod into herdr-app's `mods` folder, so herdr-app can load it.
+   In the same WSL terminal, from the top of this repository:
 
    ```
    mkdir -p "$APP_HOME/mods/makiba-screen"
    cp -R makiba-screen/. "$APP_HOME/mods/makiba-screen/"
+   ls "$APP_HOME/mods/makiba-screen"
    ```
 
-3. Check that herdr-app accepts the mod; the command must end without an
-   error (exit 0), and the mod runs nothing during the check:
+   You should see `mod.json`, `main.js` and the other `.js` files. The
+   folder must keep the name `makiba-screen`. The first time herdr-app
+   sees the folder it may already show the screen as a panel on the right
+   of its window; that is expected.
+
+3. Check that herdr-app accepts the mod. In Windows PowerShell:
 
    ```
-   herdr-app check "$APP_HOME/mods/makiba-screen"
+   herdr-app.exe check "$env:USERPROFILE\.config\herdr-app\mods\makiba-screen"
+   echo $LASTEXITCODE
    ```
+
+   You should see no error and `0` on the last line. The mod sends nothing
+   during the check.
 
 4. Register makiba's session as a herdr machine, once, so herdr-app lists
    the base's terminals (the secretary's among them) for the conversation
-   panel:
+   panel. In Windows PowerShell:
 
    ```
-   hc machine add wsl --name makiba --session makiba
+   hc.exe machine add wsl --name makiba --session makiba
+   hc.exe machine ls
    ```
 
-5. Open the screen in herdr-app: open the command palette and choose
-   **makiba screen**; it opens as a panel beside the current pane.
+   You should see a machine with name `makiba`, target `wsl` and session
+   `makiba`. If it is already listed from an earlier install, skip the
+   `add` line. The same list should also show a machine for your own WSL
+   environment, named `wsl`: that is the machine you pick in step 7, and
+   the screen's **machine** list shows the machines of this list. If
+   `hc.exe machine ls` shows no `wsl`, run `hc.exe machine add wsl` first
+   (in Windows PowerShell), then the two lines above.
+
+5. Open the screen in herdr-app: press **Ctrl+Shift+P** to open the command
+   palette (the bottom bar shows "Ctrl+Shift+P commands"), type
+   `makiba screen` and choose the entry **makiba screen**. You should see
+   the screen open as a pane split to the right of the current pane, with
+   the fields **makiba program**, **prefix** and **machine** and a
+   **Refresh** button.
+
 6. Tell the screen where makiba is: type the full path of the `makiba`
-   program into the **makiba program** field.
-7. Choose where the screen runs `makiba`: in the **machine** list, pick your
-   own environment, the one where you run `makiba` yourself (for example
-   **wsl**, or "this computer" when makiba runs there). The conversation
-   panel still finds the secretary in the makiba session (step 4), whatever
-   machine is picked here. Do not pick **makiba** (the machine from step 4):
-   a `makiba` run there runs inside the base's enclosure, cannot read your
-   key, and makiba refuses every send ("denied: no valid key"). If your own environment is reached through a
-   program such as WSL, type `["wsl.exe", "-e"]` into the **prefix** field;
-   otherwise leave it empty.
-8. Check that it works: press **Refresh**; after "Loading…" the screen shows
+   program (from `command -v makiba` above) into the **makiba program**
+   field.
+
+7. Choose where the screen runs `makiba`: in the **machine** list, pick
+   your own environment, the one where you run `makiba` yourself (here
+   **wsl**, the machine for your WSL environment from step 4), and leave
+   the **prefix** field empty. Do not pick **makiba** (the machine from
+   step 4): a `makiba` run there runs inside the base's enclosure, cannot read your key, and makiba refuses every send ("denied:
+   no valid key"). The conversation panel still finds the secretary in the
+   makiba session (step 4), whatever machine is picked here.
+
+8. Check that it works: press **Refresh**. You should see "Loading…", then
    the line "Secretary: …" and makiba's counts, not "Could not read makiba
    screen model". The screen remembers these settings the next time it
    opens.
+
+To update the screen to a newer copy of this repository, run step 2 again
+(after step 1's `APP_HOME=` line, in a new terminal) and step 3. herdr-app
+reloads a mod when its files change, so an open screen picks up the new
+copy; press **Refresh** and check step 8 again.
 
 ## What only the person can check
 
@@ -128,9 +176,13 @@ makiba's state truly and does nothing on its own; each item says what you
 should see. Some items need recorded data: see the stand-in at the end of
 the list.
 
-1. `herdr-app check <app home>/mods/makiba-screen` exits 0.
-2. The panel opens from the palette; `main.js` loads `answer.js` (a load error
-   would show no panel).
+1. Install step 3 (`herdr-app.exe check` on
+   `%USERPROFILE%\.config\herdr-app\mods\makiba-screen`, in Windows
+   PowerShell) prints no error and `$LASTEXITCODE` is 0.
+2. The screen opens from the command palette as Install step 5 says:
+   Ctrl+Shift+P, then the entry **makiba screen**, and it opens as a pane
+   split to the right of the current pane. `main.js` loads `answer.js` (a
+   load error would show no panel).
 3. With the makiba program empty or relative, the panel shows "Could not read
    makiba screen model" and why, and runs nothing.
 4. With the right program, the panel shows the secretary's line, then the

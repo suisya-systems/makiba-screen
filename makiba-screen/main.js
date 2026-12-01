@@ -27,8 +27,11 @@
 // Answer cards and range rows (Issue #6, read in cards.js): "Discuss it
 // first" and "Ask to change it" open the panel through its open event; an
 // ask only shows a fixed `makiba send secretary` line to type.
+// The ready part (Issue #15, read in ready.js): each row's "Ask to start"
+// only shows the fixed `makiba send secretary` line, as an ask does. Its rows
+// scroll in their own box, which follows the keys' cursor (ScrollHandle).
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
+import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
 import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
 import {
   EXPECTED_INTERFACE,
@@ -65,6 +68,7 @@ import {
   markDiscussing,
   controlAction,
 } from "./cards.js";
+import { READY_PARTS, readReady, readyLine, readyRowAt } from "./ready.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -179,6 +183,11 @@ export default class MakibaScreen extends View {
     this.sendShown = null;
     this.sent = null;
     this.discussing = [];
+    // The ready rows' box and the root scroll from code (Issue #15): the keys'
+    // cursor on a ready button reveals its row, and an "Ask to start" press
+    // reveals the top of the body, where the line to type is shown.
+    this.readyScroll = ScrollHandle.new();
+    this.rootScroll = ScrollHandle.new();
     if (!checking() && !tabKeysBound) {
       tabKeysBound = true;
       try {
@@ -256,7 +265,13 @@ export default class MakibaScreen extends View {
       const out = await this.refresher.refresh();
       if (revision !== this.revision) return;
       this.state = out.answer.ok
-        ? { phase: "ok", view: frameView(out.answer), cards: cardsView(out.answer.model), ran: out.ran }
+        ? {
+            phase: "ok",
+            view: frameView(out.answer),
+            cards: cardsView(out.answer.model),
+            ready: readReady(out.answer.model),
+            ran: out.ran,
+          }
         : { phase: "error", message: out.answer.message, ran: out.ran };
       // On a new read, an open under way whose secretary is no longer the
       // one it opens stops, and an open panel whose pane is no longer listed
@@ -380,10 +395,11 @@ export default class MakibaScreen extends View {
     }
     const s = this.state;
     if (s.phase !== "ok") return;
-    const line = s.cards.asks[action.n];
+    const line = action.kind === "start" ? readyLine(s.ready, action.n) : s.cards.asks[action.n];
     if (typeof line !== "string") return;
     this.sendShown = line;
     this.sent = sentStart(s.cards.conv);
+    if (action.kind === "start") this.revealBody();
     cx.notify();
   }
 
@@ -481,7 +497,7 @@ export default class MakibaScreen extends View {
       ? view.top.map(([k, v], i) => this.text(`top-${i}`, `**${plain(k)}**: ${plain(v)}`))
       : [div().text_color(t.blocked).child("top is absent from the answer")];
     const parts = view.parts
-      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name))
+      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name))
       .map((p) =>
         div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
       );
@@ -493,6 +509,7 @@ export default class MakibaScreen extends View {
       .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
       .child(this.renderAnswers(s.cards.answers))
       .child(this.renderRanges(s.cards.ranges))
+      .child(this.renderReady(s.ready))
       .child(v_flex().gap(4).children(top))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
@@ -583,6 +600,54 @@ export default class MakibaScreen extends View {
       );
   }
 
+  // The ready part (Issue #15): the model's heading words, then each row of
+  // ready.rows as the model orders it (ref · title · size, why muted) with
+  // its "Ask to start" button, drawn from the row's control (ready.js), in a
+  // box that scrolls (each row is one direct child, so row n is child n), then
+  // the model's words for the entries it does not list.
+  renderReady(ready) {
+    const t = theme();
+    if (!ready.ok) return this.line(`Ready unreadable: ${ready.error}`, t.blocked);
+    return v_flex()
+      .gap(4)
+      .when(ready.heading !== null, (el) => el.child(div().font_semibold().child(ready.heading)))
+      .child(
+        v_flex()
+          .id("ready-rows")
+          .gap(4)
+          .max_h(320)
+          .overflow_y_scrollbar()
+          .track_scroll(this.readyScroll)
+          .children(
+            ready.rows.map((r) =>
+              v_flex()
+                .gap(2)
+                .child(
+                  h_flex()
+                    .gap(4)
+                    .items_center()
+                    .child(this.line(r.text, t.foreground))
+                    .when(r.control !== null, (el) => el.child(this.control(r.control.id, r.control.label, false))),
+                )
+                .when(r.why !== null, (el) => el.child(this.line(r.why, t.muted))),
+            ),
+          ),
+      )
+      .children(ready.moreWords.map((w) => this.line(w, t.muted)));
+  }
+
+  // The keys' cursor on a ready button: its row is scrolled into the box's view.
+  revealCursor() {
+    const n = readyRowAt(this.lineControls, this.keyCursor);
+    if (n !== null) this.readyScroll.scroll_to_item(n);
+  }
+
+  // After an "Ask to start" press: the body's top (the secretary's line and
+  // the line to type) is scrolled into the root's view.
+  revealBody() {
+    this.rootScroll.scroll_to_item(this.panelState.panel.size !== "closed" ? 3 : 2);
+  }
+
   // The panel's line under the secretary's: Open, Half/Whole/Close, or where
   // the conversation is when there is no terminal to show.
   renderPanelLine(conversation) {
@@ -629,6 +694,7 @@ export default class MakibaScreen extends View {
     if (!got.handled) return;
     cx.stop_propagation();
     this.keyCursor = got.cursor;
+    this.revealCursor();
     if (got.press !== null) this.pressControl(got.press, cx);
     cx.notify();
   }
@@ -643,6 +709,7 @@ export default class MakibaScreen extends View {
       back,
     });
     this.keyCursor = got.cursor;
+    this.revealCursor();
     if (got.focusScreen) this.focus.focus();
     cx.notify();
   }
@@ -675,6 +742,7 @@ export default class MakibaScreen extends View {
       .bg(t.surface)
       .text_color(t.foreground)
       .overflow_y_scrollbar()
+      .track_scroll(this.rootScroll)
       .when(panelOnTop !== null, (el) => el.child(panelOnTop))
       .child(
         h_flex()

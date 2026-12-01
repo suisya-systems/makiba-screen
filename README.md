@@ -57,8 +57,10 @@ types keys.
     press, and what is shown after it, plain JavaScript tested under node.
   - `views.js` — the views band (`model.views`): each view's count and its
     failed or needs-you mark (failed in the theme's blocked colour,
-    needs-you in its accent), with a visible mark for each word the model
-    does not send, and the rows the view draws with their colours, plain
+    needs-you in its accent), its heading, names, issues lines and Task
+    history entry in the model's words, with a visible mark for each word
+    an older makiba does not send, and the rows the view draws with their
+    colours, plain
     JavaScript tested under node; `views-view.js` draws those rows.
 - `tests/` — `node --test` tests of `answer.js`, `frame.js`,
   `conversation.js`, `cards.js`, `ready.js`, `send.js` and `views.js`, with
@@ -421,7 +423,46 @@ the base running:
     still scrolls the secretary's line into view. With Whole, the screen is
     so short that only these fixed lines may show; Half or Close gives the
     rest room again.
-36. With makiba at or after 3e1262d, the pull requests band uses makiba's
+36. With a task failure, a framed failures band stands under the band of
+    the whole organization. With makiba #1192's words its heading reads
+    "Failures" (失敗 in Japanese) in the blocked colour, where it read
+    "not in the model: fail.title" before. With more failures than makiba
+    shows, under the rows a quiet line reads "N more" (ほか N 件) and, when
+    some of the folded ones are stuck, a line in the blocked colour reads
+    "N stuck (projects)" (停止中 N 件（projects）), in place of "and N more,
+    M unattended". With all failures shown there is no such line. With an
+    older makiba, the heading mark and "and N more, M unattended" still
+    show.
+37. With makiba at or after makiba#1192 (commit 3e1262d), the one-off tasks
+    band reads the model's words in place of its marks: the heading reads
+    "One-off tasks · N" (単発の作業 in Japanese) instead of "not in the
+    model: tab.one_off · N", and with no one-off task the line under it
+    reads "No one-off task" (単発の作業はありません) instead of "not in the
+    model: the words for no one-off task". Each one-off row shows, under
+    its words, a quiet line with its kind ("code task" or "document task";
+    コードタスク or 文書タスク; nothing for another kind) and "Show its
+    history" (経過を見る), in place of "not in the model: task.kind · Show
+    its history". "Show its history" is a label only: pressing it does
+    nothing and sends nothing. The row's words are in the blocked colour
+    for a failed launch or an anomaly, in the accent colour when it needs
+    you, and muted otherwise, and "not in the model: the row's state …" is
+    gone. A row with no title still shows "not in the model: title". With
+    an older makiba the band keeps all of these marks.
+38. With makiba at or after makiba#1192 (commit 3e1262d), the views band
+    reads the model's words in place of its marks: its heading reads
+    "Views" (その他 in Japanese) instead of "not in the model: col.more";
+    its entries read "Failures", "Issues to start", "One-off tasks" and
+    "Pull requests" (失敗, 着手できる Issue, 単発の作業, プルリクエスト)
+    instead of "not in the model: tab.failures", "… tab.issues", "…
+    tab.one_off" and "… tab.prs", each with its count on the right as
+    before. Under "Issues to start", "not ready N" (まだ着手できない N 件)
+    and "projects not checked: N" (未確認のプロジェクト N 件) replace the
+    lines "N · not in the model: …"; a line whose count is 0 is not shown.
+    The band's last line reads "Task history" (作業の経過) with no count,
+    instead of "not in the model: the Task history view". No entry is a
+    button: pressing one does nothing and sends nothing. With an older
+    makiba the band keeps all of these marks.
+39. With makiba at or after 3e1262d, the pull requests band uses makiba's
     words in its language (Issue #44). Its heading reads "Pull requests · N"
     (in Japanese "プルリクエスト · N") in the ordinary text colour, in place
     of "not in the model: tab.prs · N". Under an open pull request that
@@ -449,7 +490,10 @@ cat /abs/path/makiba-screen/tests/fixtures/model-interface-2-org-fault.json
 (the fixture is real output of makiba's screen model with one fault of the
 whole organization and the secretary waiting for input). For the cards, the
 range rows and the ready part (20–29), let the stand-in print
-`tests/fixtures/model-interface-2-answers-ranges.json` instead. With the
+`tests/fixtures/model-interface-2-answers-ranges.json` instead. For the
+views band's words (38), `tests/fixtures/model-10705f3-views-en.json` (or
+`-ja.json`) holds only the views part of a recording, so the other parts
+show as missing; the real program shows them all. With the
 stand-in, a press runs `stand-in send secretary <line>`, which prints the
 fixture and exits 0, so the screen shows the line as sent while nothing
 reaches the secretary: check 30 and 31 with the real program. Set the

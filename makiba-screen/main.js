@@ -5,12 +5,18 @@
 // `makiba screen model` once (no overlap, no retry) with the program, machine
 // and prefix the person set, checks the interface, and draws the band of the
 // whole organization, the secretary's line, the `top` entries and the other
-// model parts as placeholders. It never runs a verb that changes state,
-// never builds a shell line and never types into a terminal. The reading
-// and checking of the answer is in answer.js and frame.js.
+// model parts as placeholders. It never runs a makiba verb that changes
+// state, never builds a shell line and never types into a terminal. The
+// reading and checking of the answer is in answer.js and frame.js.
+//
+// The conversation panel (Issue #1): on the person's press only, it runs
+// herdr-app's layout commands (conversation.js PANEL_COMMANDS: terminal.keep,
+// pane.focus, pane.zoom, terminal.park) to show the secretary's terminal in a
+// pane at the foot of the centre. Nothing opens it by itself, and the frame
+// handles no key of that pane.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input } from "gpui-base";
-import { exec, machines, theme, checking } from "herdr";
+import * as herdr from "herdr";
 import {
   EXPECTED_INTERFACE,
   parsePrefix,
@@ -19,6 +25,48 @@ import {
   saveSettings,
 } from "./answer.js";
 import { frameView } from "./frame.js";
+import {
+  PANEL_COMMANDS,
+  PANEL_CLOSED,
+  findTerminal,
+  findPane,
+  panelStep,
+  panelPlan,
+  panelLine,
+} from "./conversation.js";
+
+const { exec, machines, theme, checking } = herdr;
+
+// Whether this herdr-app gives the panel's commands: without them the line
+// says where the conversation is and the rest of the screen works as before.
+function panelAvailable() {
+  return typeof herdr.run === "function" && typeof herdr.terminals === "function" && typeof herdr.panes === "function";
+}
+
+// The only place the panel reaches herdr-app's layout. Each step is checked
+// against PANEL_COMMANDS again; nothing else is run, nothing is typed.
+async function runPanel(steps) {
+  for (const step of steps) {
+    if (!PANEL_COMMANDS.includes(step.name)) throw new Error(`not a panel command: ${step.name}`);
+    await herdr.run(step.name, step.args);
+  }
+}
+
+function listTerminals() {
+  try {
+    return herdr.terminals();
+  } catch {
+    return undefined;
+  }
+}
+
+function listPanes() {
+  try {
+    return herdr.panes();
+  } catch {
+    return undefined;
+  }
+}
 
 function storage() {
   try {
@@ -55,6 +103,11 @@ export default class MakibaScreen extends View {
     this.runSettings = { program: this.settings.program, on: this.settings.on, prefix: [] };
     this.refresher = createRefresher({ exec, settings: () => this.runSettings });
     this.state = { phase: "idle" };
+    // The panel: closed until the person opens it; panelError is the last
+    // failure of a panel press, shown on the panel line.
+    this.panel = PANEL_CLOSED;
+    this.panelError = null;
+    this.panelBusy = false;
     // Counts settings changes: a run started before a change is not drawn after it.
     this.revision = 0;
     this.refresh(cx);
@@ -74,6 +127,7 @@ export default class MakibaScreen extends View {
     saveSettings(storage(), this.settings);
     this.revision += 1;
     this.state = { phase: "changed" };
+    this.dropPanel();
     cx.notify();
   }
 
@@ -81,6 +135,7 @@ export default class MakibaScreen extends View {
   refresh(cx) {
     if (checking()) {
       this.state = { phase: "checking" };
+      this.dropPanel();
       cx.notify();
       return;
     }
@@ -89,11 +144,14 @@ export default class MakibaScreen extends View {
     const prefix = parsePrefix(String(this.prefixInput.value() ?? ""));
     if (!prefix.ok) {
       this.state = { phase: "error", message: prefix.error, ran: null };
+      this.dropPanel();
       cx.notify();
       return;
     }
     this.runSettings = { program, on: this.settings.on, prefix: prefix.prefix };
     // Drop what was shown before: nothing old is drawn as current while a run is out.
+    // The panel's state is kept through a Refresh (a read never opens or
+    // closes it); its controls are hidden while the run is out.
     this.state = { phase: "loading" };
     cx.notify();
     const revision = this.revision;
@@ -103,8 +161,89 @@ export default class MakibaScreen extends View {
       this.state = out.answer.ok
         ? { phase: "ok", view: frameView(out.answer), ran: out.ran }
         : { phase: "error", message: out.answer.message, ran: out.ran };
+      if (out.answer.ok) this.reconcilePanel();
+      else this.dropPanel();
       cx.notify();
     });
+  }
+
+  // With nothing current to read the secretary from, the controls go and the
+  // panel is taken as closed; herdr-app's pane is left as it is (a later open
+  // finds it and only moves the input to it).
+  dropPanel() {
+    this.panel = PANEL_CLOSED;
+    this.panelError = null;
+  }
+
+  // The secretary's terminal for the panel, from the shown model and herdr-app.
+  panelTerminal() {
+    const s = this.state;
+    if (s.phase !== "ok" || !s.view.conversation || s.view.conversation.ok !== true) return null;
+    if (!panelAvailable()) return { ok: true, found: false };
+    return findTerminal(listTerminals(), s.view.conversation.name, this.runSettings.on);
+  }
+
+  // The person's press on the panel line: open, half, whole or close. The
+  // pane is read before the press; gone is only taken from a successful
+  // listing with no pane, and never in the press that made the pane.
+  pressPanel(id, cx) {
+    if (this.panelBusy || checking() || !panelAvailable()) return;
+    const terminal = this.panelTerminal();
+    if (!terminal || terminal.ok !== true || terminal.found !== true) return;
+    const address = terminal.address;
+    const pane = findPane(listPanes(), address);
+    if (!pane.ok) {
+      this.panelError = pane.error;
+      cx.notify();
+      return;
+    }
+    const before = this.panel;
+    if (before.size !== "closed" && before.made && pane.pane === null) {
+      this.panel = panelStep(before, { type: "gone" });
+      this.panelError = null;
+      cx.notify();
+      return;
+    }
+    const event =
+      id === "open"
+        ? { type: "open", paneListed: pane.pane !== null }
+        : id === "close"
+          ? { type: "close" }
+          : { type: "size", size: id };
+    const after = panelStep(before, event);
+    const steps = panelPlan({ before, after, event, address, pane: pane.pane });
+    this.panelBusy = true;
+    const revision = this.revision;
+    cx.spawn(async (cx) => {
+      try {
+        await runPanel(steps);
+        if (revision !== this.revision) return;
+        this.panel = after;
+        this.panelError = null;
+        if (event.type === "open" && after.size === "half") {
+          const made = findPane(listPanes(), address);
+          if (!made.ok || made.pane === null) this.panelError = "the secretary's pane did not appear";
+        }
+      } catch (err) {
+        this.panelError = `herdr-app refused: ${err && typeof err.message === "string" ? err.message : String(err)}`;
+      } finally {
+        this.panelBusy = false;
+        cx.notify();
+      }
+    });
+  }
+
+  // On a new read, a panel the frame made whose pane is no longer listed was
+  // closed by herdr-app's own pane controls.
+  reconcilePanel() {
+    if (this.panel.size === "closed" || !this.panel.made || this.panelBusy) return;
+    const terminal = this.panelTerminal();
+    if (!terminal || terminal.ok !== true || terminal.found !== true) {
+      this.panel = PANEL_CLOSED;
+      return;
+    }
+    const pane = findPane(listPanes(), terminal.address);
+    if (pane.ok && pane.pane === null) this.panel = panelStep(this.panel, { type: "gone" });
   }
 
   pickMachine(name, cx) {
@@ -189,6 +328,7 @@ export default class MakibaScreen extends View {
       .gap(8)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band)))
       .child(this.renderSecretaryLine(view.secretary))
+      .child(this.renderPanelLine(view.conversation))
       .child(v_flex().gap(4).children(top))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
@@ -219,6 +359,31 @@ export default class MakibaScreen extends View {
     const t = theme();
     if (!line.ok) return this.line(`Secretary's line unreadable: ${line.error}`, t.blocked);
     return this.line(line.text, line.attention ? t.blocked : t.muted);
+  }
+
+  // The panel's line under the secretary's: Open, Half/Whole/Close, or where
+  // the conversation is when there is no terminal to show.
+  renderPanelLine(conversation) {
+    const t = theme();
+    const line = panelLine({
+      conversation,
+      terminal: this.panelTerminal(),
+      state: this.panel,
+      available: panelAvailable(),
+    });
+    if (line.kind === "none") return div();
+    if (line.kind === "in_terminal") return this.line(line.text, t.muted);
+    return v_flex()
+      .gap(4)
+      .child(
+        h_flex()
+          .gap(4)
+          .flex_wrap()
+          .children(
+            line.controls.map((c) => this.button(`panel-${c.id}`, c.label, (cx) => this.pressPanel(c.id, cx), c.selected)),
+          ),
+      )
+      .when(this.panelError !== null, (el) => el.child(this.line(this.panelError, t.blocked)));
   }
 
   // Model text as plain text (never markdown), wrapping in the panel's width.

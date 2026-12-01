@@ -6,6 +6,11 @@ The person's screen for makiba: a herdr-app mod that runs the read-only verb
 The screen is read-only. It runs only `makiba screen model` with a constant
 argument vector, never builds a shell line, and never types into a terminal.
 
+The conversation panel shows the secretary's terminal in a herdr-app pane at
+the foot of the centre. Only the person opens it. To do so the screen runs
+only four herdr-app layout commands (`terminal.keep`, `pane.focus`,
+`pane.zoom`, `terminal.park`), never a kill, a pane close, a send or keys.
+
 ## Layout
 
 - `makiba-screen/` — the mod folder (the mod's name is `makiba-screen`):
@@ -15,8 +20,13 @@ argument vector, never builds a shell line, and never types into a terminal.
     no herdr-app import (tested under node);
   - `frame.js` — reading the band of the whole organization (`model.band`)
     and the secretary's line (`model.conv`) at interface 2, also plain
-    JavaScript tested under node.
-- `tests/` — `node --test` tests of `answer.js` and `frame.js`, with fixtures.
+    JavaScript tested under node;
+  - `conversation.js` — the conversation panel: the secretary's terminal from
+    `model.conv`, its herdr-app terminal and pane, the panel's states, the
+    commands each press runs and what the line draws, plain JavaScript tested
+    under node.
+- `tests/` — `node --test` tests of `answer.js`, `frame.js` and
+  `conversation.js`, with fixtures.
 
 ## Install
 
@@ -67,6 +77,32 @@ On the host, with the mod installed as above:
    error with "Ran: …" and no model data.
 9. After closing and reopening the panel, the program, prefix and machine are
    still set.
+
+The conversation panel (Issue #1), with the makiba base running:
+
+10. herdr-app's `terminals()` lists the makiba session's terminals (the base's
+    session, not only the default one): with the secretary's terminal not
+    found, the line under the secretary's line shows "conv.in_terminal ·
+    terminal secretary" with no button, and nothing else changes.
+11. With the secretary's terminal listed and no pane of it on screen, the
+    line shows one button ("conv.open" until makiba's model carries the word).
+    Nothing opens by itself: Refresh never opens the panel.
+12. Pressing it opens the secretary's terminal in a pane at the foot of the
+    centre at about half its height, and the input moves to that terminal.
+    The line then shows Half (marked), Whole and Close.
+13. Whole fills the centre with the pane (zoom); Half brings it back.
+14. Escape in the pane goes to the terminal (it interrupts the secretary's
+    turn) and never closes the pane.
+15. Keyboard only: open the panel, move the focus back to the screen with
+    herdr-app's pane keys (`pane.go`), reach Close and Half/Whole with Tab,
+    and close.
+16. Close removes the pane and the secretary keeps running (`terminal.park`,
+    shown again by Open). Closing the pane with herdr-app's own controls
+    turns the line back to Open at the next Refresh or press.
+17. With the secretary's pane already on screen (beside the screen), Open
+    only moves the input to it; nothing is resized, zoomed or parked.
+18. No other terminal is ever shown, and nothing is typed into the
+    secretary's terminal.
 
 To see the band and a waiting secretary without making the organization
 fail, point **makiba program** for a moment at a stand-in that prints a

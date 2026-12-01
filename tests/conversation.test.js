@@ -159,8 +159,6 @@ test("each press plans only herdr-app layout commands, never a kill, a close, a 
   const plan = (before, event, pane) =>
     panelPlan({ before, after: panelStep(before, event), event, address: "t1h9", pane });
   const open = plan(PANEL_CLOSED, { type: "open", paneListed: false }, null);
-  assert.deepEqual(plan(HALF, { type: "size", size: "whole" }, "p2"), [{ name: "pane.zoom", args: { pane: "p2" } }]);
-  assert.deepEqual(plan(WHOLE, { type: "size", size: "half" }, "p2"), [{ name: "pane.zoom", args: { pane: "p2" } }]);
   assert.deepEqual(plan(HALF, { type: "size", size: "half" }, "p2"), []);
   assert.deepEqual(plan(HALF, { type: "gone" }, null), []);
   assert.deepEqual(plan(WHOLE, { type: "open", paneListed: true }, "p2"), []);

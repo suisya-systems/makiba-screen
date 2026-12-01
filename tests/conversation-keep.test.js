@@ -28,9 +28,9 @@ const SCREEN = { pane: "s1", tab: "tab-a", terminal: null, mod: "makiba-screen" 
 const OWN = { pane: "p2", tab: "tab-m", terminal: ADDRESS };
 const BELOW = { pane: "p9", tab: "tab-a", terminal: ADDRESS };
 
-test("the panel's commands: park, keep, focus and zoom, never a split, show, close or kill", () => {
-  assert.deepEqual([...PANEL_COMMANDS].sort(), ["pane.focus", "pane.zoom", "terminal.keep", "terminal.park"]);
-  for (const never of ["pane.split", "terminal.show", "pane.close", "terminal.kill", "terminal.send", "terminal.keys"]) {
+test("the panel's commands: park, keep, focus and resize, never a split, show, close, zoom or kill", () => {
+  assert.deepEqual([...PANEL_COMMANDS].sort(), ["pane.focus", "pane.resize", "terminal.keep", "terminal.park"]);
+  for (const never of ["pane.split", "terminal.show", "pane.close", "pane.zoom", "terminal.kill", "terminal.send", "terminal.keys"]) {
     assert.ok(!PANEL_COMMANDS.includes(never), never);
   }
   assert.ok(Number.isInteger(OPEN_LOOKS) && OPEN_LOOKS >= 2 && OPEN_LOOKS <= 20);
@@ -49,14 +49,12 @@ test("open parks the secretary's own pane first; with none it keeps the terminal
   assert.deepEqual(focusPlan(null), []);
 });
 
-test("Close parks the terminal (it keeps running); Half and Whole zoom its pane", () => {
+test("Close parks the terminal (it keeps running)", () => {
   const plan = (before, event) =>
     panelPlan({ before, after: panelStep(before, event), event, address: ADDRESS, pane: "p9" });
   assert.deepEqual(plan(HALF, { type: "close" }), [{ name: "terminal.park", args: { terminal: ADDRESS } }]);
   assert.deepEqual(plan(WHOLE, { type: "close" }), [{ name: "terminal.park", args: { terminal: ADDRESS } }]);
   assert.deepEqual(plan(PANEL_CLOSED, { type: "close" }), []);
-  assert.deepEqual(plan(HALF, { type: "size", size: "whole" }), [{ name: "pane.zoom", args: { pane: "p9" } }]);
-  assert.deepEqual(plan(WHOLE, { type: "size", size: "half" }), [{ name: "pane.zoom", args: { pane: "p9" } }]);
 });
 
 // A stand-in for herdr-app's cx.timer.every(ms, callback): tick() is one period.

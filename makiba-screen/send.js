@@ -17,6 +17,7 @@
 import { planVerb, RUN_TIMEOUT_MS } from "./answer.js";
 import { discussMessage, changeMessage } from "./cards.js";
 import { readyMessage } from "./ready.js";
+import { failMessage } from "./failures.js";
 
 /** The verb and recipient, after the makiba program; the message follows. */
 export const SEND_ARGS = Object.freeze(["send", "secretary"]);
@@ -44,7 +45,8 @@ export function isSendMessage(m) {
 /**
  * The message a drawn control's press sends (an action of cards.js
  * controlAction), or null: ask (a band row's index), start (a ready row's
- * index), discuss (a card's entry id) or change (a range's id).
+ * index), discuss (a card's entry id), change (a range's id) or fail (a
+ * failures row's index: its act.ask_look, Issue #27, failures.js).
  * @param {{cards: object, ready: object}} shown what main.js drew
  * @returns {string|null}
  */
@@ -57,6 +59,7 @@ export function pressMessage({ cards, ready } = {}, action) {
   } else if (action.kind === "start") message = readyMessage(ready, action.n);
   else if (action.kind === "discuss") message = discussMessage(cards && cards.answers, action.n);
   else if (action.kind === "change") message = changeMessage(cards && cards.ranges, action.n);
+  else if (action.kind === "fail") message = failMessage(cards && cards.failures, action.n);
   return isSendMessage(message) ? message : null;
 }
 

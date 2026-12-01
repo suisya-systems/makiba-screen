@@ -35,6 +35,9 @@
 // "Discuss it first", "Ask to change it" or "Ask to start" sends its fixed
 // message once with `makiba send secretary`; what was sent, or that it was
 // not, is shown under the secretary's line.
+// The failures band (Issue #27, read in failures.js, drawn by
+// failures-view.js) is drawn under the organization band; its
+// act.ask_look sends as the band's does.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
 import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
@@ -74,6 +77,8 @@ import {
 } from "./cards.js";
 import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
 import { OTHERS_PARTS, readRangeBand } from "./others.js";
+import { FAILURES_PARTS } from "./failures.js";
+import { renderFailures } from "./failures-view.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 import { toneColor, rootBodyIndex } from "./top.js";
 
@@ -524,13 +529,21 @@ export default class MakibaScreen extends View {
     }
     const view = s.view;
     const parts = view.parts
-      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name))
+      .filter(
+        (p) =>
+          !p.drawn &&
+          !CARD_PARTS.includes(p.name) &&
+          !READY_PARTS.includes(p.name) &&
+          !OTHERS_PARTS.includes(p.name) &&
+          !FAILURES_PARTS.includes(p.name),
+      )
       .map((p) =>
         div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
       );
     return v_flex()
       .gap(8)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords)))
+      .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }))
       .child(this.renderSecretaryLine(view.secretary))
       .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
       .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))

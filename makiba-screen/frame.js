@@ -102,8 +102,6 @@ export function readBand(model) {
     if (!got.ok) return got;
     rows.push(got.row);
   }
-  const moreWords =
-    b.more > 0 ? `and ${b.more} more${b.more_unattended > 0 ? `, ${b.more_unattended} unattended` : ""}` : null;
   return {
     ok: true,
     hidden: false,
@@ -111,8 +109,19 @@ export function readBand(model) {
     rows,
     more: b.more,
     moreUnattended: b.more_unattended,
-    moreWords,
+    moreWords: moreWords(b.more, b.more_unattended),
   };
+}
+
+/**
+ * The fold line under a cut list ("and N more", with how many of them are
+ * unattended), or null when nothing is cut. Shared by the band and the
+ * failures band (failures.js).
+ * @returns {string|null}
+ */
+export function moreWords(more, moreUnattended) {
+  if (!isCount(more) || more === 0) return null;
+  return `and ${more} more${isCount(moreUnattended) && moreUnattended > 0 ? `, ${moreUnattended} unattended` : ""}`;
 }
 
 /**

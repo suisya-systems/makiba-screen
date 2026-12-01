@@ -35,7 +35,6 @@ export const MODEL_PARTS = Object.freeze([
 export const RUN_TIMEOUT_MS = 20000;
 
 const STDERR_CAP = 400;
-const VALUE_CAP = 120;
 
 function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -160,26 +159,17 @@ export function readRejection(err) {
   return { ok: false, kind: "rejected", message: `the run did not complete: ${message}` };
 }
 
-function valueText(v) {
-  if (v === null) return "null";
-  if (typeof v === "object") return cut(JSON.stringify(v), VALUE_CAP);
-  return String(v);
-}
-
 /**
- * What the minimal frame draws: every entry of `top` (the counts, where they
- * are, whether makibad answers) in its own order, and the other parts as
- * placeholders.
+ * Whether the answer has a `top`, and the other parts with whether each is
+ * present (the frame draws the ones nothing else draws as placeholders).
+ * The top line itself is read by top.js (Issue #26).
  */
 export function summarize(model) {
-  const top = isPlainObject(model.top)
-    ? Object.entries(model.top).map(([k, v]) => [k, valueText(v)])
-    : [];
   const parts = MODEL_PARTS.filter((p) => p !== "top").map((name) => ({
     name,
     present: Object.prototype.hasOwnProperty.call(model, name),
   }));
-  return { topPresent: isPlainObject(model.top), top, parts };
+  return { topPresent: isPlainObject(model.top), parts };
 }
 
 /**

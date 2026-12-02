@@ -690,9 +690,14 @@ export default class MakibaScreen extends View {
       .gap(8)
       .when(band !== null, (el) => el.child(band))
       .child(
+        // items_stretch: gpui-base's h_flex centres its children across the
+        // row, so each column would be its content's height and the centre's
+        // flex_1 scroll area would lay out at zero (#58 host check); stretched,
+        // every column takes the row's whole height.
         h_flex()
           .flex_1()
           .min_h_0()
+          .items_stretch()
           .gap(8)
           .child(
             v_flex().id("sidebar").w(SIDEBAR_PX).flex_none().min_h_0().gap(8).overflow_y_scrollbar().children(built.sidebar),
@@ -969,8 +974,11 @@ export default class MakibaScreen extends View {
   }
 
   // Model text as plain text (never markdown), wrapping in the panel's width.
+  // min_w(0): beside a button in a row (h_flex) a line may shrink below its
+  // text's width, so it wraps in a narrow column instead of pushing the
+  // button past the column's edge (#58 host check).
   line(text, color) {
-    return div().text_color(color).child(String(text));
+    return div().min_w(0).text_color(color).child(String(text));
   }
 
   // A key on the root (Issue #12): it acts only while the root itself holds

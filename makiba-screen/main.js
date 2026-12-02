@@ -234,6 +234,8 @@ export default class MakibaScreen extends View {
     // that holds it (readyAt: that column's handle and the part's index).
     this.watchScroll = ScrollHandle.new();
     this.readyAt = null;
+    // A column's reveal waiting for the timer's next tick (revealCursor).
+    this.columnReveal = null;
     if (!checking() && !tabKeysBound) {
       tabKeysBound = true;
       try {
@@ -524,7 +526,14 @@ export default class MakibaScreen extends View {
   // One tick of the timer: while an open waits, look once at herdr-app's
   // panes (conversation.js openTick through panelReduce); with no open
   // waiting, nothing is read.
+  // It also runs a column's reveal that revealCursor left for this tick.
   followOpen(cx) {
+    if (this.columnReveal !== null) {
+      const at = this.columnReveal;
+      this.columnReveal = null;
+      at.scroll.scroll_to_item(at.index);
+      cx.notify();
+    }
     if (!this.panelState.wait) return;
     this.dispatch({ type: "tick", panes: listPanes() }, cx);
     cx.notify();
@@ -961,8 +970,11 @@ export default class MakibaScreen extends View {
   revealCursor() {
     const n = readyRowAt(this.lineControls, this.keyCursor);
     if (n !== null) this.readyScroll.scroll_to_item(n);
-    // In columns the ready part itself is also brought into its column's view.
-    if (n !== null && this.layout !== "one" && this.readyAt !== null) this.readyAt.scroll.scroll_to_item(this.readyAt.index);
+    // In columns the ready part itself is also brought into its column's
+    // view, but on the next tick of the timer (followOpen), not in this
+    // frame: with both requests in one frame the ready box did not scroll to
+    // the row (#64 host check at 39f9376), so each frame carries one request.
+    this.columnReveal = n !== null && this.layout !== "one" && this.readyAt !== null ? this.readyAt : null;
     // A line of the full range list (Issue #57) is scrolled into its box.
     const k = rangeListRowAt(this.lineControls, this.keyCursor);
     if (k !== null) this.rangeListScroll.scroll_to_item(k);

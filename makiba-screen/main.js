@@ -533,10 +533,13 @@ export default class MakibaScreen extends View {
     return TextView.markdown(id, md).raw_html(false).selectable(true);
   }
 
+  // min_w(0), as line(): a button whose label is long (another range's
+  // line, #57) shrinks and wraps beside its neighbour in a narrow column.
   button(id, label, onClick, selected, cursor = false) {
     const t = theme();
     return div()
       .id(id)
+      .min_w(0)
       .px(8)
       .py(4)
       .rounded(4)

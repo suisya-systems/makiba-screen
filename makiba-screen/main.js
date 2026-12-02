@@ -91,6 +91,7 @@ import { PR_PARTS, readPullRequests } from "./prs.js";
 import { renderPullRequests } from "./prs-view.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
+import { PICK_START, pickReduce, pickedModel, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
 import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
@@ -220,6 +221,14 @@ export default class MakibaScreen extends View {
     // type is shown.
     this.readyScroll = ScrollHandle.new();
     this.bodyScroll = ScrollHandle.new();
+    // The screen's own choice of range (Issue #57, range-pick.js): sends
+    // nothing; the full list of ranges scrolls in its own box.
+    this.pick = PICK_START;
+    // The range shown as selected at the last pick: it stays among the lines.
+    this.pickPrev = null;
+    // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
+    this.cursorAim = null;
+    this.rangeListScroll = ScrollHandle.new();
     if (!checking() && !tabKeysBound) {
       tabKeysBound = true;
       try {
@@ -265,6 +274,8 @@ export default class MakibaScreen extends View {
     this.sendState = sendReduce(this.sendState, { type: "settings_changed" }).state;
     this.sent = null;
     this.discussing = [];
+    this.pick = pickReduce(this.pick, { type: "settings_changed" });
+    this.pickPrev = null;
     this.dispatch({ type: "settings_changed" }, cx);
     cx.notify();
   }
@@ -306,11 +317,17 @@ export default class MakibaScreen extends View {
             prs: readPullRequests(out.answer.model),
             views: readViews(out.answer.model),
             projects: readProjects(out.answer.model),
+            model: out.answer.model,
             ran: out.ran,
           }
         : { phase: "error", message: out.answer.message, ran: out.ran };
       // The range band (Issue #28) from the same range rows the change control's send reads.
       if (out.answer.ok) this.state.others = readRangeBand(out.answer.model, this.state.cards.ranges);
+      // The person's pick (Issue #57) holds while its range is in the model.
+      if (out.answer.ok) {
+        this.pick = pickReduce(this.pick, { type: "read", model: out.answer.model });
+        this.repick();
+      }
       // On a new read, an open under way whose secretary is no longer the
       // one it opens stops, and an open panel whose pane is no longer listed
       // (closed or moved with herdr-app's own controls) is closed.
@@ -421,6 +438,21 @@ export default class MakibaScreen extends View {
   pressControl(id, cx) {
     const action = controlAction(id);
     if (action === null) return;
+    // A pick of a range line, or "and N more ranges" (Issue #57): the
+    // screen's own state only; nothing is sent and no verb is run.
+    if (action.kind === "pick" || action.kind === "more") {
+      const event = action.kind === "pick" ? { type: "pick", id: action.n } : { type: "open_list" };
+      if (action.kind === "pick" && this.state.phase === "ok") this.pickPrev = shownSelected(this.state.others);
+      this.pick = pickReduce(this.pick, event);
+      this.repick();
+      const s = this.state;
+      const list = action.kind === "more" && s.phase === "ok" ? rangeList(s.model, s.cards.ranges, s.others) : [];
+      this.cursorAim = s.phase === "ok" ? pickAim(action.kind, s.others, list, this.pickPrev) : null;
+      if (this.cursorAim === null) this.keyCursor = 0;
+      if (action.kind === "more") this.rangeListScroll.scroll_to_item(0);
+      cx.notify();
+      return;
+    }
     if (action.kind === "panel") {
       this.pressPanel(action.id, cx);
       return;
@@ -436,6 +468,14 @@ export default class MakibaScreen extends View {
       if (action.kind === "start") this.revealBody();
     }
     cx.notify();
+  }
+
+  // The range band for the person's pick (Issue #57): the shown model with
+  // the picked range selected (range-pick.js pickedModel), or as it is.
+  repick() {
+    const s = this.state;
+    if (s.phase !== "ok") return;
+    s.others = readRangeBand(pickedModel(s.model, this.pick.id, this.pickPrev), s.cards.ranges);
   }
 
   // The only place the screen sends (Issue #17), called only from
@@ -461,12 +501,16 @@ export default class MakibaScreen extends View {
 
   // A control the root's keys reach: drawn in order, with the bold border
   // on the one under the cursor while the screen holds the keyboard.
-  control(id, label, selected) {
+  control(id, label, selected, inList = false) {
     const i = this.lineControls.length;
-    this.lineControls.push({ id, label });
+    this.lineControls.push({ id, label, inList });
     // The border is on the control the keys act on: render() keeps
-    // keyCursor inside the controls drawn (see the end of render).
-    const cursor = this.focus.is_focused() && i === this.keyCursor;
+    // keyCursor inside the controls drawn (see the end of render); after a
+    // pick it is the aimed range control (range-pick.js drawCursor).
+    const at = drawCursor({ cursor: this.keyCursor, aim: this.cursorAim }, i, { id, inList });
+    this.keyCursor = at.cursor;
+    this.cursorAim = at.aim;
+    const cursor = this.focus.is_focused() && at.border;
     return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor);
   }
 
@@ -778,9 +822,15 @@ export default class MakibaScreen extends View {
   // mark for runs not closed and the count of the rest. An unreadable part
   // is shown. Each range's open-tasks line and the fold line are the
   // model's words when it sends them (Issue #47).
+  // Issue #57: each other line (not a mark) is a control that selects its
+  // range, and the fold line one that opens the full list, which scrolls in
+  // its own box in the place of the lines until one is chosen.
   renderRanges(ranges) {
     const t = theme();
     if (!ranges.ok) return this.line(`Ranges unreadable: ${ranges.error}`, t.blocked);
+    const fold = ranges.more !== null && ranges.more.count !== null && ranges.more.count > 0;
+    const listOpen = fold && this.pick.list === true;
+    const list = listOpen ? rangeList(this.state.model, this.state.cards.ranges, ranges) : [];
     return v_flex()
       .gap(4)
       .children([...ranges.partMarks, ...ranges.selectedMarks].map((w) => this.line(w, t.blocked)))
@@ -801,22 +851,37 @@ export default class MakibaScreen extends View {
             .when(r.moreWords !== null, (el) => el.child(div().pl(12).child(this.line(r.moreWords, t.muted)))),
         ),
       )
-      .children(
-        ranges.others.map((o) =>
+      .when(listOpen, (el) =>
+        el.child(
           v_flex()
-            .gap(2)
-            .child(
-              h_flex()
-                .gap(4)
-                .items_center()
-                .child(this.line(o.text, o.mark ? t.blocked : t.foreground))
-                .when(o.change, (el) => el.child(this.control(`change:${o.id}`, o.changeWords, false))),
-            )
-            .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted)))),
+            .id("range-list")
+            .gap(4)
+            .max_h(240)
+            .overflow_y_scrollbar()
+            .track_scroll(this.rangeListScroll)
+            .children(list.map((l) => this.control(`pick:${l.id}`, l.text, false, true))),
+        ),
+      )
+      .when(!listOpen, (el) =>
+        el.children(
+          ranges.others.map((o) =>
+            v_flex()
+              .gap(2)
+              .child(
+                h_flex()
+                  .gap(4)
+                  .items_center()
+                  .child(o.mark ? this.line(o.text, t.blocked) : this.control(`pick:${o.id}`, o.text, false))
+                  .when(o.change, (el) => el.child(this.control(`change:${o.id}`, o.changeWords, false))),
+              )
+              .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted)))),
+          ),
         ),
       )
       .when(ranges.runsMark !== null, (el) => el.child(this.line(ranges.runsMark, t.muted)))
-      .when(ranges.more !== null, (el) => el.child(this.line(ranges.more.text, t.muted)));
+      .when(ranges.more !== null && !listOpen, (el) =>
+        el.child(fold ? this.control("ranges-more", ranges.more.text, false) : this.line(ranges.more.text, t.muted)),
+      );
   }
 
   // The ready part (Issue #15): the model's heading words, then each row of
@@ -859,6 +924,9 @@ export default class MakibaScreen extends View {
   revealCursor() {
     const n = readyRowAt(this.lineControls, this.keyCursor);
     if (n !== null) this.readyScroll.scroll_to_item(n);
+    // A line of the full range list (Issue #57) is scrolled into its box.
+    const k = rangeListRowAt(this.lineControls, this.keyCursor);
+    if (k !== null) this.rangeListScroll.scroll_to_item(k);
   }
 
   // After an "Ask to start" press: the body's top (the secretary's line and
@@ -1000,6 +1068,11 @@ export default class MakibaScreen extends View {
     // The keys act on the controls drawn now: a cursor past them (the list
     // shrank, e.g. "Loading…") goes back to the first, so the border and
     // Enter never point at different controls.
+    // An aim whose control was not drawn (Issue #57) goes no further.
+    if (this.cursorAim !== null) {
+      this.cursorAim = null;
+      this.keyCursor = 0;
+    }
     if (!(this.keyCursor < this.lineControls.length)) this.keyCursor = 0;
     return root;
   }

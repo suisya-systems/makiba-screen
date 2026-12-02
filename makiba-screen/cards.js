@@ -409,13 +409,16 @@ const PANEL_IDS = ["open", "half", "whole", "close"];
  * What a drawn control's id does: a panel control, a discuss of an answer,
  * a change of a range, an ask of a band row (its index), or an "Ask to
  * start" of a ready row (its index, ready.js), or an ask of a failures row
- * (its index, failures.js).
- * @returns {{kind: "panel", id: string} | {kind: "discuss"|"change"|"ask"|"start"|"fail", n: number} | null}
+ * (its index, failures.js), or a pick of another range's line or the
+ * opening of "and N more ranges" (Issue #57, range-pick.js; they send nothing).
+ * @returns {{kind: "panel", id: string} | {kind: "more"}
+ *   | {kind: "discuss"|"change"|"ask"|"start"|"fail"|"pick", n: number} | null}
  */
 export function controlAction(id) {
   if (typeof id !== "string") return null;
   if (PANEL_IDS.includes(id)) return { kind: "panel", id };
-  const m = /^(discuss|change|ask|start|fail):(0|[1-9][0-9]{0,9})$/.exec(id);
+  if (id === "ranges-more") return { kind: "more" };
+  const m = /^(discuss|change|ask|start|fail|pick):(0|[1-9][0-9]{0,9})$/.exec(id);
   if (!m) return null;
   return { kind: m[1], n: Number(m[2]) };
 }

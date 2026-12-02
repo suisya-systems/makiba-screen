@@ -37,8 +37,11 @@ wider, so zoom also moves the screen between the layouts.
 6. Keyboard, in check 2's and check 4's layouts (see conversation.md for
    moving onto the screen): Tab and Shift-Tab move the bold border over the
    controls in this order: the band's "Ask the secretary to look", the
-   panel's Open, "Discuss it first", each "Ask to change it", the failures
-   band's buttons, then the "Ask to start" buttons, last. With the panel
+   panel's Open, "Discuss it first", the range part's controls (each "Ask
+   to change it", each other range's line and the "and N more" line, as
+   other-ranges.md says), the failures band's buttons, then the "Ask to
+   start" buttons, last. Pressing another range's line selects it in the
+   middle column, as in the one column, and sends nothing. With the panel
    open, Half, Whole and Close come first. Enter presses the control under
    the border, as in the one column. The machine buttons are reached by
    the mouse, as before.

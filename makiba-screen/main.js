@@ -516,7 +516,9 @@ export default class MakibaScreen extends View {
     this.keyCursor = at.cursor;
     this.cursorAim = at.aim;
     const cursor = this.focus.is_focused() && at.border;
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor);
+    // A range's line drawn as a control (#57, "pick:") may wrap; every other
+    // control keeps its label's width (#58 host check).
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, id.startsWith("pick:"));
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's
@@ -538,13 +540,16 @@ export default class MakibaScreen extends View {
     return TextView.markdown(id, md).raw_html(false).selectable(true);
   }
 
-  // min_w(0), as line(): a button whose label is long (another range's
-  // line, #57) shrinks and wraps beside its neighbour in a narrow column.
-  button(id, label, onClick, selected, cursor = false) {
+  // A button keeps its label's width (a flex item's minimum width is its
+  // content), so "Ask to start" is never squeezed into a column of single
+  // characters. With wrap (a range's line, #57) it gets min_w(0), as
+  // line() does, and shrinks and wraps beside its neighbour in a narrow
+  // column.
+  button(id, label, onClick, selected, cursor = false, wrap = false) {
     const t = theme();
     return div()
       .id(id)
-      .min_w(0)
+      .when(wrap, (el) => el.min_w(0))
       .px(8)
       .py(4)
       .rounded(4)

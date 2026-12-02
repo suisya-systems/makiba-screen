@@ -62,6 +62,9 @@ types keys.
     an older makiba does not send, and the rows the view draws with their
     colours, plain
     JavaScript tested under node; `views-view.js` draws those rows.
+  - `layout.js` — the screen's columns at its width (three columns from
+    1200 px, two from 1024 px, one below), which part goes in which column
+    and the order they are built in, plain JavaScript tested under node.
 - `docs/host-checks/` — what only the person can check, one file per part.
 - `tests/` — `node --test` tests of `answer.js`, `frame.js`,
   `conversation.js`, `cards.js`, `ready.js`, `send.js` and `views.js`, with

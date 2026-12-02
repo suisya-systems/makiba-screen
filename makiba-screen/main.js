@@ -92,6 +92,7 @@ import { renderPullRequests } from "./prs-view.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
 import { PICK_START, pickReduce, pickedModel, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
+import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -188,6 +189,11 @@ export default class MakibaScreen extends View {
     this.panelState = PANEL_START;
     // The screen's height at zoom 1 (the root's on_size_change over the app zoom), for Whole.
     this.screenHeight = null;
+    // The screen's width at zoom 1 (Issue #58, layout.js layoutMode): null
+    // until the first layout, which draws today's one column.
+    this.screenWidth = null;
+    // The layout of the last render ("one", "two" or "three").
+    this.layout = "one";
     // herdr-app mods have no setTimeout: an open is followed on one
     // cx.timer.every, which reads nothing while no open waits.
     if (!checking()) cx.timer.every(OPEN_LOOK_MS, (cx) => this.followOpen(cx));
@@ -223,6 +229,14 @@ export default class MakibaScreen extends View {
     // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
     this.cursorAim = null;
     this.rangeListScroll = ScrollHandle.new();
+    // In columns (Issue #58) the watch column scrolls on its own; the keys'
+    // cursor on a ready button also reveals the ready part in the column
+    // that holds it (readyAt: that column's handle and the part's index).
+    this.watchScroll = ScrollHandle.new();
+    this.readyAt = null;
+    // A column's reveal waiting for the timer (revealCursor): null, "asked"
+    // (the box's request not drawn yet) or "drawn" (the tick may act).
+    this.columnReveal = null;
     if (!checking() && !tabKeysBound) {
       tabKeysBound = true;
       try {
@@ -505,13 +519,25 @@ export default class MakibaScreen extends View {
     this.keyCursor = at.cursor;
     this.cursorAim = at.aim;
     const cursor = this.focus.is_focused() && at.border;
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor);
+    // A range's line drawn as a control (#57, "pick:") may wrap; every other
+    // control keeps its label's width (#58 host check).
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, id.startsWith("pick:"));
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's
   // panes (conversation.js openTick through panelReduce); with no open
   // waiting, nothing is read.
+  // It also runs a column's reveal that revealCursor left for this tick.
   followOpen(cx) {
+    // The column is the one drawn now (a resize may have moved the ready part).
+    if (this.columnReveal === "drawn") {
+      this.columnReveal = null;
+      const at = this.layout !== "one" ? this.readyAt : null;
+      if (at !== null && readyRowAt(this.lineControls, this.keyCursor) !== null) {
+        at.scroll.scroll_to_item(at.index);
+        cx.notify();
+      }
+    }
     if (!this.panelState.wait) return;
     this.dispatch({ type: "tick", panes: listPanes() }, cx);
     cx.notify();
@@ -527,10 +553,16 @@ export default class MakibaScreen extends View {
     return TextView.markdown(id, md).raw_html(false).selectable(true);
   }
 
-  button(id, label, onClick, selected, cursor = false) {
+  // A button keeps its label's width (a flex item's minimum width is its
+  // content), so "Ask to start" is never squeezed into a column of single
+  // characters. With wrap (a range's line, #57) it gets min_w(0), as
+  // line() does, and shrinks and wraps beside its neighbour in a narrow
+  // column.
+  button(id, label, onClick, selected, cursor = false, wrap = false) {
     const t = theme();
     return div()
       .id(id)
+      .when(wrap, (el) => el.min_w(0))
       .px(8)
       .py(4)
       .rounded(4)
@@ -587,11 +619,7 @@ export default class MakibaScreen extends View {
         .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)));
     }
     const view = s.view;
-    const parts = view.parts
-      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name) && !FAILURES_PARTS.includes(p.name) && !ONE_OFF_PARTS.includes(p.name) && !PR_PARTS.includes(p.name) && !VIEWS_PARTS.includes(p.name) && !PROJECT_PARTS.includes(p.name))
-      .map((p) =>
-        div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
-      );
+    const parts = this.placeholderLines(view);
     return v_flex()
       .gap(8)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords)))
@@ -609,6 +637,140 @@ export default class MakibaScreen extends View {
       .child(projectsElement(s.projects))
       .child(v_flex().gap(2).children(parts))
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
+  }
+
+  // The model parts no module draws yet, one muted line each.
+  placeholderLines(view) {
+    const t = theme();
+    return view.parts
+      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name) && !FAILURES_PARTS.includes(p.name) && !ONE_OFF_PARTS.includes(p.name) && !PR_PARTS.includes(p.name) && !VIEWS_PARTS.includes(p.name) && !PROJECT_PARTS.includes(p.name))
+      .map((p) =>
+        div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
+      );
+  }
+
+  // One part of a read model, by its name in layout.js, drawn as renderBody
+  // draws it (Issue #58: the same parts, placed in columns).
+  part(name) {
+    const t = theme();
+    const s = this.state;
+    const view = s.view;
+    const ui = { div, v_flex, h_flex, theme: t };
+    switch (name) {
+      case "projects":
+        return projectsElement(s.projects);
+      case "views":
+        return viewsElement(s.views, t);
+      case "settings":
+        return this.renderSettings();
+      case "answers":
+        return this.renderAnswers(s.cards.answers, s.cards.words);
+      case "ranges":
+        return this.renderRanges(s.others);
+      case "failures":
+        return renderFailures(this, s.cards.failures, ui);
+      case "ready":
+        return this.renderReady(s.ready);
+      case "one_off":
+        return renderOneOff(s.oneOff);
+      case "pull_requests":
+        return renderPullRequests(this, s.prs, ui);
+      case "placeholders":
+        return v_flex().gap(2).children(this.placeholderLines(view));
+      case "ran":
+        return this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`);
+      case "secretary":
+        return this.renderSecretaryLine(view.secretary);
+      case "send":
+        // In the centre's fixed foot a long failure detail scrolls in its
+        // own box, so the foot never takes the centre's whole height.
+        return v_flex().id("send-box").max_h(96).overflow_y_scrollbar().child(this.renderSendLine(s.cards.words));
+      case "panel":
+        return this.renderPanelLine(view.conversation);
+      default:
+        return this.line(`not a part of the layout: ${name}`, t.blocked);
+    }
+  }
+
+  // The columns of a read model (Issue #58, layout.js): the band across the
+  // width, then the sidebar (SIDEBAR_PX), the centre (its scrolling parts
+  // over its foot) and, in "three", the watch column (WATCH_PX); each column
+  // scrolls on its own. The regions are built in BUILD_ORDER, so the keys
+  // meet the controls in that order (control() registers while building),
+  // and then placed side by side.
+  renderColumns(mode) {
+    const s = this.state;
+    const view = s.view;
+    const regions = layoutRegions(mode);
+    const flags = {
+      bandShown: this.bandShown(view.band),
+      sendShown: this.sendState.shown !== null,
+      panelClosed: this.panelState.panel.size === "closed",
+    };
+    const band = partShown("band", flags) ? this.renderBand(view.band, s.cards.asks, s.cards.lookWords) : null;
+    const built = {};
+    const shown = {};
+    for (const region of BUILD_ORDER) {
+      shown[region] = regions[region].filter((name) => partShown(name, flags));
+      built[region] = shown[region].map((name) => this.part(name));
+    }
+    // Where the ready part is, for the keys' cursor (revealCursor).
+    this.readyAt =
+      shown.watch.indexOf("ready") >= 0
+        ? { scroll: this.watchScroll, index: shown.watch.indexOf("ready") }
+        : shown.centre.indexOf("ready") >= 0
+          ? { scroll: this.bodyScroll, index: shown.centre.indexOf("ready") }
+          : null;
+    return v_flex()
+      .flex_1()
+      .min_h_0()
+      .gap(8)
+      .when(band !== null, (el) => el.child(band))
+      .child(
+        // items_stretch: gpui-base's h_flex centres its children across the
+        // row, so each column would be its content's height and the centre's
+        // flex_1 scroll area would lay out at zero (#58 host check); stretched,
+        // every column takes the row's whole height.
+        h_flex()
+          .flex_1()
+          .min_h_0()
+          .items_stretch()
+          .gap(8)
+          .child(
+            v_flex().id("sidebar").w(SIDEBAR_PX).flex_none().min_h_0().gap(8).overflow_y_scrollbar().children(built.sidebar),
+          )
+          .child(
+            v_flex()
+              .flex_1()
+              .min_w(0)
+              .min_h_0()
+              .gap(8)
+              .child(
+                v_flex()
+                  .id("centre-scroll")
+                  .flex_1()
+                  .min_h_0()
+                  .gap(8)
+                  .overflow_y_scrollbar()
+                  .track_scroll(this.bodyScroll)
+                  .children(built.centre),
+              )
+              .child(v_flex().flex_none().gap(4).children(built.foot)),
+          )
+          .when(mode === "three", (el) =>
+            el.child(
+              v_flex()
+                .id("watch")
+                .w(WATCH_PX)
+                .flex_none()
+                .min_h_0()
+                .gap(8)
+                .overflow_y_scrollbar()
+                .track_scroll(this.watchScroll)
+                .children(built.watch),
+            ),
+          ),
+      );
   }
 
   // The top line (Issue #26, read in top.js): the model's words, one
@@ -812,6 +974,13 @@ export default class MakibaScreen extends View {
   revealCursor() {
     const n = readyRowAt(this.lineControls, this.keyCursor);
     if (n !== null) this.readyScroll.scroll_to_item(n);
+    // In columns the ready part itself is also brought into its column's
+    // view, but on the next tick of the timer (followOpen), not in this
+    // frame: with both requests in one frame the ready box did not scroll to
+    // the row (#64 host check at 39f9376), so each frame carries one request.
+    // "asked": waiting for the frame that carries the box's request;
+    // render() makes it "drawn", and only then does the tick act.
+    this.columnReveal = n !== null && this.layout !== "one" ? "asked" : null;
     // A line of the full range list (Issue #57) is scrolled into its box.
     const k = rangeListRowAt(this.lineControls, this.keyCursor);
     if (k !== null) this.rangeListScroll.scroll_to_item(k);
@@ -820,6 +989,8 @@ export default class MakibaScreen extends View {
   // After an "Ask to start" press: the body's top (the secretary's line and
   // the line to type) is scrolled into the scrolling area's view.
   revealBody() {
+    // In columns (Issue #58) the sent line is in the centre's foot, which does not scroll.
+    if (this.layout !== "one") return;
     this.bodyScroll.scroll_to_item(BODY_SCROLL_INDEX);
   }
 
@@ -855,8 +1026,11 @@ export default class MakibaScreen extends View {
   }
 
   // Model text as plain text (never markdown), wrapping in the panel's width.
+  // min_w(0): beside a button in a row (h_flex) a line may shrink below its
+  // text's width, so it wraps in a narrow column instead of pushing the
+  // button past the column's edge (#58 host check).
   line(text, color) {
-    return div().text_color(color).child(String(text));
+    return div().min_w(0).text_color(color).child(String(text));
   }
 
   // A key on the root (Issue #12): it acts only while the root itself holds
@@ -901,6 +1075,12 @@ export default class MakibaScreen extends View {
     const s = this.state;
     const panelOnTop =
       this.panelState.panel.size !== "closed" ? this.renderPanelLine(s.phase === "ok" ? s.view.conversation : null) : null;
+    // Issue #58: a read model is drawn in columns at the screen's width
+    // (layout.js); any other phase, or a narrow screen, is today's one column.
+    const mode = s.phase === "ok" ? layoutMode(this.screenWidth) : "one";
+    this.layout = mode;
+    // The box's scroll request, made before this render, is carried by this frame.
+    if (this.columnReveal === "asked") this.columnReveal = "drawn";
     const root = v_flex()
       .id("root")
       .track_focus(this.focus)
@@ -911,6 +1091,7 @@ export default class MakibaScreen extends View {
       .on_key_down((e, cx) => this.rootKey(e, cx))
       .on_size_change((size, cx) => {
         this.screenHeight = size && typeof size.height === "number" ? size.height / appZoom() : null;
+        this.screenWidth = size && typeof size.width === "number" ? size.width / appZoom() : null;
         this.dispatch({ type: "screen_size", height: this.screenHeight }, cx);
         cx.notify();
       })
@@ -930,18 +1111,21 @@ export default class MakibaScreen extends View {
           ),
       )
       .when(s.phase === "ok", (el) => el.child(this.renderTop(s.view.top)))
+      .when(mode !== "one", (el) => el.child(this.renderColumns(mode)))
       // Issue #33: the panel's line, the header and the top line stay in
       // view; only the settings and the body below them scroll.
-      .child(
-        v_flex()
-          .id("body-scroll")
-          .flex_1()
-          .min_h_0()
-          .gap(8)
-          .overflow_y_scrollbar()
-          .track_scroll(this.bodyScroll)
-          .child(this.renderSettings())
-          .child(this.renderBody()),
+      .when(mode === "one", (el) =>
+        el.child(
+          v_flex()
+            .id("body-scroll")
+            .flex_1()
+            .min_h_0()
+            .gap(8)
+            .overflow_y_scrollbar()
+            .track_scroll(this.bodyScroll)
+            .child(this.renderSettings())
+            .child(this.renderBody()),
+        ),
       );
     // The keys act on the controls drawn now: a cursor past them (the list
     // shrank, e.g. "Loading…") goes back to the first, so the border and

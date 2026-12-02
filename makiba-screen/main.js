@@ -234,7 +234,8 @@ export default class MakibaScreen extends View {
     // that holds it (readyAt: that column's handle and the part's index).
     this.watchScroll = ScrollHandle.new();
     this.readyAt = null;
-    // A column's reveal waiting for the timer's next tick (revealCursor).
+    // A column's reveal waiting for the timer (revealCursor): null, "asked"
+    // (the box's request not drawn yet) or "drawn" (the tick may act).
     this.columnReveal = null;
     if (!checking() && !tabKeysBound) {
       tabKeysBound = true;
@@ -528,11 +529,14 @@ export default class MakibaScreen extends View {
   // waiting, nothing is read.
   // It also runs a column's reveal that revealCursor left for this tick.
   followOpen(cx) {
-    if (this.columnReveal !== null) {
-      const at = this.columnReveal;
+    // The column is the one drawn now (a resize may have moved the ready part).
+    if (this.columnReveal === "drawn") {
       this.columnReveal = null;
-      at.scroll.scroll_to_item(at.index);
-      cx.notify();
+      const at = this.layout !== "one" ? this.readyAt : null;
+      if (at !== null && readyRowAt(this.lineControls, this.keyCursor) !== null) {
+        at.scroll.scroll_to_item(at.index);
+        cx.notify();
+      }
     }
     if (!this.panelState.wait) return;
     this.dispatch({ type: "tick", panes: listPanes() }, cx);
@@ -974,7 +978,9 @@ export default class MakibaScreen extends View {
     // view, but on the next tick of the timer (followOpen), not in this
     // frame: with both requests in one frame the ready box did not scroll to
     // the row (#64 host check at 39f9376), so each frame carries one request.
-    this.columnReveal = n !== null && this.layout !== "one" && this.readyAt !== null ? this.readyAt : null;
+    // "asked": waiting for the frame that carries the box's request;
+    // render() makes it "drawn", and only then does the tick act.
+    this.columnReveal = n !== null && this.layout !== "one" ? "asked" : null;
     // A line of the full range list (Issue #57) is scrolled into its box.
     const k = rangeListRowAt(this.lineControls, this.keyCursor);
     if (k !== null) this.rangeListScroll.scroll_to_item(k);
@@ -1073,6 +1079,8 @@ export default class MakibaScreen extends View {
     // (layout.js); any other phase, or a narrow screen, is today's one column.
     const mode = s.phase === "ok" ? layoutMode(this.screenWidth) : "one";
     this.layout = mode;
+    // The box's scroll request, made before this render, is carried by this frame.
+    if (this.columnReveal === "asked") this.columnReveal = "drawn";
     const root = v_flex()
       .id("root")
       .track_focus(this.focus)

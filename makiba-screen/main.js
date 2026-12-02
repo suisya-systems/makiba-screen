@@ -229,6 +229,11 @@ export default class MakibaScreen extends View {
     // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
     this.cursorAim = null;
     this.rangeListScroll = ScrollHandle.new();
+    // In columns (Issue #58) the watch column scrolls on its own; the keys'
+    // cursor on a ready button also reveals the ready part in the column
+    // that holds it (readyAt: that column's handle and the part's index).
+    this.watchScroll = ScrollHandle.new();
+    this.readyAt = null;
     if (!checking() && !tabKeysBound) {
       tabKeysBound = true;
       try {
@@ -659,7 +664,9 @@ export default class MakibaScreen extends View {
       case "secretary":
         return this.renderSecretaryLine(view.secretary);
       case "send":
-        return this.renderSendLine(s.cards.words);
+        // In the centre's fixed foot a long failure detail scrolls in its
+        // own box, so the foot never takes the centre's whole height.
+        return v_flex().id("send-box").max_h(96).overflow_y_scrollbar().child(this.renderSendLine(s.cards.words));
       case "panel":
         return this.renderPanelLine(view.conversation);
       default:
@@ -684,9 +691,18 @@ export default class MakibaScreen extends View {
     };
     const band = partShown("band", flags) ? this.renderBand(view.band, s.cards.asks, s.cards.lookWords) : null;
     const built = {};
+    const shown = {};
     for (const region of BUILD_ORDER) {
-      built[region] = regions[region].filter((name) => partShown(name, flags)).map((name) => this.part(name));
+      shown[region] = regions[region].filter((name) => partShown(name, flags));
+      built[region] = shown[region].map((name) => this.part(name));
     }
+    // Where the ready part is, for the keys' cursor (revealCursor).
+    this.readyAt =
+      shown.watch.indexOf("ready") >= 0
+        ? { scroll: this.watchScroll, index: shown.watch.indexOf("ready") }
+        : shown.centre.indexOf("ready") >= 0
+          ? { scroll: this.bodyScroll, index: shown.centre.indexOf("ready") }
+          : null;
     return v_flex()
       .flex_1()
       .min_h_0()
@@ -725,7 +741,15 @@ export default class MakibaScreen extends View {
           )
           .when(mode === "three", (el) =>
             el.child(
-              v_flex().id("watch").w(WATCH_PX).flex_none().min_h_0().gap(8).overflow_y_scrollbar().children(built.watch),
+              v_flex()
+                .id("watch")
+                .w(WATCH_PX)
+                .flex_none()
+                .min_h_0()
+                .gap(8)
+                .overflow_y_scrollbar()
+                .track_scroll(this.watchScroll)
+                .children(built.watch),
             ),
           ),
       );
@@ -932,6 +956,8 @@ export default class MakibaScreen extends View {
   revealCursor() {
     const n = readyRowAt(this.lineControls, this.keyCursor);
     if (n !== null) this.readyScroll.scroll_to_item(n);
+    // In columns the ready part itself is also brought into its column's view.
+    if (n !== null && this.layout !== "one" && this.readyAt !== null) this.readyAt.scroll.scroll_to_item(this.readyAt.index);
     // A line of the full range list (Issue #57) is scrolled into its box.
     const k = rangeListRowAt(this.lineControls, this.keyCursor);
     if (k !== null) this.rangeListScroll.scroll_to_item(k);

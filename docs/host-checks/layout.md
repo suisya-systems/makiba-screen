@@ -20,9 +20,11 @@ wider, so zoom also moves the screen between the layouts.
    with its count on the right) and, at its foot, the program, prefix and
    machine fields; on the right a column of about 360 px with the failures
    band and, under it, the ready part with its "Ask to start" buttons; in
-   the middle the answer cards, the ranges, the one-off tasks and the pull
-   requests, and at the middle column's foot the secretary's line, what
-   was sent, and the panel's Open. Nothing that check 1 shows is missing.
+   the middle the answer cards and the ranges, and at the middle column's
+   foot the secretary's line, what was sent, and the panel's Open. The
+   one-off tasks and the pull requests are reached from the left column's
+   views (sidebar.md); their counts stand there. Nothing else that check 1
+   shows is missing.
 3. In check 2's layout, each of the three columns scrolls on its own when
    its content is taller than the screen; the middle column's foot (the
    secretary's line and Open) stays in view while the middle column
@@ -37,7 +39,7 @@ wider, so zoom also moves the screen between the layouts.
 6. Keyboard, in check 2's and check 4's layouts (see conversation.md for
    moving onto the screen): Tab and Shift-Tab move the bold border over the
    controls in this order: the band's "Ask the secretary to look", the
-   panel's Open, "Discuss it first", the range part's controls (each "Ask
+   left column's range and view entries (sidebar.md), the panel's Open, "Discuss it first", the range part's controls (each "Ask
    to change it", each other range's line and the "and N more" line, as
    other-ranges.md says), the failures band's buttons, then the "Ask to
    start" buttons, last. Pressing another range's line selects it in the

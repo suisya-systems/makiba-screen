@@ -13,8 +13,9 @@
 // nothing. A word the model does not send (an older makiba) is drawn as a
 // visible mark naming what is missing ("not in the model: tab.failures"),
 // never dropped, and a word that cannot be read is marked with its value.
-// Those marks are this screen's own words. The entries are not controls:
-// nothing opens a view.
+// Those marks are this screen's own words. In the one column the entries
+// are not controls; in columns the sidebar draws them as controls that
+// select the centre (Issue #63, sidebar.js viewEntries).
 
 /** The model part this module draws. */
 export const VIEWS_PARTS = Object.freeze(["views"]);

@@ -14,7 +14,8 @@
 //   centre (the rest) and the watch column (WATCH_PX).
 // - TWO columns from TWO_COLUMNS_FROM: the watch column folds; its parts
 //   (failures, ready) are drawn in the centre under the ranges, so no part
-//   is lost (the sidebar's entries are not controls and open nothing).
+//   is lost. Which parts the centre and the watch column show for the
+//   sidebar's selection is decided in sidebar.js (Issue #63).
 // - ONE column below TWO_COLUMNS_FROM, or while the width is not known:
 //   today's screen, drawn as before (layoutRegions gives null).
 //

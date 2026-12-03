@@ -1,12 +1,12 @@
 {
-  "place": "right",
+  "place": "none",
   "size": 440,
   "focusable": true,
   "palette": [
     {
       "title": "makiba screen",
-      "command": "pane.split",
-      "args": { "direction": "right", "mod": "makiba-screen" },
+      "command": "tab.new",
+      "args": { "mod": "makiba-screen" },
       "words": "makiba screen frame organization"
     }
   ]

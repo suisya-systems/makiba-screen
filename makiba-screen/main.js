@@ -497,7 +497,11 @@ export default class MakibaScreen extends View {
   // pressed entry, although the centre's controls change.
   pressSide(side, cx) {
     const s = this.state;
-    if (side.kind === "range") {
+    if (side.kind === "range" && side.id === null) {
+      // The marked line of a range list that cannot be read: the range band (its error) again.
+      this.centre = centreReduce(this.centre, { type: "range" });
+      this.cursorAim = { id: "side-ranges", inList: false };
+    } else if (side.kind === "range") {
       if (s.phase === "ok") this.pickPrev = shownSelected(s.others);
       this.pick = pickReduce(this.pick, { type: "pick", id: side.id });
       this.repick();
@@ -818,7 +822,9 @@ export default class MakibaScreen extends View {
     const t = theme();
     const s = this.state;
     const got = rangeEntries(s.cards.ranges, s.others, this.centre);
-    if (!got.ok) return this.line(got.text, t.blocked);
+    // Unreadable: the marked line is a control back to the range band, so
+    // the range part (and its error) stays reachable while a view is shown.
+    if (!got.ok) return this.control("side-ranges", div().min_w(0).text_color(t.blocked).child(got.text), this.centre.kind === "range");
     return v_flex()
       .gap(4)
       .children(got.entries.map((e) => this.control(`side-range:${e.id}`, e.text, e.selected)));
@@ -835,7 +841,8 @@ export default class MakibaScreen extends View {
       .children(
         viewEntries(this.state.views, this.centre, t).map((r) => {
           if (r.kind === "control") {
-            const label = h_flex().gap(8).child(text(r.left)).child(text(r.right));
+            // The count at the entry's right edge, as the views band draws it.
+            const label = h_flex().w_full().justify_between().gap(8).child(text(r.left)).when(r.right !== null, (el) => el.child(text(r.right)));
             return this.control(r.id, label, r.selected);
           }
           if (r.kind === "heading") return text(r.left).font_semibold();

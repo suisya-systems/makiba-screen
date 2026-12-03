@@ -70,12 +70,15 @@ export function centreReduce(state, event) {
 }
 
 /**
- * A sidebar control's id read back: `side-range:<id>` or `side-view:<key>`;
- * null for any other id.
- * @returns {{kind: "range", id: number} | {kind: "view", key: string} | null}
+ * A sidebar control's id read back: `side-range:<id>`, `side-ranges` (the
+ * marked line of a range list that cannot be read: id null) or
+ * `side-view:<key>`; null for any other id.
+ * @returns {{kind: "range", id: number|null} | {kind: "view", key: string} | null}
  */
 export function sidebarAction(id) {
   if (typeof id !== "string") return null;
+  // The ranges' own line when their list cannot be read: back to the range band.
+  if (id === "side-ranges") return { kind: "range", id: null };
   const r = /^side-range:(0|[1-9][0-9]{0,9})$/.exec(id);
   if (r) return { kind: "range", id: Number(r[1]) };
   const v = /^side-view:([a-z_]{1,32})$/.exec(id);
@@ -120,7 +123,8 @@ export function selectRegions(regions, centre) {
 /**
  * The range entries from cards.js readRanges' result and the band read for
  * the pick (others.js readRangeBand). A list readRanges cannot read is one
- * marked line and no control. Otherwise one control per range, worded as
+ * marked line, drawn as the control `side-ranges` that brings the range
+ * band (and its error) back to the centre, and no range control. Otherwise one control per range, worded as
  * readRanges words it; selected only while the centre shows the range and
  * the band shows that range as selected, so at most one is.
  * @returns {{ok: true, entries: {id: number, text: string, selected: boolean}[]} | {ok: false, text: string}}
@@ -148,11 +152,22 @@ export function rangeEntries(ranges, band, centre) {
  */
 export function viewEntries(views, centre, t) {
   const c = (p) => ({ text: p.text, color: toneColor(p.tone, t) });
-  if (!views || views.ok !== true) {
-    const error = views && typeof views.error === "string" ? views.error : "not read";
-    return [{ kind: "text", left: { text: `Views unreadable: ${error}`, color: t.blocked }, right: null }];
-  }
   const selKey = isPlainObject(centre) && centre.kind === "view" ? centre.key : null;
+  if (!views || views.ok !== true) {
+    // The views' words cannot be read, but each view's part may be: its
+    // control stays, named by a mark, so no part is out of reach.
+    const error = views && typeof views.error === "string" ? views.error : "not read";
+    return [
+      { kind: "text", left: { text: `Views unreadable: ${error}`, color: t.blocked }, right: null },
+      ...Object.keys(VIEW_PARTS).map((key) => ({
+        kind: "control",
+        id: `side-view:${key}`,
+        left: { text: `not in the model: views.${key}`, color: t.muted },
+        right: null,
+        selected: key === selKey,
+      })),
+    ];
+  }
   const rows = views.heading === null ? [] : [{ kind: "heading", left: c(views.heading), right: null }];
   for (const e of views.entries) {
     if (isViewKey(e.key)) {

@@ -3,15 +3,16 @@
 The screen's columns (Issue #58), with the real `makiba` program. The
 screen chooses its layout from its own width, divided by herdr-app's zoom:
 three columns from 1200 px, two from 1024 px, and today's one column below
-1024 px. The screen opens 440 px wide, so for these checks make its pane
-wider: drag the border at the screen's left edge to the left, with
-herdr-app's window as wide as your display allows. Zooming herdr-app in
-makes the same pane narrower in these units, and zooming out makes it
+1024 px. The palette opens the screen in a tab of its own (Issue #62), as
+wide as herdr-app's tab area; with herdr-app's window as wide as your
+display allows (about 1440 px or more) it opens in three columns. To reach
+the narrower layouts, make herdr-app's window narrower. Zooming herdr-app
+in makes the same pane narrower in these units, and zooming out makes it
 wider, so zoom also moves the screen between the layouts.
 
-1. At its opening width (440 px) the screen looks as before this change:
-   one column, the settings at the top of the area that scrolls, then the
-   band, the failures, the secretary's line and the rest under it.
+1. Below 1024 px (a narrow window, or zoomed in) the screen looks as before
+   #58: one column, the settings at the top of the area that scrolls, then
+   the band, the failures, the secretary's line and the rest under it.
 2. Widened to about 1440 px, the screen shows, across its whole width,
    the header (makiba screen, Refresh), the top line, and the band of the
    whole organization when there is a fault. Under them stand three

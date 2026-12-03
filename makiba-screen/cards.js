@@ -119,8 +119,14 @@ export function readRanges(model) {
   for (let i = 0; i < r.length; i++) {
     const g = r[i];
     if (!isPlainObject(g) || !isCount(g.id)) return { ok: false, error: `range ${i + 1} has no id` };
-    if (typeof g.heading !== "string" || typeof g.status !== "string" || typeof g.status_words !== "string") {
+    if (typeof g.heading !== "string" || typeof g.status !== "string") {
       return { ok: false, error: `range ${g.id} has no heading or status` };
+    }
+    // A range without readable status_words is still drawn, with a mark
+    // naming the key in the words' place (#59), so no other range is dropped.
+    let statusWords = g.status_words;
+    if (typeof statusWords !== "string") {
+      statusWords = statusWords === undefined ? "not in the model: status_words" : `unreadable: status_words = ${JSON.stringify(statusWords)}`;
     }
     if (g.budget_words !== null && g.budget_words !== undefined && typeof g.budget_words !== "string") {
       return { ok: false, error: `range ${g.id} has budget words that are not text` };
@@ -130,11 +136,12 @@ export function readRanges(model) {
     if (typeof g.project !== "string" || g.project === "") return { ok: false, error: `range ${g.id} has no project` };
     const issues = readItems(g);
     if (issues.error) return { ok: false, error: issues.error };
-    const text = [g.heading, g.status_words, ...(typeof g.budget_words === "string" ? [g.budget_words] : [])].join(" · ");
+    const text = [g.heading, statusWords, ...(typeof g.budget_words === "string" ? [g.budget_words] : [])].join(" · ");
     rows.push({
       id: g.id,
       heading: g.heading,
       status: g.status,
+      statusWords,
       text,
       change: g.status !== "ended",
       changeWords: controlWords(g.change, "range.change") ?? CARD_WORDS.change,

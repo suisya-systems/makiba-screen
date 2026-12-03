@@ -85,7 +85,7 @@ function wordOr(w, path, mark) {
   }
 }
 
-function readEntry(key, v) {
+function readEntry(key, v, newer) {
   const nameMark = gap(has(NAME_KEYS, key) ? NAME_KEYS[key] : `name of views.${key}`);
   if (!isPlainObject(v)) {
     return { key, name: nameMark, count: { text: `absent from the model: views.${key}`, tone: "unreadable" }, mark: null, extras: [] };
@@ -102,6 +102,9 @@ function readEntry(key, v) {
     else mark = { text: `not in the model: views.${key}.mark_words`, tone };
   } else if (v.mark === undefined) {
     mark = { text: `absent from the model: views.${key}.mark`, tone: "unreadable" };
+  } else if (newer && !has(v, "mark_words")) {
+    // A makiba that sends views_words sends mark_words on every view (#59).
+    mark = gap(`views.${key}.mark_words`);
   }
   const extras = [];
   for (const x of EXTRAS) {
@@ -156,7 +159,7 @@ export function readViews(model) {
   return {
     ok: true,
     heading,
-    entries: keys.map((k) => readEntry(k, v[k])),
+    entries: keys.map((k) => readEntry(k, v[k], has(model, "views_words"))),
     tail: history === null ? [] : [history],
   };
 }

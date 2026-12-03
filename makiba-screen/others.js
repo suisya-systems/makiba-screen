@@ -76,6 +76,9 @@ export function readRangeBand(model, ranges) {
   // sends open_runs_words on every range, so one missing there is marked;
   // an older makiba (no others_words) never drew a mark here and draws none.
   const newer = own(m, "others_words");
+  // A makiba that sends others_words sends budget_words on every range (#59);
+  // cards.js reads an absent one as null, so it is marked here.
+  const budgetAbsent = (g) => newer && isPlainObject(g) && !own(g, "budget_words");
   const selectedOpen = (id) => {
     const o = readOpen(entryOf.get(id));
     if (o.absent && newer) return { text: `range ${id} · not in the model: open_runs_words`, mark: true };
@@ -85,6 +88,9 @@ export function readRangeBand(model, ranges) {
   const selectedMarks = [];
   for (const r of ranges.rows) {
     const s = selectedOf.get(r.id);
+    if (s === true || typeof s !== "boolean") {
+      if (budgetAbsent(entryOf.get(r.id))) selectedMarks.push(`range ${r.id} · not in the model: budget_words`);
+    }
     if (s === true) selected.push({ ...r, open: selectedOpen(r.id) });
     else if (typeof s !== "boolean") {
       selected.push({ ...r, open: selectedOpen(r.id) });
@@ -116,7 +122,8 @@ export function readRangeBand(model, ranges) {
       }
       drawn.add(id);
       const status = entryOf.get(id);
-      const text = [r.heading, r.project, status.status_words, ...(typeof status.budget_words === "string" ? [status.budget_words] : [])].join(" · ");
+      const budget = typeof status.budget_words === "string" ? [status.budget_words] : budgetAbsent(status) ? ["not in the model: budget_words"] : [];
+      const text = [r.heading, r.project, r.statusWords, ...budget].join(" · ");
       const o = readOpen(status);
       if (o.absent) openAbsent = true;
       others.push({ id, text, change: r.change, changeWords: r.changeWords, mark: false, open: o.open });

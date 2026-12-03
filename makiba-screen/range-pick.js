@@ -122,7 +122,8 @@ export function shownSelected(band) {
 /**
  * The full list "and N more ranges" opens: every range read by readRanges
  * but the ones drawn as selected, in ranges[] order, worded as an other
- * line is (heading · project · status words · budget words).
+ * line is (heading · project · status words · budget words), then the
+ * range's open-tasks words (#59); a key a newer makiba leaves out is marked.
  * @returns {{id: number, text: string}[]}
  */
 export function rangeList(model, ranges, band) {
@@ -130,13 +131,22 @@ export function rangeList(model, ranges, band) {
   const m = isPlainObject(model) ? model : {};
   const entries = Array.isArray(m.ranges) ? m.ranges : [];
   const selected = new Set(band && band.ok === true ? band.selected.map((r) => r.id) : []);
+  // A makiba that sends others_words sends budget_words and open_runs_words
+  // on every range (#59): one absent is marked; the open-tasks words are on
+  // the line, as a folded range has no other place to show them.
+  const newer = Object.prototype.hasOwnProperty.call(m, "others_words");
   const lines = [];
   for (const r of ranges.rows) {
     if (selected.has(r.id)) continue;
     const g = entries.find((e) => isPlainObject(e) && e.id === r.id) ?? {};
-    const status = typeof g.status_words === "string" ? g.status_words : r.status;
-    const budget = typeof g.budget_words === "string" ? [g.budget_words] : [];
-    lines.push({ id: r.id, text: [r.heading, r.project, status, ...budget].join(" · ") });
+    const own = (k) => Object.prototype.hasOwnProperty.call(g, k);
+    const words = [r.heading, r.project, r.statusWords];
+    if (typeof g.budget_words === "string") words.push(g.budget_words);
+    else if (newer && !own("budget_words")) words.push("not in the model: budget_words");
+    if (typeof g.open_runs_words === "string") words.push(g.open_runs_words);
+    else if (newer && !own("open_runs_words")) words.push("not in the model: open_runs_words");
+    else if (own("open_runs_words") && g.open_runs_words !== null) words.push("open_runs_words unreadable: not words");
+    lines.push({ id: r.id, text: words.join(" · ") });
   }
   return lines;
 }

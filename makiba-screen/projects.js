@@ -156,7 +156,10 @@ function readRow(r, n, older) {
     if (pAbsent.length > 0) proposal.push({ text: `not in the model: ${pAbsent.join(", ")}`, tone: "muted" });
   } else if (r.proposal !== null) spans.push({ text: "not readable: proposal", tone: "blocked" });
   // An older makiba sends none of the row's words: PROJECTS_GAP names them.
-  const missing = older ? [] : ROW_WORD_KEYS.filter((k) => absent.includes(k));
+  // heading_words is older than #1192, but a makiba that sends projects_words
+  // sends it on every row (#59): one absent there is named with the others.
+  if (!older && !has(r, "heading_words")) absent.push("heading_words");
+  const missing = older ? [] : ["heading_words", ...ROW_WORD_KEYS].filter((k) => absent.includes(k));
   if (missing.length > 0) spans.push({ text: `not in the model: ${missing.join(", ")}`, tone: "muted" });
   return { n, slug, detail, detailKind, mark, spans, proposal, unreadable: false };
 }

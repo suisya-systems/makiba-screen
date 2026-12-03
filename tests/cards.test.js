@@ -87,7 +87,6 @@ test("a ranges part that cannot be read is an error", () => {
     (m) => delete m.ranges,
     (m) => (m.ranges = {}),
     (m) => (m.ranges[0].id = "65"),
-    (m) => delete m.ranges[0].status_words,
     (m) => m.ranges.push({ ...m.ranges[0] }),
   ];
   for (const [i, change] of cases.entries()) {
@@ -95,6 +94,15 @@ test("a ranges part that cannot be read is an error", () => {
     change(m);
     assert.equal(readRanges(m).ok, false, `case ${i + 1}`);
   }
+});
+
+test("a range without status_words is drawn with a mark, not refused (#59)", () => {
+  const m = fresh();
+  delete m.ranges[0].status_words;
+  const got = readRanges(m);
+  assert.equal(got.ok, true);
+  assert.ok(got.rows[0].text.includes("not in the model: status_words"), got.rows[0].text);
+  assert.equal(got.rows.length, m.ranges.length);
 });
 
 test("Ask to start: the fixed line names OWNER/NAME#N and nothing else", () => {

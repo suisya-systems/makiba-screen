@@ -31,7 +31,7 @@ import { readReady } from "./ready.js";
 import { readOneOff } from "./oneoff.js";
 import { readPullRequests } from "./prs.js";
 import { readRangeBand } from "./others.js";
-import { pickedModel } from "./range-pick.js";
+import { pickedModel, rangeList } from "./range-pick.js";
 import { readProjects, projectsLines } from "./projects.js";
 
 /** No filter: every repository. */
@@ -148,17 +148,20 @@ function hasMark(v) {
 
 // Whether the range band reads the (unfiltered) model with no error and no
 // mark anywhere: the part, every range (its status, budget and open-tasks
-// words, its Issues), the lines and the fold. Only then may the filter cut it.
+// words, its Issues), the lines, the fold and the full list the fold opens
+// (where a folded range's words are drawn). Only then may the filter cut it.
 function rangesClean(m) {
   const ranges = readRanges(m);
   if (!ranges.ok || hasMark(ranges.rows)) return false;
   const newer = own(m, "others_words");
   for (const g of m.ranges) {
     if (newer && (!own(g, "budget_words") || !own(g, "open_runs_words"))) return false;
+    if (own(g, "open_runs_words") && g.open_runs_words !== null && typeof g.open_runs_words !== "string") return false;
   }
   const band = readRangeBand(m, ranges);
   if (!band.ok || band.partMarks.length > 0 || band.selectedMarks.length > 0 || band.runsMark !== null) return false;
   if (hasMark(band.selected) || hasMark(band.others) || hasMark(band.more)) return false;
+  if (hasMark(rangeList(m, ranges, band))) return false;
   if (!newer) return true;
   const ow = m.others_words;
   return isPlainObject(ow) && own(ow, "more") && (ow.more === null || typeof ow.more === "string");

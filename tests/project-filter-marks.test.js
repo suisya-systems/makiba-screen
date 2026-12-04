@@ -90,6 +90,12 @@ test("a range part with any mark is copied as sent, so the mark stays", () => {
     "an absent budget words": ranges([(() => { const g = range(1, "kiln", true); delete g.budget_words; return g; })(), range(2, "loom", false)], [2]),
     "status words not text": ranges([range(1, "kiln", true, { status_words: 3 }), range(2, "loom", false)], [2]),
     "an unreadable Issue of a range": ranges([range(1, "kiln", true, { items: [5] }), range(2, "loom", false)], [2]),
+    "a folded range's open-tasks words unreadable": {
+      ranges: [range(1, "loom", true), range(2, "loom", false), range(3, "kiln", false, { open_runs_words: 42 })],
+      others: [2],
+      others_more: 1,
+      others_words: { more: "1 more" },
+    },
     "an older makiba's fold with no words": { ranges: [range(1, "kiln", true), range(2, "loom", false)], others: [], others_more: 1 },
   };
   for (const [name, m] of Object.entries(cases)) {

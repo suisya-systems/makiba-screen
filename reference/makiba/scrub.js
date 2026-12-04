@@ -1,0 +1,208 @@
+// Turns a raw answer of `makiba screen model` into one that carries only
+// placeholder names (Issue #68), for reference/makiba/. Every string is
+// decided by its key: the model's own words and enums are kept, names,
+// titles, free text and times are replaced, and a string under any other
+// key stops the scrub, so a new model key needs a decision here first.
+//
+//   node reference/makiba/scrub.js <raw.json>   prints the scrubbed JSON
+//
+// Plain JavaScript, no herdr-app import; runs under node.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
+
+// Kept as recorded and never searched for names: the model's enums.
+const ENUM = new Set([
+  "state", "status", "kind", "ci", "merge_state", "term_state", "stop_kind",
+  "key", "place", "place_order", "approval_mode", "mark", "cells", "makibad",
+  "who", "after", "by", "clause_id", "takes", "follow_ups", "ended_reason",
+]);
+// Project names (one name space with the name part of a repo or ref).
+const NAME = new Set(["project", "projects", "slug", "organization", "needs_you_in", "shared_with"]);
+const PERSON = new Set(["approved_by", "merged_by"]);
+const TITLE = new Set(["title", "pr_title"]);
+const TEXT = new Set([
+  "question", "why", "background", "if_yes", "if_no", "recommend",
+  "recommended_answer", "stop_line", "yes", "no", "detail", "line", "reason",
+  "brief_head", "end", "hold", "resume",
+]);
+const TIME = new Set(["since", "approved_at", "scanned_at"]);
+const FIXED = { name: "secretary" };
+const PLACEHOLDER_TIME = "2026-01-01T00:00:00.000Z";
+const REF = /^(?:([^/#\s]+)\/)?([^/#\s]+)#([0-9]+)$/;
+
+// The rule for the string at `path` (object keys from the root; array
+// elements add none).
+function rule(path) {
+  if (path.some((k) => k.endsWith("words") || k === "where")) return "keep";
+  const key = path[path.length - 1];
+  if (key === "heading") return path.includes("ranges") ? "keep" : "text";
+  if (ENUM.has(key)) return "enum";
+  if (Object.hasOwn(FIXED, key)) return "fixed";
+  if (NAME.has(key)) return "name";
+  if (key === "repo") return "repo";
+  if (key === "ref") return "ref";
+  if (key === "task_id") return "task";
+  if (PERSON.has(key)) return "person";
+  if (TITLE.has(key)) return "title";
+  if (TEXT.has(key)) return "text";
+  if (TIME.has(key)) return "time";
+  return null;
+}
+
+// Objects whose keys are project names (top.failed_in); the keys listed
+// with them are the model's own and are kept.
+const KEYED_BY_NAME = { failed_in: new Set(["organization"]) };
+const keyedByName = (path) => {
+  const key = path[path.length - 1];
+  return Object.hasOwn(KEYED_BY_NAME, key) ? KEYED_BY_NAME[key] : undefined;
+};
+
+// A name is a whole token: not inside a Latin word or number (so `caf` is
+// not found in `café`), while Japanese text may follow it directly.
+const WORD = "\\p{Script=Latin}\\p{N}_";
+const LEFT = `(?<![${WORD}.-])`;
+const RIGHT = `(?![${WORD}-]|\\.[${WORD}])`;
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const tokens = (raws) => new RegExp(`${LEFT}(?:${raws.map(escape).join("|")})${RIGHT}`, "gu");
+
+class Kept {
+  constructor(value, path) {
+    this.value = value;
+    this.path = path;
+  }
+}
+
+export function scrub(answer) {
+  // One map per kind, raw value -> placeholder, numbered by first occurrence.
+  const maps = {
+    name: [new Map(), (n) => (n === 1 ? "loom" : `loom-${n}`)],
+    owner: [new Map(), (n) => (n === 1 ? "example-org" : `example-org-${n}`)],
+    person: [new Map(), (n) => (n === 1 ? "person" : `person-${n}`)],
+    task: [new Map(), (n) => `t${n}`],
+    title: [new Map(), (n) => `Title ${n}`],
+    text: [new Map(), (n) => `Text ${n}`],
+  };
+  const put = (kind, raw) => {
+    const [map, make] = maps[kind];
+    if (!map.has(raw)) map.set(raw, make(map.size + 1));
+    return map.get(raw);
+  };
+  const kept = [];
+  // OWNER/NAME as recorded -> its placeholder, for names inside words.
+  const qualified = new Map();
+
+  function where(path) {
+    return path.length ? path.join(".") : "(root)";
+  }
+
+  function str(value, path) {
+    const r = rule(path);
+    switch (r) {
+      case "keep": {
+        const box = new Kept(value, path);
+        kept.push(box);
+        return box;
+      }
+      case "enum": return value;
+      case "fixed": return FIXED[path[path.length - 1]];
+      case "name": case "person": case "task": case "title": case "text":
+        return put(r, value);
+      case "time": return PLACEHOLDER_TIME;
+      case "repo": {
+        const i = value.indexOf("/");
+        if (i <= 0 || i !== value.lastIndexOf("/")) throw new Error(`scrub: ${where(path)}: not OWNER/NAME`);
+        const ph = `${put("owner", value.slice(0, i))}/${put("name", value.slice(i + 1))}`;
+        qualified.set(value, ph);
+        return ph;
+      }
+      case "ref": {
+        const m = REF.exec(value);
+        if (!m) throw new Error(`scrub: ${where(path)}: not [OWNER/]NAME#N`);
+        const owner = m[1] === undefined ? "" : `${put("owner", m[1])}/`;
+        const name = put("name", m[2]);
+        if (owner) qualified.set(`${m[1]}/${m[2]}`, `${owner}${name}`);
+        return `${owner}${name}#${m[3]}`;
+      }
+      default:
+        throw new Error(`scrub: ${where(path)}: a string under a key scrub.js does not know`);
+    }
+  }
+
+  function walk(v, path) {
+    if (Array.isArray(v)) return v.map((x) => walk(x, path));
+    if (v !== null && typeof v === "object") {
+      const keyed = keyedByName(path);
+      const out = {};
+      for (const [k, x] of Object.entries(v)) {
+        const key = keyed && !keyed.has(k) ? put("name", k) : k;
+        out[key] = walk(x, [...path, k]);
+      }
+      return out;
+    }
+    if (typeof v === "string") return str(v, path);
+    return v;
+  }
+
+  const boxed = walk(answer, []);
+
+  // Names inside kept words, in one pass over each word so that a
+  // placeholder put in is never replaced again. A whole OWNER/NAME goes
+  // first (an owner and a project of the same name stay apart); a bare
+  // token is a project name before it is an owner. Free text is not
+  // collected.
+  const swap = new Map(qualified);
+  for (const kind of ["name", "task", "title", "person", "owner"]) {
+    for (const [raw, ph] of maps[kind][0]) if (!swap.has(raw)) swap.set(raw, ph);
+  }
+  // The text of each word that the pass left as recorded (the word less
+  // the spans it replaced), for the survivor check below.
+  const untouched = new Map();
+  if (swap.size > 0) {
+    const re = tokens([...swap.keys()].sort((a, b) => b.length - a.length));
+    for (const box of kept) {
+      untouched.set(box, box.value.replace(re, "\u0000"));
+      box.value = box.value.replace(re, (m) => swap.get(m));
+    }
+  }
+
+  const unbox = (v) => {
+    if (v instanceof Kept) return v.value;
+    if (Array.isArray(v)) return v.map(unbox);
+    if (v !== null && typeof v === "object") {
+      const o = {};
+      for (const [k, x] of Object.entries(v)) o[k] = unbox(x);
+      return o;
+    }
+    return v;
+  };
+  const out = unbox(boxed);
+
+  // No raw value survives in the text of a word that the pass left as
+  // recorded. Every other string of the output is a placeholder, a fixed
+  // value or an enum, made or kept by the rules above, and is not searched
+  // (a title "1" is not found again inside "Title 1"). A raw value that is
+  // itself a placeholder (a project named "loom") cannot be told apart and
+  // is not looked for.
+  const placeholders = new Set();
+  for (const [, ph] of swap) placeholders.add(ph);
+  for (const kind of Object.keys(maps)) for (const ph of maps[kind][0].values()) placeholders.add(ph);
+  const raws = [...swap.keys()].filter((raw) => swap.get(raw) !== raw && !placeholders.has(raw));
+  if (raws.length > 0) {
+    const re = tokens(raws.sort((a, b) => b.length - a.length));
+    for (const [box, rest] of untouched) {
+      re.lastIndex = 0;
+      if (re.test(rest)) throw new Error(`scrub: ${where(box.path)}: a raw value survives`);
+    }
+  }
+  return out;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.length !== 3) {
+    process.stderr.write("usage: node reference/makiba/scrub.js <raw.json>\n");
+    process.exit(2);
+  }
+  const raw = JSON.parse(readFileSync(process.argv[2], "utf8"));
+  process.stdout.write(`${JSON.stringify(scrub(raw), null, 2)}\n`);
+}

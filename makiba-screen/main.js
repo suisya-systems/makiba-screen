@@ -29,8 +29,11 @@
 // own key context and moves the cursor among the controls it draws.
 // Answer cards and range rows (Issue #6, read in cards.js): "Discuss it
 // first" and "Ask to change it" open the panel through its open event.
-// The ready part (Issue #15, read in ready.js): its rows scroll in their own
-// box, which follows the keys' cursor (ScrollHandle).
+// The ready part (Issue #15, read in ready.js): in one column, more than six
+// rows scroll in their own box of fixed height, which follows the keys'
+// cursor (ScrollHandle). In columns (Issue
+// #66, reveal.js) the rows are direct children of their column, which
+// follows the cursor instead.
 // Sending (Issue #17, send.js): a press of "Ask the secretary to look",
 // "Discuss it first", "Ask to change it" or "Ask to start" sends its fixed
 // message once with `makiba send secretary`; what was sent, or that it was
@@ -96,6 +99,7 @@ import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
 import { PICK_START, pickReduce, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
 import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
+import { restartHint } from "./restart.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
 import {
   FILTER_START,
@@ -108,6 +112,7 @@ import {
   filterStateText,
   wholeOrgLabel,
 } from "./project-filter.js";
+import { columnChildren, readyBoxed, readyReveal } from "./reveal.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -252,14 +257,14 @@ export default class MakibaScreen extends View {
     // all, set from the sidebar in columns. The screen's own state: it sends
     // nothing.
     this.filter = FILTER_START;
-    // In columns (Issue #58) the watch column scrolls on its own; the keys'
-    // cursor on a ready button also reveals the ready part in the column
-    // that holds it (readyAt: that column's handle and the part's index).
+    // In columns (Issue #58) the watch column scrolls on its own.
     this.watchScroll = ScrollHandle.new();
-    this.readyAt = null;
-    // A column's reveal waiting for the timer (revealCursor): null, "asked"
-    // (the box's request not drawn yet) or "drawn" (the tick may act).
-    this.columnReveal = null;
+    // The area that reveals the keys' cursor on a ready button (Issue #66,
+    // reveal.js readyReveal): the rows' box in one column, else the column
+    // that holds the ready rows (bodyScroll is the centre column's handle).
+    this.revealHandle = { box: this.readyScroll, watch: this.watchScroll, centre: this.bodyScroll };
+    // Where the ready rows were drawn at the last render, for readyReveal.
+    this.readyPlace = { mode: "one" };
     if (!checking() && !tabKeysBound) {
       tabKeysBound = true;
       try {
@@ -625,17 +630,7 @@ export default class MakibaScreen extends View {
   // One tick of the timer: while an open waits, look once at herdr-app's
   // panes (conversation.js openTick through panelReduce); with no open
   // waiting, nothing is read.
-  // It also runs a column's reveal that revealCursor left for this tick.
   followOpen(cx) {
-    // The column is the one drawn now (a resize may have moved the ready part).
-    if (this.columnReveal === "drawn") {
-      this.columnReveal = null;
-      const at = this.layout !== "one" ? this.readyAt : null;
-      if (at !== null && readyRowAt(this.lineControls, this.keyCursor) !== null) {
-        at.scroll.scroll_to_item(at.index);
-        cx.notify();
-      }
-    }
     if (!this.panelState.wait) return;
     this.dispatch({ type: "tick", panes: listPanes() }, cx);
     cx.notify();
@@ -820,15 +815,12 @@ export default class MakibaScreen extends View {
     const shown = {};
     for (const region of BUILD_ORDER) {
       shown[region] = regions[region].filter((name) => partShown(name, flags));
-      built[region] = shown[region].map((name) => this.part(name));
+      // Issue #66: the ready part is drawn flat, each row a direct child of
+      // its column, so the column can be asked for the row (reveal.js).
+      built[region] = columnChildren(shown[region], s.ready).map((c) => this.columnChild(c, s.ready));
     }
-    // Where the ready part is, for the keys' cursor (revealCursor).
-    this.readyAt =
-      shown.watch.indexOf("ready") >= 0
-        ? { scroll: this.watchScroll, index: shown.watch.indexOf("ready") }
-        : shown.centre.indexOf("ready") >= 0
-          ? { scroll: this.bodyScroll, index: shown.centre.indexOf("ready") }
-          : null;
+    // Where the ready rows are, for the keys' cursor (revealCursor).
+    this.readyPlace = { mode, shown, ready: s.ready };
     return v_flex()
       .flex_1()
       .min_h_0()
@@ -982,6 +974,8 @@ export default class MakibaScreen extends View {
   // more". A row with a task id gets "Ask the secretary to look" (Issue #6),
   // which sends its fixed message on the person's press (Issue #17), drawn
   // with the model's words for the control, else its record name (#22).
+  // Under a binary_replaced row, the way to restart makiba in the person's
+  // login shell (Issue #48, restart.js): constant text, no control.
   renderBand(band, asks, lookWords) {
     const t = theme();
     if (!band.ok) return this.line(`Band unreadable: ${band.error}`, t.blocked);
@@ -993,11 +987,14 @@ export default class MakibaScreen extends View {
       .border_color(t.blocked)
       .child(div().font_semibold().text_color(t.blocked).child(String(band.heading)))
       .children(
-        band.rows.map((r, i) =>
-          typeof asks[i] === "string"
-            ? h_flex().gap(4).items_center().child(this.line(r.text, t.blocked)).child(this.control(`ask:${i}`, lookWords[i], false))
-            : this.line(r.text, t.blocked),
-        ),
+        band.rows.map((r, i) => {
+          const row =
+            typeof asks[i] === "string"
+              ? h_flex().gap(4).items_center().child(this.line(r.text, t.blocked)).child(this.control(`ask:${i}`, lookWords[i], false))
+              : this.line(r.text, t.blocked);
+          const hint = restartHint(r);
+          return hint === null ? row : v_flex().gap(2).child(row).child(this.line(hint, t.muted));
+        }),
       )
       .when(band.moreWords !== null, (el) => el.child(this.line(band.moreWords, t.blocked)));
   }
@@ -1118,51 +1115,72 @@ export default class MakibaScreen extends View {
 
   // The ready part (Issue #15): the model's heading words, then each row of
   // ready.rows as the model orders it (ref · title · size, why muted) with
-  // its "Ask to start" button, drawn from the row's control (ready.js), in a
-  // box that scrolls (each row is one direct child, so row n is child n), then
-  // the model's words for the entries it does not list.
+  // its "Ask to start" button, drawn from the row's control (ready.js), then
+  // the model's words for the entries it does not list. More than
+  // READY_BOX_ROWS rows stand in a box of fixed height that scrolls (each row
+  // is one direct child, so row n is child n); a box capped by max_h alone
+  // never scrolls on the host (Issue #66). Fewer rows stand with no box.
   renderReady(ready) {
     const t = theme();
-    if (!ready.ok) return this.line(`Ready unreadable: ${ready.error}`, t.blocked);
+    if (!ready.ok) return this.readyUnreadable(ready);
+    const rows = ready.rows.map((r) => this.readyRow(r));
     return v_flex()
       .gap(4)
-      .when(ready.heading !== null, (el) => el.child(div().font_semibold().child(ready.heading)))
-      .child(
-        v_flex()
-          .id("ready-rows")
-          .gap(4)
-          .max_h(320)
-          .overflow_y_scrollbar()
-          .track_scroll(this.readyScroll)
-          .children(
-            ready.rows.map((r) =>
-              v_flex()
-                .gap(2)
-                .child(
-                  h_flex()
-                    .gap(4)
-                    .items_center()
-                    .child(this.line(r.text, t.foreground))
-                    .when(r.control !== null, (el) => el.child(this.control(r.control.id, r.control.label, false))),
-                )
-                .when(r.why !== null, (el) => el.child(this.line(r.why, t.muted))),
-            ),
-          ),
+      .when(ready.heading !== null, (el) => el.child(this.readyHeading(ready)))
+      .when(readyBoxed(ready), (el) =>
+        el.child(v_flex().id("ready-rows").gap(4).h(320).overflow_y_scrollbar().track_scroll(this.readyScroll).children(rows)),
       )
+      .when(!readyBoxed(ready), (el) => el.children(rows))
       .children(ready.moreWords.map((w) => this.line(w, t.muted)));
   }
 
-  // The keys' cursor on a ready button: its row is scrolled into the box's view.
+  // The pieces of the ready part, drawn the same in the box (one column)
+  // and flat in a column (columnChild).
+  readyUnreadable(ready) {
+    return this.line(`Ready unreadable: ${ready.error}`, theme().blocked);
+  }
+
+  readyHeading(ready) {
+    return div().font_semibold().child(ready.heading);
+  }
+
+  readyRow(r) {
+    const t = theme();
+    return v_flex()
+      .gap(2)
+      .child(
+        h_flex()
+          .gap(4)
+          .items_center()
+          .child(this.line(r.text, t.foreground))
+          .when(r.control !== null, (el) => el.child(this.control(r.control.id, r.control.label, false))),
+      )
+      .when(r.why !== null, (el) => el.child(this.line(r.why, t.muted)));
+  }
+
+  // One child of a column (reveal.js columnChildren): a part as part()
+  // draws it, or one piece of the ready part drawn flat (Issue #66).
+  columnChild(c, ready) {
+    switch (c.kind) {
+      case "part":
+        return this.part(c.name);
+      case "heading":
+        return this.readyHeading(ready);
+      case "row":
+        return this.readyRow(ready.rows[c.n]);
+      case "words":
+        return this.line(c.text, theme().muted);
+      default:
+        return this.readyUnreadable(ready);
+    }
+  }
+
+  // The keys' cursor on a ready button: its row is scrolled into view, by
+  // one request on one handle (Issue #66, reveal.js readyReveal): the rows'
+  // box in one column, else the column whose direct child the row is.
   revealCursor() {
-    const n = readyRowAt(this.lineControls, this.keyCursor);
-    if (n !== null) this.readyScroll.scroll_to_item(n);
-    // In columns the ready part itself is also brought into its column's
-    // view, but on the next tick of the timer (followOpen), not in this
-    // frame: with both requests in one frame the ready box did not scroll to
-    // the row (#64 host check at 39f9376), so each frame carries one request.
-    // "asked": waiting for the frame that carries the box's request;
-    // render() makes it "drawn", and only then does the tick act.
-    this.columnReveal = n !== null && this.layout !== "one" ? "asked" : null;
+    const at = readyReveal({ ...this.readyPlace, row: readyRowAt(this.lineControls, this.keyCursor) });
+    if (at !== null) this.revealHandle[at.area].scroll_to_item(at.index);
     // A line of the full range list (Issue #57) is scrolled into its box.
     const k = rangeListRowAt(this.lineControls, this.keyCursor);
     if (k !== null) this.rangeListScroll.scroll_to_item(k);
@@ -1262,10 +1280,12 @@ export default class MakibaScreen extends View {
     const mode = s.phase === "ok" ? layoutMode(this.screenWidth) : "one";
     this.layout = mode;
     // Issue #69: the filter applies in columns only; crossing between the one
-    // column and columns reads the parts again (derive).
+    // column and columns reads the parts again (derive), before the ready
+    // rows' place is taken from them.
     if (s.phase === "ok" && activeSlug(this.filter, mode) !== s.slug) this.derive();
-    // The box's scroll request, made before this render, is carried by this frame.
-    if (this.columnReveal === "asked") this.columnReveal = "drawn";
+    // In one column the ready rows are in their box, if they have one;
+    // renderColumns says where they are in columns.
+    this.readyPlace = { mode: "one", ready: s.ready };
     const root = v_flex()
       .id("root")
       .track_focus(this.focus)

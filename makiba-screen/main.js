@@ -327,9 +327,12 @@ export default class MakibaScreen extends View {
     // The panel's state is kept through a Refresh (a read never opens or
     // closes it); its controls are hidden while the run is out.
     this.state = { phase: "loading" };
-    // A task's history shown now is read once more beside the model (#70);
-    // the one column draws no history view, so it reads none.
-    if (this.layout !== "one" && this.centre.kind === "history") this.historyEvent({ type: "refresh" }, cx);
+    // A task's history shown now is read once more beside the model (#70).
+    // this.layout is the last render's: "one" while no model was shown (a
+    // failed read) or on a narrow screen, where no history view is drawn.
+    // Then the task is dropped, not read: no history is read unseen, and
+    // none read before is shown again as current after the next read.
+    if (this.centre.kind === "history") this.historyEvent({ type: this.layout !== "one" ? "refresh" : "leave" }, cx);
     cx.notify();
     const revision = this.revision;
     cx.spawn(async (cx) => {

@@ -38,7 +38,6 @@ const ROW_KEYS = Object.freeze(["id", "occurred_at", "kind", "words", "detail"])
 const TOP_KEYS = Object.freeze(["interface", "task", "history"]);
 
 const STDERR_CAP = 400;
-const VALUE_CAP = 200;
 
 /** The view's state before any press: no task, no read. `next` only grows. */
 export const HISTORY_START = Object.freeze({ next: 1, task: null, phase: null });
@@ -63,6 +62,7 @@ function cut(text, cap) {
   return text.length > cap ? `${text.slice(0, cap)}…` : text;
 }
 
+// A value in a mark, whole: nothing read is dropped behind a mark.
 function valueText(v) {
   let s;
   try {
@@ -70,7 +70,7 @@ function valueText(v) {
   } catch {
     s = undefined;
   }
-  return cut(s ?? String(v), VALUE_CAP);
+  return s ?? String(v);
 }
 
 function gap(path) {

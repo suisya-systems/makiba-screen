@@ -43,6 +43,13 @@ test("a failures part with any mark is copied as sent, so the mark stays", () =>
     "an unreadable heading": failures({ ...clean, heading: 7 }),
     "an older makiba (no words)": failures(undefined),
     "a marked row of another project": failures(clean, [row("a", "loom"), row("b", "kiln", { title: 9 })]),
+    "a control without words": failures(clean, [row("a", "kiln", { controls: [{ key: "act.ask_look" }] }), row("b", "loom")]),
+    "a malformed control": failures(clean, [row("a", "kiln", { controls: [7] }), row("b", "loom")]),
+    "a shown row marked while its rows entry is clean": (() => {
+      const m = failures(clean);
+      m.failures.shown = [row("a", "loom", { title: 42 })];
+      return m;
+    })(),
   };
   for (const [name, m] of Object.entries(cases)) {
     const f = filterModel(m, "loom");
@@ -83,6 +90,7 @@ test("a range part with any mark is copied as sent, so the mark stays", () => {
     "an absent budget words": ranges([(() => { const g = range(1, "kiln", true); delete g.budget_words; return g; })(), range(2, "loom", false)], [2]),
     "status words not text": ranges([range(1, "kiln", true, { status_words: 3 }), range(2, "loom", false)], [2]),
     "an unreadable Issue of a range": ranges([range(1, "kiln", true, { items: [5] }), range(2, "loom", false)], [2]),
+    "an older makiba's fold with no words": { ranges: [range(1, "kiln", true), range(2, "loom", false)], others: [], others_more: 1 },
   };
   for (const [name, m] of Object.entries(cases)) {
     const f = filterModel(m, "loom");

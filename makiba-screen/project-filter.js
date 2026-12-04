@@ -133,41 +133,50 @@ function filterList(o, k, keep) {
   return isPlainObject(o) && Array.isArray(o[k]) ? { ...o, [k]: o[k].filter(keep) } : o;
 }
 
+// Whether a reading holds a mark anywhere: a text that says what the model
+// does not send or the screen cannot read, or a record flagged as a mark or
+// unreadable. A model text that happens to hold those words also counts:
+// the part is then drawn as sent, never cut wrongly.
+const MARK_TEXT = /not in the model|unreadable|not readable/;
+function hasMark(v) {
+  if (typeof v === "string") return MARK_TEXT.test(v);
+  if (Array.isArray(v)) return v.some(hasMark);
+  if (!isPlainObject(v)) return false;
+  if (v.mark === true || v.unreadable === true) return true;
+  return Object.keys(v).some((k) => hasMark(v[k]));
+}
+
 // Whether the range band reads the (unfiltered) model with no error and no
 // mark anywhere: the part, every range (its status, budget and open-tasks
 // words, its Issues), the lines and the fold. Only then may the filter cut it.
 function rangesClean(m) {
   const ranges = readRanges(m);
-  if (!ranges.ok) return false;
-  if (ranges.rows.some((r) => r.items.some((it) => it.unreadable))) return false;
+  if (!ranges.ok || hasMark(ranges.rows)) return false;
   const newer = own(m, "others_words");
   for (const g of m.ranges) {
-    if (typeof g.status_words !== "string") return false;
     if (newer && (!own(g, "budget_words") || !own(g, "open_runs_words"))) return false;
-    if (own(g, "open_runs_words") && g.open_runs_words !== null && typeof g.open_runs_words !== "string") return false;
   }
   const band = readRangeBand(m, ranges);
   if (!band.ok || band.partMarks.length > 0 || band.selectedMarks.length > 0 || band.runsMark !== null) return false;
-  if (band.selected.some((r) => r.open !== null && r.open.mark)) return false;
-  if (band.others.some((o) => o.mark || (o.open !== null && o.open.mark))) return false;
+  if (hasMark(band.selected) || hasMark(band.others) || hasMark(band.more)) return false;
   if (!newer) return true;
   const ow = m.others_words;
   return isPlainObject(ow) && own(ow, "more") && (ow.more === null || typeof ow.more === "string");
 }
 
 // Whether the failures part reads with no mark anywhere: its heading and
-// fold words as the model sent them, and every row (shown or not) with no
-// mark. Only then may the filter cut it.
+// fold words as the model sent them, the shown rows as drawn (with their
+// controls' labels), and every row of failures.rows. Only then may the
+// filter cut it.
 function failuresClean(f, read) {
   const w = f.words;
   if (!isPlainObject(w) || read.moreWords !== null) return false;
-  if (!(read.heading === null ? w.heading === null : read.heading === w.heading)) return false;
-  for (const k of ["more", "more_stuck"]) {
+  for (const k of ["heading", "more", "more_stuck"]) {
     if (!own(w, k) || (w[k] !== null && !isSlug(w[k]))) return false;
   }
-  if (read.fold.some((x) => x.text !== w.more && x.text !== w.more_stuck)) return false;
+  if (hasMark(read)) return false;
   const all = readFailures({ failures: { ...f, shown: f.rows, more: 0, more_unattended: 0 } }, () => null);
-  return all.ok && !all.hidden && all.rows.every((r) => r.marks.length === 0);
+  return all.ok && !all.hidden && !hasMark(all.rows);
 }
 
 /**

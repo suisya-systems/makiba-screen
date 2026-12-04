@@ -129,8 +129,8 @@ test("unreadable ranges stay an error", () => {
 
 test("main.js draws the band from others.js and no longer lists others as not drawn", () => {
   const src = readFileSync(new URL("../makiba-screen/main.js", import.meta.url), "utf8");
-  assert.match(src, /import \{[^}]*\bOTHERS_PARTS\b[^}]*\breadRangeBand\b[^}]*\} from "\.\/others\.js"/);
-  assert.match(src, /readRangeBand\(out\.answer\.model, this\.state\.cards\.ranges\)/);
+  assert.match(src, /import \{[^}]*\bOTHERS_PARTS\b[^}]*\} from "\.\/others\.js"/);
+  assert.match(src, /s\.others = parts\.others/);
   assert.match(src, /!OTHERS_PARTS\.includes\(p\.name\)/);
   assert.match(src, /this\.renderRanges\(s\.others\)/);
   const start = src.indexOf("  renderRanges(ranges) {");

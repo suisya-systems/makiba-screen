@@ -18,6 +18,8 @@
 // null draws nothing; absent or unreadable keeps a visible mark. With no
 // others_words at all (an older makiba) the band is drawn as before.
 
+import { sendsTotalWords } from "./projects.js";
+
 /** The model parts this module draws (ranges is drawn with them, cards.js reads it). */
 export const OTHERS_PARTS = Object.freeze(["others", "others_more"]);
 
@@ -79,6 +81,11 @@ export function readRangeBand(model, ranges) {
   // A makiba that sends others_words sends budget_words on every range (#59);
   // cards.js reads an absent one as null, so it is marked here.
   const budgetAbsent = (g) => newer && isPlainObject(g) && !own(g, "budget_words");
+  // total_words (makiba#1216, Issue #73) is drawn on the selected range's
+  // card only; an absent one is marked only when the answer's makiba sends
+  // it (projects.js sendsTotalWords), as one before #1216 does not.
+  const sendsTotal = sendsTotalWords(m);
+  const totalAbsent = (g) => newer && sendsTotal && isPlainObject(g) && !own(g, "total_words");
   const selectedOpen = (id) => {
     const o = readOpen(entryOf.get(id));
     if (o.absent && newer) return { text: `range ${id} · not in the model: open_runs_words`, mark: true };
@@ -90,6 +97,7 @@ export function readRangeBand(model, ranges) {
     const s = selectedOf.get(r.id);
     if (s === true || typeof s !== "boolean") {
       if (budgetAbsent(entryOf.get(r.id))) selectedMarks.push(`range ${r.id} · not in the model: budget_words`);
+      if (totalAbsent(entryOf.get(r.id))) selectedMarks.push(`range ${r.id} · not in the model: total_words`);
     }
     if (s === true) selected.push({ ...r, open: selectedOpen(r.id) });
     else if (typeof s !== "boolean") {

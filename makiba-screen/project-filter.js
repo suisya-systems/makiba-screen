@@ -133,16 +133,41 @@ function filterList(o, k, keep) {
   return isPlainObject(o) && Array.isArray(o[k]) ? { ...o, [k]: o[k].filter(keep) } : o;
 }
 
-// Whether the range band reads the (unfiltered) model with no error or mark.
+// Whether the range band reads the (unfiltered) model with no error and no
+// mark anywhere: the part, every range (its status, budget and open-tasks
+// words, its Issues), the lines and the fold. Only then may the filter cut it.
 function rangesClean(m) {
   const ranges = readRanges(m);
   if (!ranges.ok) return false;
+  if (ranges.rows.some((r) => r.items.some((it) => it.unreadable))) return false;
+  const newer = own(m, "others_words");
+  for (const g of m.ranges) {
+    if (typeof g.status_words !== "string") return false;
+    if (newer && (!own(g, "budget_words") || !own(g, "open_runs_words"))) return false;
+    if (own(g, "open_runs_words") && g.open_runs_words !== null && typeof g.open_runs_words !== "string") return false;
+  }
   const band = readRangeBand(m, ranges);
-  if (!band.ok || band.partMarks.length > 0 || band.selectedMarks.length > 0) return false;
-  if (band.others.some((o) => o.mark)) return false;
-  if (!own(m, "others_words")) return true;
+  if (!band.ok || band.partMarks.length > 0 || band.selectedMarks.length > 0 || band.runsMark !== null) return false;
+  if (band.selected.some((r) => r.open !== null && r.open.mark)) return false;
+  if (band.others.some((o) => o.mark || (o.open !== null && o.open.mark))) return false;
+  if (!newer) return true;
   const ow = m.others_words;
   return isPlainObject(ow) && own(ow, "more") && (ow.more === null || typeof ow.more === "string");
+}
+
+// Whether the failures part reads with no mark anywhere: its heading and
+// fold words as the model sent them, and every row (shown or not) with no
+// mark. Only then may the filter cut it.
+function failuresClean(f, read) {
+  const w = f.words;
+  if (!isPlainObject(w) || read.moreWords !== null) return false;
+  if (!(read.heading === null ? w.heading === null : read.heading === w.heading)) return false;
+  for (const k of ["more", "more_stuck"]) {
+    if (!own(w, k) || (w[k] !== null && !isSlug(w[k]))) return false;
+  }
+  if (read.fold.some((x) => x.text !== w.more && x.text !== w.more_stuck)) return false;
+  const all = readFailures({ failures: { ...f, shown: f.rows, more: 0, more_unattended: 0 } }, () => null);
+  return all.ok && !all.hidden && all.rows.every((r) => r.marks.length === 0);
 }
 
 /**
@@ -169,7 +194,8 @@ export function filterModel(model, slug) {
   }
   if (own(model, "failures")) {
     const read = readFailures(model, () => null);
-    if (read.ok && !read.hidden) {
+    if (read.ok && !read.hidden && !failuresClean(model.failures, read)) unfiltered.push("failures");
+    else if (read.ok && !read.hidden) {
       const f = model.failures;
       const rows = f.rows.filter(one);
       const failures = { ...f, rows, shown: rows, more: 0, more_unattended: 0 };

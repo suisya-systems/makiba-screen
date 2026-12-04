@@ -773,7 +773,7 @@ export default class MakibaScreen extends View {
       case "ranges":
         return this.wholeOrg("ranges", this.renderRanges(s.others));
       case "failures":
-        return renderFailures(this, s.cards.failures, ui);
+        return this.wholeOrg("failures", renderFailures(this, s.cards.failures, ui));
       case "ready":
         return this.renderReady(s.ready);
       case "one_off":

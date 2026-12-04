@@ -231,7 +231,8 @@ function card(el, t) {
 // ground, as in columns): child(x) stands x in a card of its own; child(x,
 // OWN_BOXES) adds x as it is, for the parts that draw their own boxes or
 // stand on the ground in columns too (renderColumns columnBox: answers,
-// failures, secretary, send, panel, placeholders, ran). `when` hands the
+// failures, secretary, send, panel, placeholders, ran; the band, which has
+// its own bordered box). `when` hands the
 // stack itself to its branch; `el` is the element built.
 const OWN_BOXES = true;
 function cardStack(el, t) {
@@ -860,7 +861,7 @@ export default class MakibaScreen extends View {
     const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff));
     const renderPullRequests = (screen, prs, ui) => this.drawn("pull_requests", () => drawPullRequests(screen, prs, ui));
     return cardStack(v_flex().gap(GAP_CARDS), t)
-      .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords)))
+      .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords), OWN_BOXES))
       .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }), OWN_BOXES)
       .child(this.renderSecretaryLine(view.secretary), OWN_BOXES)
       .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words), OWN_BOXES))
@@ -1872,10 +1873,14 @@ export default class MakibaScreen extends View {
           ]);
         });
         const heading = f.heading !== null ? this.marked("failed", this.line(String(f.heading), t.blocked)) : null;
+        // The part's own card, as today's drawer gives it its box
+        // (failures-view.js): columnBox and the one column leave it unwrapped.
         return {
-          el: this.wholeOrg(
-            "failures",
-            list("failures", rows, heading, f.heading).children(f.fold.map((l) => this.line(l.text, l.tone === "blocked" ? t.blocked : t.muted))),
+          el: card(v_flex(), t).child(
+            this.wholeOrg(
+              "failures",
+              list("failures", rows, heading, f.heading).children(f.fold.map((l) => this.line(l.text, l.tone === "blocked" ? t.blocked : t.muted))),
+            ),
           ),
           marks: [],
         };

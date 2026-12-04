@@ -181,9 +181,9 @@ test("the view draws each row's words blocked only for failed checks on an open 
 
 test("pull_requests leaves the placeholder list: main.js reads, registers and draws it after ready", () => {
   const main = readFileSync(join(here, "..", "makiba-screen", "main.js"), "utf8");
-  assert.match(main, /import \{[^}]*\bPR_PARTS\b[^}]*\breadPullRequests\b[^}]*\} from "\.\/prs\.js";/);
+  assert.match(main, /import \{[^}]*\bPR_PARTS\b[^}]*\} from "\.\/prs\.js";/);
   assert.match(main, /import \{ renderPullRequests \} from "\.\/prs-view\.js";/);
-  assert.match(main, /prs: readPullRequests\(out\.answer\.model\)/);
+  assert.match(main, /s\.prs = parts\.prs/);
   assert.match(main, /\.filter\(\(p\) => [^\n]*!PR_PARTS\.includes\(p\.name\)/);
   const ready = main.indexOf(".child(this.renderReady(s.ready))");
   const prs = main.indexOf(".child(renderPullRequests(this, s.prs,");

@@ -113,9 +113,9 @@ test("the empty list of a recorded answer is said, not left blank", () => {
 test("one_off leaves the placeholder list: main.js reads, registers and draws it after ready", () => {
   assert.deepEqual([...ONE_OFF_PARTS], ["one_off"]);
   const main = readFileSync(join(here, "..", "makiba-screen", "main.js"), "utf8");
-  assert.match(main, /import \{[^}]*\bONE_OFF_PARTS\b[^}]*\breadOneOff\b[^}]*\} from "\.\/oneoff\.js";/);
+  assert.match(main, /import \{[^}]*\bONE_OFF_PARTS\b[^}]*\} from "\.\/oneoff\.js";/);
   assert.match(main, /import \{ renderOneOff \} from "\.\/oneoff-view\.js";/);
-  assert.match(main, /oneOff: readOneOff\(out\.answer\.model\)/);
+  assert.match(main, /s\.oneOff = parts\.oneOff/);
   assert.match(main, /\.filter\(\(p\) => [^\n]*!ONE_OFF_PARTS\.includes\(p\.name\)/);
   assert.match(main, /\.child\(this\.renderReady\(s\.ready\)\)\s*\n\s*\.child\(renderOneOff\(s\.oneOff\)\)/);
   const view = readFileSync(join(here, "..", "makiba-screen", "oneoff-view.js"), "utf8");

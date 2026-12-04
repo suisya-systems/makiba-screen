@@ -114,7 +114,7 @@ test("the keys reach and press the ready buttons after the other controls, and r
 test("main.js draws the ready part after the range rows from the tested descriptors; a press sends only through send.js", () => {
   const src = readFileSync(new URL("../makiba-screen/main.js", import.meta.url), "utf8");
   assert.match(src, /from "\.\/ready\.js"/);
-  assert.match(src, /ready: readReady\(out\.answer\.model\)/, "the ready part is read from the raw model");
+  assert.match(src, /s\.ready = parts\.ready/, "the ready part is read through shownParts (#69)");
   const ranges = src.indexOf(".child(this.renderRanges(");
   const ready = src.indexOf(".child(this.renderReady(");
   assert.ok(ranges > 0 && ready > ranges, "the ready part is drawn after the range rows");

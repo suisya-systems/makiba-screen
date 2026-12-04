@@ -55,3 +55,19 @@ wider, so zoom also moves the screen between the layouts.
 8. In check 2's layout, a press of "Ask to start" sends as before and what
    was sent shows at the middle column's foot, without the middle column
    scrolling.
+9. The keys' cursor in the columns (Issue #66), with the stand-in
+   (stand-in.md) and `tests/fixtures/model-interface-2-answers-ranges.json`
+   (95 ready rows). In check 2's layout the ready rows stand in the right
+   column without a box of their own and scroll with that column. Tab and
+   Shift-Tab through the "Ask to start" buttons, one key at a time and then
+   holding Tab down: after every key the row with the bold border is fully
+   in view in the right column. Scroll the column with the wheel so a row
+   is cut by the column's bottom edge and Tab onto it, then so a row is cut
+   by the top edge and Shift-Tab onto it: each time the row comes fully
+   into view. In check 4's layout the same holds in the middle column.
+10. Make herdr-app's window low, so the right column is shorter than about
+    400 px, and repeat check 9: each bordered row that is not taller than
+    the column is fully in view after each key. A row taller than the
+    column (a long title or reason wrapped in a very low window) shows its
+    near edge. Below 1024 px (check 1's layout) the rows are in their box
+    again, as ready.md checks 3 and 4 say.

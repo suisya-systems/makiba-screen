@@ -12,8 +12,9 @@
 // state_words. A field that is null draws nothing. A field that is absent
 // or unreadable is a visible mark, never dropped: when the whole
 // projects_words is absent (a makiba before #1192) the band is drawn as
-// before, with its one mark for what the model did not send. The entries
-// are not filters: they have no control.
+// before, with its one mark for what the model did not send. The lines
+// drawn here have no control; in the column layouts the sidebar draws the
+// same rows as the project filter's controls (Issue #69, project-filter.js).
 
 /** The model part this module draws. */
 export const PROJECT_PARTS = Object.freeze(["projects"]);

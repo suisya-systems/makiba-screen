@@ -224,7 +224,7 @@ test("cardsView reads the parts this module draws", () => {
 test("main.js draws the cards and rows and routes every press through controlAction", () => {
   const src = readFileSync(new URL("../makiba-screen/main.js", import.meta.url), "utf8");
   assert.match(src, /from "\.\/cards\.js"/);
-  assert.match(src, /cards: cardsView\(out\.answer\.model\)/, "the cards are read from the raw model");
+  assert.match(src, /s\.cards = parts\.cards/, "the cards are read through shownParts (#69)");
   assert.match(src, /if \(got\.press !== null\) this\.pressControl\(got\.press, cx\)/, "keys press any drawn control");
   assert.match(src, /controlAction\(id\)/);
   assert.match(src, /\.max_h\(\d+\)\.overflow_y_scrollbar\(\)/, "a long question scrolls in its box");

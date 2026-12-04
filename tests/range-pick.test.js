@@ -121,7 +121,7 @@ test("the range lines and the fold are controls that send nothing", () => {
   assert.ok(src.includes("pick:"));
   assert.ok(src.includes('"ranges-more"'));
   assert.ok(src.includes("pickReduce("));
-  assert.ok(src.includes("pickedModel("));
+  assert.ok(src.includes("pickId: this.pick.id"));
   const start = src.indexOf('action.kind === "pick"');
   assert.ok(start >= 0);
   const branch = src.slice(start, src.indexOf("return;", start));

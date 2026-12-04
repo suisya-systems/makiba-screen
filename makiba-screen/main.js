@@ -40,6 +40,9 @@
 // act.ask_look sends as the band's does.
 // The views band (Issue #31, read in views.js, drawn by views-view.js): each
 // view's count and its failed or needs-you mark; the entries are not controls.
+// The project filter (Issue #69, project-filter.js): in columns the sidebar's
+// project entries filter the parts that carry a project to one repository;
+// the screen's own state, it sends nothing and runs no verb.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
 import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
@@ -69,17 +72,17 @@ import {
 } from "./conversation.js";
 import {
   DRAWN_PARTS as CARD_PARTS,
-  cardsView,
   sentStart,
   sentAfterRead,
   secretaryText,
   discussingAfter,
   markDiscussing,
   controlAction,
+  readAnswers,
 } from "./cards.js";
-import { READY_PARTS, readReady, readyRowAt } from "./ready.js";
-import { OTHERS_PARTS, readRangeBand } from "./others.js";
-import { ONE_OFF_PARTS, readOneOff } from "./oneoff.js";
+import { READY_PARTS, readyRowAt } from "./ready.js";
+import { OTHERS_PARTS } from "./others.js";
+import { ONE_OFF_PARTS } from "./oneoff.js";
 import { renderOneOff } from "./oneoff-view.js";
 import { FAILURES_PARTS } from "./failures.js";
 import { renderFailures } from "./failures-view.js";
@@ -87,13 +90,24 @@ import { PROJECT_PARTS, readProjects } from "./projects.js";
 import { projectsElement } from "./projects-view.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 import { toneColor, BODY_SCROLL_INDEX } from "./top.js";
-import { PR_PARTS, readPullRequests } from "./prs.js";
+import { PR_PARTS } from "./prs.js";
 import { renderPullRequests } from "./prs-view.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
-import { PICK_START, pickReduce, pickedModel, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
+import { PICK_START, pickReduce, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
 import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
+import {
+  FILTER_START,
+  filterReduce,
+  projectAction,
+  projectSlugAt,
+  activeSlug,
+  shownParts,
+  projectEntries,
+  filterStateText,
+  wholeOrgLabel,
+} from "./project-filter.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -234,6 +248,10 @@ export default class MakibaScreen extends View {
     // by default, or a view the sidebar selected. The screen's own state:
     // it sends nothing.
     this.centre = CENTRE_START;
+    // The project filter (Issue #69, project-filter.js): one repository or
+    // all, set from the sidebar in columns. The screen's own state: it sends
+    // nothing.
+    this.filter = FILTER_START;
     // In columns (Issue #58) the watch column scrolls on its own; the keys'
     // cursor on a ready button also reveals the ready part in the column
     // that holds it (readyAt: that column's handle and the part's index).
@@ -290,6 +308,7 @@ export default class MakibaScreen extends View {
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
     this.pickPrev = null;
     this.centre = centreReduce(this.centre, { type: "settings_changed" });
+    this.filter = filterReduce(this.filter, { type: "settings_changed" });
     this.dispatch({ type: "settings_changed" }, cx);
     cx.notify();
   }
@@ -325,22 +344,24 @@ export default class MakibaScreen extends View {
         ? {
             phase: "ok",
             view: frameView(out.answer),
-            cards: cardsView(out.answer.model),
-            ready: readReady(out.answer.model),
-            oneOff: readOneOff(out.answer.model),
-            prs: readPullRequests(out.answer.model),
+            // The answer cards of the whole model, for the screen's memories
+            // (a card the filter hides keeps its Discussing mark).
+            allAnswers: readAnswers(out.answer.model),
             views: readViews(out.answer.model),
             projects: readProjects(out.answer.model),
             model: out.answer.model,
             ran: out.ran,
           }
         : { phase: "error", message: out.answer.message, ran: out.ran };
-      // The range band (Issue #28) from the same range rows the change control's send reads.
-      if (out.answer.ok) this.state.others = readRangeBand(out.answer.model, this.state.cards.ranges);
-      // The person's pick (Issue #57) holds while its range is in the model.
+      // The person's pick (Issue #57) holds while its range is in the model,
+      // the filter (Issue #69) while its project is; then the parts are read
+      // for both (derive): the cards, the range band (Issue #28) from the
+      // same range rows the change control's send reads, ready, one-off and
+      // pull requests.
       if (out.answer.ok) {
         this.pick = pickReduce(this.pick, { type: "read", model: out.answer.model });
-        this.repick();
+        this.filter = filterReduce(this.filter, { type: "read", model: out.answer.model });
+        this.derive();
       }
       // On a new read, an open under way whose secretary is no longer the
       // one it opens stops, and an open panel whose pane is no longer listed
@@ -362,7 +383,7 @@ export default class MakibaScreen extends View {
         const cards = this.state.cards;
         this.sent = sentAfterRead(this.sent, cards.conv);
         this.discussing = discussingAfter(this.discussing, {
-          entryIds: cards.answers.ok ? cards.answers.cards.map((c) => c.id) : null,
+          entryIds: this.state.allAnswers.ok ? this.state.allAnswers.cards.map((c) => c.id) : null,
           panelHeld: panelHeld(this.panelState),
         });
       } else {
@@ -450,6 +471,12 @@ export default class MakibaScreen extends View {
   // when the panel is open or opening after the press. Then ask, start,
   // discuss and change send their fixed message (send.js pressMessage) once.
   pressControl(id, cx) {
+    // A project entry (Issue #69): the screen's own state only.
+    const project = projectAction(id);
+    if (project !== null) {
+      this.pressProject(id, project, cx);
+      return;
+    }
     // A sidebar entry (Issue #63): the screen's own state only.
     const side = sidebarAction(id);
     if (side !== null) {
@@ -466,7 +493,7 @@ export default class MakibaScreen extends View {
       this.pick = pickReduce(this.pick, event);
       this.repick();
       const s = this.state;
-      const list = action.kind === "more" && s.phase === "ok" ? rangeList(s.model, s.cards.ranges, s.others) : [];
+      const list = action.kind === "more" && s.phase === "ok" ? rangeList(s.shownModel, s.cards.ranges, s.others) : [];
       this.cursorAim = s.phase === "ok" ? pickAim(action.kind, s.others, list, this.pickPrev) : null;
       if (this.cursorAim === null) this.keyCursor = 0;
       if (action.kind === "more") this.rangeListScroll.scroll_to_item(0);
@@ -514,12 +541,45 @@ export default class MakibaScreen extends View {
     cx.notify();
   }
 
+  // A press of a project entry (Issue #69, project-filter.js): All, or one
+  // project of the shown projects part. Nothing is sent and no verb is run;
+  // the centre's selection stays. The keys' cursor stays on the entry.
+  pressProject(id, action, cx) {
+    const s = this.state;
+    if (action.kind === "all") this.filter = filterReduce(this.filter, { type: "all" });
+    else {
+      const slug = s.phase === "ok" ? projectSlugAt(s.projects, action.n) : null;
+      if (slug === null) return;
+      this.filter = filterReduce(this.filter, { type: "project", slug });
+    }
+    this.derive();
+    this.cursorAim = { id, inList: false };
+    cx.notify();
+  }
+
   // The range band for the person's pick (Issue #57): the shown model with
   // the picked range selected (range-pick.js pickedModel), or as it is.
   repick() {
+    this.derive();
+  }
+
+  // The parts drawn and pressed (project-filter.js shownParts): the pick
+  // (Issue #57) on the whole model, then the filter (Issue #69) when the
+  // screen is in columns, then every reader on that copy. Drawing and the
+  // presses read the same parts, so an index names the drawn row.
+  derive() {
     const s = this.state;
     if (s.phase !== "ok") return;
-    s.others = readRangeBand(pickedModel(s.model, this.pick.id, this.pickPrev), s.cards.ranges);
+    const slug = activeSlug(this.filter, layoutMode(this.screenWidth));
+    const parts = shownParts(s.model, { slug, pickId: this.pick.id, pickPrev: this.pickPrev });
+    s.cards = parts.cards;
+    s.ready = parts.ready;
+    s.oneOff = parts.oneOff;
+    s.prs = parts.prs;
+    s.others = parts.others;
+    s.unfiltered = parts.unfiltered;
+    s.shownModel = parts.model;
+    s.slug = parts.slug;
   }
 
   // The only place the screen sends (Issue #17), called only from
@@ -696,18 +756,22 @@ export default class MakibaScreen extends View {
     const ui = { div, v_flex, h_flex, theme: t };
     switch (name) {
       case "projects":
-        return projectsElement(s.projects);
+        // In columns the projects are the sidebar's filter entries (Issue #69).
+        return this.renderProjectEntries();
+      case "filter":
+        // The filter's state line (Issue #69): the filtered project's own entry.
+        return this.line(filterStateText(s.projects, s.slug), t.accent);
       case "views":
         // In columns the views are the sidebar's entries (Issue #63).
         return this.renderViewEntries();
       case "ranges_side":
-        return this.renderRangeEntries();
+        return this.wholeOrg("ranges", this.renderRangeEntries());
       case "settings":
         return this.renderSettings();
       case "answers":
         return this.renderAnswers(s.cards.answers, s.cards.words);
       case "ranges":
-        return this.renderRanges(s.others);
+        return this.wholeOrg("ranges", this.renderRanges(s.others));
       case "failures":
         return renderFailures(this, s.cards.failures, ui);
       case "ready":
@@ -744,6 +808,8 @@ export default class MakibaScreen extends View {
     const view = s.view;
     // Issue #63: the sidebar's range entries, and the centre for the selection.
     const regions = selectRegions(layoutRegions(mode), this.centre);
+    // Issue #69: the filter's state line on top of the centre while a project is filtered.
+    if (s.slug !== null && filterStateText(s.projects, s.slug) !== null) regions.centre.unshift("filter");
     const flags = {
       bandShown: this.bandShown(view.band),
       sendShown: this.sendState.shown !== null,
@@ -815,6 +881,36 @@ export default class MakibaScreen extends View {
       );
   }
 
+  // A part the filter could not cut (its reading of the whole model has an
+  // error or a mark, project-filter.js filterModel) is drawn as sent under
+  // the model's words for the whole organization (Issue #69).
+  wholeOrg(name, element) {
+    const s = this.state;
+    if (s.slug === null || !s.unfiltered.includes(name)) return element;
+    return v_flex().gap(4).child(this.line(wholeOrgLabel(s.model), theme().muted)).child(element);
+  }
+
+  // The sidebar's project entries (Issue #69, project-filter.js
+  // projectEntries): "All repositories" and one control per readable
+  // project, the filtered one highlighted; an unreadable row and a
+  // project's proposal line are text.
+  renderProjectEntries() {
+    const t = theme();
+    const spans = (list) =>
+      h_flex()
+        .min_w(0)
+        .gap(6)
+        .flex_wrap()
+        .children(list.map((p) => div().min_w(0).text_color(t[p.tone]).child(String(p.text))));
+    return v_flex()
+      .gap(4)
+      .children(
+        projectEntries(this.state.projects, this.filter).map((r) =>
+          r.kind === "control" ? this.control(r.id, spans(r.spans), r.selected) : spans(r.spans),
+        ),
+      );
+  }
+
   // The sidebar's range entries (Issue #63, sidebar.js rangeEntries): one
   // control per range, worded by the model, the one the centre shows
   // highlighted; a list that cannot be read is one marked line.
@@ -836,10 +932,17 @@ export default class MakibaScreen extends View {
   renderViewEntries() {
     const t = theme();
     const text = (p) => div().min_w(0).text_color(p.color).child(String(p.text));
+    const rows = viewEntries(this.state.views, this.centre, t);
+    // Issue #69: under a filter the counts are still the whole
+    // organization's; the model's words for it stand under the heading.
+    if (this.state.slug !== null) {
+      const at = rows.length > 0 && rows[0].kind === "heading" ? 1 : 0;
+      rows.splice(at, 0, { kind: "text", left: { text: wholeOrgLabel(this.state.model), color: t.muted }, right: null });
+    }
     return v_flex()
       .gap(2)
       .children(
-        viewEntries(this.state.views, this.centre, t).map((r) => {
+        rows.map((r) => {
           if (r.kind === "control") {
             // The count at the entry's right edge, as the views band draws it.
             const label = h_flex().w_full().justify_between().gap(8).child(text(r.left)).when(r.right !== null, (el) => el.child(text(r.right)));
@@ -959,7 +1062,7 @@ export default class MakibaScreen extends View {
     if (!ranges.ok) return this.line(`Ranges unreadable: ${ranges.error}`, t.blocked);
     const fold = ranges.more !== null && ranges.more.count !== null && ranges.more.count > 0;
     const listOpen = fold && this.pick.list === true;
-    const list = listOpen ? rangeList(this.state.model, this.state.cards.ranges, ranges) : [];
+    const list = listOpen ? rangeList(this.state.shownModel, this.state.cards.ranges, ranges) : [];
     return v_flex()
       .gap(4)
       .children([...ranges.partMarks, ...ranges.selectedMarks].map((w) => this.line(w, t.blocked)))
@@ -1158,6 +1261,9 @@ export default class MakibaScreen extends View {
     // (layout.js); any other phase, or a narrow screen, is today's one column.
     const mode = s.phase === "ok" ? layoutMode(this.screenWidth) : "one";
     this.layout = mode;
+    // Issue #69: the filter applies in columns only; crossing between the one
+    // column and columns reads the parts again (derive).
+    if (s.phase === "ok" && activeSlug(this.filter, mode) !== s.slug) this.derive();
     // The box's scroll request, made before this render, is carried by this frame.
     if (this.columnReveal === "asked") this.columnReveal = "drawn";
     const root = v_flex()

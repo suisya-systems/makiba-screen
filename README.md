@@ -64,6 +64,13 @@ types keys.
     an older makiba does not send, and the rows the view draws with their
     colours, plain
     JavaScript tested under node; `views-view.js` draws those rows.
+  - `project-filter.js` — the project filter (Issue #69): in the column
+    layouts the sidebar's "All repositories" and project entries are
+    controls that filter the parts carrying a project to one repository
+    (the band of the whole organization and the top line never), the
+    screen's own state that sends nothing; the parts drawn and pressed are
+    read through one derivation (`shownParts`), plain JavaScript tested
+    under node.
   - `layout.js` — the screen's columns at its width (three columns from
     1200 px, two from 1024 px, one below), which part goes in which column
     and the order they are built in, plain JavaScript tested under node.

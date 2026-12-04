@@ -1052,7 +1052,11 @@ export default class MakibaScreen extends View {
       .children(
         projectEntries(this.state.projects, this.filter).map((r) => {
           const line = r.kind === "control" ? this.projectLine(r.id) : null;
-          if (line !== null && line.ok) return this.control(r.id, this.lineLabel(line), r.selected);
+          if (line !== null && line.ok) {
+            const kept = diagnostics(...r.spans.map((x) => x.text));
+            const el = this.control(r.id, this.lineLabel(line), r.selected);
+            return kept.length === 0 ? el : v_flex().gap(2).child(el).children(kept.map((x) => this.line(x, t.blocked)));
+          }
           const today = r.kind === "control" ? this.control(r.id, spans(r.spans), r.selected) : spans(r.spans);
           return line === null ? today : v_flex().gap(2).child(today).child(this.line(line.mark, t.blocked));
         }),
@@ -1075,7 +1079,11 @@ export default class MakibaScreen extends View {
         got.entries.map((e) => {
           const g = s.model && Array.isArray(s.model.ranges) ? s.model.ranges.find((x) => x !== null && typeof x === "object" && x.id === e.id) : null;
           const line = g ? readLine(g, `ranges[id ${e.id}]`) : null;
-          if (line !== null && line.ok) return this.control(`side-range:${e.id}`, this.lineLabel(line), e.selected);
+          if (line !== null && line.ok) {
+            const kept = diagnostics(e.text);
+            const el = this.control(`side-range:${e.id}`, this.lineLabel(line), e.selected);
+            return kept.length === 0 ? el : v_flex().gap(2).child(el).children(kept.map((x) => this.line(x, t.blocked)));
+          }
           const today = this.marked(rangeLook(e.status), this.control(`side-range:${e.id}`, e.text, e.selected));
           return line === null ? today : v_flex().gap(2).child(today).child(this.line(line.mark, t.blocked));
         }),
@@ -1709,11 +1717,13 @@ export default class MakibaScreen extends View {
       return words === null ? null : this.partHead({ words, count: headingCount(m, part) });
     };
     // With no heading words from the model, today's heading (or its mark) stays.
-    const list = (part, children, today = null) => {
+    // A today heading that carries a mark stays under the model's heading.
+    const list = (part, children, today = null, todayText = null) => {
       const h = head(part);
       return v_flex()
         .gap(12)
         .when(h !== null, (el) => el.child(h))
+        .when(h !== null, (el) => el.children(diagnostics(todayText).map((x) => this.line(x, t.blocked))))
         .when(h === null && today !== null, (el) => el.child(today))
         .children(children);
     };
@@ -1735,6 +1745,7 @@ export default class MakibaScreen extends View {
               ]);
             }),
             this.line(String(prs.heading), prs.headingMark === false ? t.foreground : t.blocked),
+            String(prs.heading),
           ).children((prs.marks || []).map((x) => this.line(x, t.blocked))),
           marks: [],
         };
@@ -1755,7 +1766,8 @@ export default class MakibaScreen extends View {
               ]);
             }),
             this.line(String(o.heading), t.foreground),
-          ),
+            String(o.heading),
+          ).when(o.empty !== null, (el) => el.child(this.line(o.empty, DIAGNOSTIC.test(o.empty) ? t.blocked : t.muted))),
           marks: [],
         };
       }
@@ -1785,7 +1797,7 @@ export default class MakibaScreen extends View {
         return {
           el: this.wholeOrg(
             "failures",
-            list("failures", rows, heading).children(f.fold.map((l) => this.line(l.text, l.tone === "blocked" ? t.blocked : t.muted))),
+            list("failures", rows, heading, f.heading).children(f.fold.map((l) => this.line(l.text, l.tone === "blocked" ? t.blocked : t.muted))),
           ),
           marks: [],
         };

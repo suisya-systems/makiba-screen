@@ -50,10 +50,17 @@ function rule(path) {
   return null;
 }
 
-const LEFT = "(?<![A-Za-z0-9_.-])";
-const RIGHT = "(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])";
+// Objects whose keys are project names (top.failed_in); the keys listed
+// with them are the model's own and are kept.
+const KEYED_BY_NAME = { failed_in: new Set(["organization"]) };
+
+// A name is a whole token: not inside a Latin word or number (so `caf` is
+// not found in `café`), while Japanese text may follow it directly.
+const WORD = "\\p{Script=Latin}\\p{N}_";
+const LEFT = `(?<![${WORD}.-])`;
+const RIGHT = `(?![${WORD}-]|\\.[${WORD}])`;
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const token = (s) => new RegExp(LEFT + escape(s) + RIGHT, "g");
+const tokens = (raws) => new RegExp(`${LEFT}(?:${raws.map(escape).join("|")})${RIGHT}`, "gu");
 
 class Kept {
   constructor(value) {
@@ -77,6 +84,8 @@ export function scrub(answer) {
     return map.get(raw);
   };
   const kept = [];
+  // OWNER/NAME as recorded -> its placeholder, for names inside words.
+  const qualified = new Map();
 
   function where(path) {
     return path.length ? path.join(".") : "(root)";
@@ -97,13 +106,17 @@ export function scrub(answer) {
       case "repo": {
         const i = value.indexOf("/");
         if (i <= 0 || i !== value.lastIndexOf("/")) throw new Error(`scrub: ${where(path)}: not OWNER/NAME`);
-        return `${put("owner", value.slice(0, i))}/${put("name", value.slice(i + 1))}`;
+        const ph = `${put("owner", value.slice(0, i))}/${put("name", value.slice(i + 1))}`;
+        qualified.set(value, ph);
+        return ph;
       }
       case "ref": {
         const m = REF.exec(value);
         if (!m) throw new Error(`scrub: ${where(path)}: not [OWNER/]NAME#N`);
         const owner = m[1] === undefined ? "" : `${put("owner", m[1])}/`;
-        return `${owner}${put("name", m[2])}#${m[3]}`;
+        const name = put("name", m[2]);
+        if (owner) qualified.set(`${m[1]}/${m[2]}`, `${owner}${name}`);
+        return `${owner}${name}#${m[3]}`;
       }
       default:
         throw new Error(`scrub: ${where(path)}: a string under a key scrub.js does not know`);
@@ -113,8 +126,12 @@ export function scrub(answer) {
   function walk(v, path) {
     if (Array.isArray(v)) return v.map((x) => walk(x, path));
     if (v !== null && typeof v === "object") {
+      const keyed = KEYED_BY_NAME[path[path.length - 1]];
       const out = {};
-      for (const [k, x] of Object.entries(v)) out[k] = walk(x, [...path, k]);
+      for (const [k, x] of Object.entries(v)) {
+        const key = keyed && !keyed.has(k) ? put("name", k) : k;
+        out[key] = walk(x, [...path, k]);
+      }
       return out;
     }
     if (typeof v === "string") return str(v, path);
@@ -123,19 +140,18 @@ export function scrub(answer) {
 
   const boxed = walk(answer, []);
 
-  // Names inside kept words: each collected raw value, as a whole token,
-  // longest first, becomes its placeholder. Free text is not collected.
-  const placeholders = new Set();
-  const pairs = [];
-  for (const kind of ["name", "owner", "person", "task", "title"]) {
-    for (const [raw, ph] of maps[kind][0]) pairs.push([raw, ph]);
+  // Names inside kept words, in one pass over each word so that a
+  // placeholder put in is never replaced again. A whole OWNER/NAME goes
+  // first (an owner and a project of the same name stay apart); a bare
+  // token is a project name before it is an owner. Free text is not
+  // collected.
+  const swap = new Map(qualified);
+  for (const kind of ["name", "task", "title", "person", "owner"]) {
+    for (const [raw, ph] of maps[kind][0]) if (!swap.has(raw)) swap.set(raw, ph);
   }
-  for (const kind of Object.keys(maps)) for (const ph of maps[kind][0].values()) placeholders.add(ph);
-  const swaps = pairs
-    .filter(([raw, ph]) => raw !== ph && !placeholders.has(raw))
-    .sort((a, b) => b[0].length - a[0].length);
-  for (const box of kept) {
-    for (const [raw, ph] of swaps) box.value = box.value.replace(token(raw), ph);
+  if (swap.size > 0) {
+    const re = tokens([...swap.keys()].sort((a, b) => b.length - a.length));
+    for (const box of kept) box.value = box.value.replace(re, (m) => swap.get(m));
   }
 
   const unbox = (v) => {
@@ -150,10 +166,30 @@ export function scrub(answer) {
   };
   const out = unbox(boxed);
 
-  // No raw value survives anywhere in the output.
-  const text = JSON.stringify(out);
-  for (const [raw] of swaps) {
-    if (token(raw).test(text)) throw new Error(`scrub: a raw value survives (${raw.length} characters)`);
+  // No raw value survives in a string or a name-keyed key of the output. A
+  // raw value that is itself a placeholder (a project named "loom") cannot
+  // be told apart and is not looked for.
+  const placeholders = new Set();
+  for (const [, ph] of swap) placeholders.add(ph);
+  for (const kind of Object.keys(maps)) for (const ph of maps[kind][0].values()) placeholders.add(ph);
+  const raws = [...swap.keys()].filter((raw) => swap.get(raw) !== raw && !placeholders.has(raw));
+  if (raws.length > 0) {
+    const re = tokens(raws.sort((a, b) => b.length - a.length));
+    const look = (v, path) => {
+      if (typeof v === "string") {
+        re.lastIndex = 0;
+        if (re.test(v)) throw new Error(`scrub: ${where(path)}: a raw value survives`);
+      } else if (Array.isArray(v)) {
+        v.forEach((x) => look(x, path));
+      } else if (v !== null && typeof v === "object") {
+        const keyed = Object.hasOwn(KEYED_BY_NAME, path[path.length - 1]);
+        for (const [k, x] of Object.entries(v)) {
+          if (keyed) look(k, path);
+          look(x, [...path, k]);
+        }
+      }
+    };
+    look(out, []);
   }
   return out;
 }

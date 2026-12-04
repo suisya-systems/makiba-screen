@@ -2,7 +2,9 @@
 // tests/render.test.js: every element method returns the element, `when`
 // runs its branch as gpui does, and `exec` prints the fixture the test set.
 // It draws nothing; it lets main.js's render() run under node.
-export const counts = { elements: 0 };
+// counts.texts: every string handed to an element (a child's text), so a
+// test can ask whether some words were drawn.
+export const counts = { elements: 0, texts: [] };
 
 function element(value = "") {
   counts.elements++;
@@ -13,7 +15,10 @@ function element(value = "") {
       if (prop === "value") return () => value;
       if (prop === "when") return (c, f, g) => (c ? f(el) : typeof g === "function" ? g(el) : el);
       if (prop === "when_some") return (v, f) => (v !== null && v !== undefined ? f(el, v) : el);
-      return () => el;
+      return (...args) => {
+        for (const a of args) if (typeof a === "string") counts.texts.push(a);
+        return el;
+      };
     },
     apply() {
       return el;

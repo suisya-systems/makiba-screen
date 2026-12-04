@@ -67,3 +67,25 @@ for (const name of ["./fixtures/model-interface-2-rows-en.json", "./fixtures/mod
     });
   }
 }
+
+// A range's total of tasks (Issues #73, #83) stays drawn when the range is
+// drawn from the model's row, whose detail carries the budget but not the
+// total: on the selected range and on each other range, at every width.
+test("a range's total_words is drawn beside a range row drawn from the model", async () => {
+  const doc = JSON.parse(fixture("./fixtures/model-interface-2-rows-en.json"));
+  const ranges = doc.model.ranges;
+  assert.ok(ranges.length > 1 && ranges.every((g) => g.row && typeof g.row.detail === "string"));
+  ranges.forEach((g) => {
+    g.total_words = `total ${g.id}: 12 tasks`;
+  });
+  const shown = [...new Set([...ranges.filter((g) => g.selected === true).map((g) => g.id), ...doc.model.others])];
+  assert.ok(shown.length > 1, "a selected range and other ranges are drawn");
+  const { screen, cx } = await readScreen(JSON.stringify(doc), THEMES.light);
+  assert.equal(screen.state.phase, "ok", screen.state.message);
+  for (const width of [null, 1440, 900]) {
+    screen.screenWidth = width;
+    host.counts.texts.length = 0;
+    screen.render(cx);
+    for (const id of shown) assert.ok(host.counts.texts.includes(`total ${id}: 12 tasks`), `width ${width}: range ${id}'s total`);
+  }
+});

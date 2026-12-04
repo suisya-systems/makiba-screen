@@ -86,6 +86,7 @@ import {
   markDiscussing,
   controlAction,
   readAnswers,
+  totalWordsOf,
 } from "./cards.js";
 import { READY_PARTS, readyRowAt } from "./ready.js";
 import { OTHERS_PARTS } from "./others.js";
@@ -232,6 +233,14 @@ function card(el, t) {
 const DIAGNOSTIC = /not in the model|unreadable|not readable/;
 function diagnostics(...texts) {
   return texts.filter((x) => typeof x === "string" && DIAGNOSTIC.test(x));
+}
+
+// A range's total of tasks (Issues #73, #83) beside a row drawn from the
+// model: its readable total_words, when the row's detail does not already
+// say them (an absent or unreadable one reaches the row as a mark, through
+// diagnostics of the range's text).
+function rowTotals(g, row) {
+  return totalWordsOf(g).filter((w) => !DIAGNOSTIC.test(w) && !(typeof row.detail === "string" && row.detail.includes(w)));
 }
 
 // The colour of one Issue cell of a range's bar (ranges[].band.cells).
@@ -1895,7 +1904,10 @@ export default class MakibaScreen extends View {
               this.row3(
                 got.rows[k],
                 r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null,
-                diagnostics(r.text).map((x) => this.line(x, t.blocked)),
+                [
+                  ...rowTotals(m.ranges[k], got.rows[k]).map((x) => this.line(x, t.muted)),
+                  ...diagnostics(r.text).map((x) => this.line(x, t.blocked)),
+                ],
               ),
             )
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
@@ -1915,6 +1927,7 @@ export default class MakibaScreen extends View {
                 .child(div().flex_1().min_w(0).child(this.control(`pick:${x.id}`, this.row3(got.rows[k]), false)))
                 .when(x.change, (el) => el.child(this.control(`change:${x.id}`, x.changeWords, false))),
             )
+            .children(rowTotals(m.ranges[k], got.rows[k]).map((w) => div().pl(12).child(this.line(w, t.muted))))
             .children(diagnostics(x.text).map((d) => div().pl(12).child(this.line(d, t.blocked))))
             .when(x.open !== null, (el) => el.child(div().pl(12).child(this.line(x.open.text, x.open.mark ? t.blocked : t.muted))));
         });

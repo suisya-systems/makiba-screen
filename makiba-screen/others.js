@@ -126,7 +126,7 @@ export function readRangeBand(model, ranges) {
       const text = [r.heading, r.project, r.statusWords, ...budget].join(" · ");
       const o = readOpen(status);
       if (o.absent) openAbsent = true;
-      others.push({ id, text, change: r.change, changeWords: r.changeWords, mark: false, open: o.open });
+      others.push({ id, text, change: r.change, changeWords: r.changeWords, mark: false, open: o.open, status: r.status, cells: r.cells });
     });
   }
 

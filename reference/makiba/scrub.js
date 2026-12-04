@@ -17,6 +17,8 @@ const ENUM = new Set([
   "state", "status", "kind", "ci", "merge_state", "term_state", "stop_kind",
   "key", "place", "place_order", "approval_mode", "mark", "cells", "makibad",
   "who", "after", "by", "clause_id", "takes", "follow_ups", "ended_reason",
+  // Issue #65: a row's bar of state keys (makiba#1262).
+  "bar",
 ]);
 // Project names (one name space with the name part of a repo or ref).
 const NAME = new Set(["project", "projects", "slug", "organization", "needs_you_in", "shared_with"]);
@@ -44,6 +46,9 @@ function rule(path) {
   // hist.review.found), not record text.
   if (path.length === 1 && key === "task") return "task";
   if (path.length === 2 && path[0] === "history" && key === "detail") return "keep";
+  // Issue #65: a sidebar line's name (makiba#1262) names a project or a
+  // range in the person's words: replaced as free text.
+  if (key === "name" && path[path.length - 2] === "line") return "text";
   if (ENUM.has(key)) return "enum";
   if (Object.hasOwn(FIXED, key)) return "fixed";
   if (NAME.has(key)) return "name";

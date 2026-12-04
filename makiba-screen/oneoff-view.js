@@ -2,8 +2,21 @@
 // readOneOff() returns. It reads nothing, runs nothing and adds no control.
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme } from "herdr";
+import { theme as hostTheme } from "herdr";
+import { screenTheme } from "./look.js";
+
+function theme() {
+  return screenTheme(hostTheme());
+}
 import { TONE_COLORS } from "./oneoff.js";
+import { lookOf, markColor, oneOffLook } from "./look.js";
+
+// Issue #65: the state's mark before the words.
+function marked(key, el, t) {
+  const look = lookOf(key);
+  if (look === null) return el;
+  return h_flex().min_w(0).gap(4).child(div().flex_none().text_color(markColor(key, t)).child(look.mark)).child(el);
+}
 
 // Model text as plain text (never markdown), wrapping in the panel's width.
 function line(text, color) {
@@ -25,7 +38,7 @@ export function renderOneOff(oneOff) {
   }
   return v_flex()
     .gap(4)
-    .child(div().font_semibold().child(String(oneOff.heading)))
+    .child(div().font_family("Geist Mono").text_xs().font_weight(600).text_color(t.foreground).child(String(oneOff.heading)))
     .when(oneOff.empty !== null, (el) => el.child(line(oneOff.empty, t.muted)))
     .children(
       oneOff.rows.map((r) =>
@@ -37,7 +50,7 @@ export function renderOneOff(oneOff) {
               h_flex()
                 .gap(8)
                 .justify_between()
-                .child(line(r.words, (t[TONE_COLORS[r.tone]] ?? t.foreground)))
+                .child(marked(oneOffLook(r.tone), line(r.words, (t[TONE_COLORS[r.tone]] ?? t.foreground)), t))
                 .when(r.age !== null, (row) => row.child(line(r.age, t.muted))),
             ),
           )

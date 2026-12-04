@@ -95,7 +95,9 @@ test("a range's total_words is drawn beside a range row drawn from the model", a
 // round 3; docs/host-checks/rows-colours.md check 1), not all in one card:
 // the settings, the failures, the ranges, ready, one-off, pull requests,
 // views and projects each one card (main.js card(), drawn with shadow_sm),
-// beside the answers' own cards and the top's tiles; none wrapped twice.
+// and the secretary's line in one card with the send and panel lines (the
+// centre's foot in columns), beside the answers' own cards and the top's
+// tiles; none wrapped twice.
 test("in one column each part is a card of its own", async () => {
   const doc = JSON.parse(fixture("./fixtures/model-interface-2-rows-en.json"));
   const answers = doc.model.answers.entries.length;
@@ -106,7 +108,7 @@ test("in one column each part is a card of its own", async () => {
     host.counts.calls = {};
     screen.render(cx);
     const cards = host.counts.calls.shadow_sm ?? 0;
-    assert.equal(cards, tiles + answers + 8, `width ${width}: cards for ${tiles} tiles, ${answers} answers and 8 parts`);
+    assert.equal(cards, tiles + answers + 9, `width ${width}: cards for ${tiles} tiles, ${answers} answers, 8 parts and the foot`);
   }
 });
 

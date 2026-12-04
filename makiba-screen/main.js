@@ -231,8 +231,8 @@ function card(el, t) {
 // ground, as in columns): child(x) stands x in a card of its own; child(x,
 // OWN_BOXES) adds x as it is, for the parts that draw their own boxes or
 // stand on the ground in columns too (renderColumns columnBox: answers,
-// failures, secretary, send, panel, placeholders, ran; the band, which has
-// its own bordered box). `when` hands the
+// failures, placeholders, ran; the band, which has its own bordered box;
+// the foot's card of the secretary, send and panel lines). `when` hands the
 // stack itself to its branch; `el` is the element built.
 const OWN_BOXES = true;
 function cardStack(el, t) {
@@ -863,9 +863,16 @@ export default class MakibaScreen extends View {
     return cardStack(v_flex().gap(GAP_CARDS), t)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords), OWN_BOXES))
       .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }), OWN_BOXES)
-      .child(this.renderSecretaryLine(view.secretary), OWN_BOXES)
-      .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words), OWN_BOXES))
-      .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation), OWN_BOXES))
+      // The secretary's line, the send line and the panel's line share one
+      // card, as the centre's foot in columns (renderColumns, layout.js FOOT).
+      .child(
+        card(v_flex(), t)
+          .gap(GAP_ITEMS)
+          .child(this.renderSecretaryLine(view.secretary))
+          .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
+          .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation))),
+        OWN_BOXES,
+      )
       .child(this.renderAnswers(s.cards.answers, s.cards.words), OWN_BOXES)
       .child(this.renderRanges(s.others))
       .child(this.renderReady(s.ready))

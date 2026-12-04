@@ -68,6 +68,11 @@ types keys.
     1200 px, two from 1024 px, one below), which part goes in which column
     and the order they are built in, plain JavaScript tested under node.
 - `docs/host-checks/` — what only the person can check, one file per part.
+- `reference/` — herdr-app's mod API files (`AGENTS.md` as
+  `herdr-app-AGENTS.md`, `herdr.d.ts`, `gpui-kit.d.ts`, with herdr-app's
+  licence) and recordings of `makiba screen model` in English and Japanese
+  with placeholder names, each pinned to a version by a manifest, and how to
+  replace them after an update (`reference/README.md`).
 - `tests/` — `node --test` tests of `answer.js`, `frame.js`,
   `conversation.js`, `cards.js`, `ready.js`, `send.js` and `views.js`, with
   fixtures.

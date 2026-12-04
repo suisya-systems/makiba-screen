@@ -1803,7 +1803,8 @@ export default class MakibaScreen extends View {
           const items = itemRows(m.ranges[k]).slice(0, r.items.length);
           const itemEls = r.items.map((it, j) => {
             const e = items[j] || { row: null, mark: null };
-            if (e.row !== null) return div().pl(16).child(this.row3(e.row));
+            // The reader's mark of an Issue it cannot read stays under the row.
+            if (e.row !== null) return div().pl(16).child(this.row3(e.row, null, it.unreadable ? [this.line(it.text, t.blocked)] : []));
             return div()
               .pl(16)
               .child(this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground)))
@@ -1846,6 +1847,8 @@ export default class MakibaScreen extends View {
       case "secretary": {
         const e = convRow(s.model);
         if (e.row === null) return e.mark === null ? null : { el: null, marks: [e.mark] };
+        // A secretary's line the screen cannot read is drawn as today, with its error.
+        if (!s.view.secretary || s.view.secretary.ok !== true) return null;
         // After a press, today's line (Sent, or what was not sent) stays under the row.
         return { el: this.row3(e.row, null, this.sent !== null ? [this.todayAs("secretary", () => this.renderSecretaryLine(s.view.secretary))] : []), marks: [] };
       }

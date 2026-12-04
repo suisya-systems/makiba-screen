@@ -1,7 +1,8 @@
 // Drawing the views band (Issue #31): the rows views.js viewsRows() lays
 // out, one element per row, the count on the right in plain figures. The
 // rows are plain text (never markdown) and are not controls: no id, no
-// click, nothing opens a view.
+// click. This is the one column's drawing; in columns the sidebar draws
+// the views as controls (Issue #63, main.js renderViewEntries).
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { viewsRows } from "./views.js";

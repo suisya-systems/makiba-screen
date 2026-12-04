@@ -168,7 +168,10 @@ function readRow(r, i) {
 function readWords(model, count) {
   const w = has(model, "one_off_words") && isPlainObject(model.one_off_words) ? model.one_off_words : null;
   const heading = w !== null && isText(w.heading) ? w.heading : MISSING.heading;
-  if (count !== 0) return { heading, empty: null };
+  if (count !== 0) {
+    // A present one_off_words without none (#59): marked even while the list has rows.
+    return { heading, empty: w !== null && !has(w, "none") ? `${NOT_IN_MODEL}one_off_words.none` : null };
+  }
   if (w === null || !has(w, "none")) return { heading, empty: MISSING.empty };
   if (w.none === null) return { heading, empty: null };
   return { heading, empty: isText(w.none) ? w.none : `${UNREADABLE}one_off_words.none = ${valueText(w.none)}` };

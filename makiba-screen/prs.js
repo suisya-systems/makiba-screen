@@ -94,7 +94,7 @@ function readOrderEntry(entry, said, marks) {
   if (landed.kind === "unreadable") marks.push(gap("landed_words", landed.value));
 }
 
-function readRow(row, n) {
+function readRow(row, n, newer) {
   if (!isPlainObject(row)) {
     return {
       left: `${NOT_IN}row ${n + 1}`,
@@ -134,6 +134,9 @@ function readRow(row, n) {
       marks.push(gap("merge_state", row.merge_state));
     }
     if (stateWords.kind === "unreadable") marks.push(gap("merge_state_words", stateWords.value));
+    // A makiba that sends pull_requests_words sends merge_state_words on every
+    // row (#59): one absent there is marked even where the row has no merge state.
+    else if (newer && !marks.some((mk) => mk.startsWith(`${NOT_IN}merge_state`))) marks.push(gap("merge_state_words", undefined));
   }
   if (Array.isArray(row.merge_order)) {
     for (const entry of row.merge_order) readOrderEntry(entry, said, marks);
@@ -150,6 +153,9 @@ function readRow(row, n) {
     marks.push(gap("projects", row.projects));
   }
   if (also.kind === "unreadable") marks.push(gap("also_words", also.value));
+  else if (newer && also.kind === "absent" && Array.isArray(row.projects) && row.projects.length === 0) {
+    marks.push(gap("also_words", undefined));
+  }
 
   return { left: `${ref} · ${title}`, words, blocked: row.ci === "failed" && row.state === "open", said, marks };
 }
@@ -168,11 +174,12 @@ export function readPullRequests(model) {
   const list = isPlainObject(model) ? model.pull_requests : undefined;
   if (list === undefined) return { ok: false, error: "the pull requests are absent from the answer" };
   if (!Array.isArray(list)) return { ok: false, error: "the pull requests are not a list" };
-  const rows = list.map(readRow);
-  const marks = [];
   // The heading (tab.prs) is never left out: one that is null, absent or
   // unreadable keeps the mark of #30, and an unreadable value is marked.
   const words = Object.hasOwn(model, "pull_requests_words") ? model.pull_requests_words : undefined;
+  const newer = isPlainObject(words);
+  const rows = list.map((row, n) => readRow(row, n, newer));
+  const marks = [];
   if (words !== undefined && !isPlainObject(words)) marks.push(gap("pull_requests_words", words));
   const heading = wordsOf(words, "heading");
   if (heading.kind === "unreadable") marks.push(gap("pull_requests_words heading", heading.value));
@@ -187,6 +194,9 @@ export function readPullRequests(model) {
       emptyMark = true;
       if (none.kind === "unreadable") marks.push(gap("pull_requests_words none", none.value));
     }
+  } else if (newer && !Object.hasOwn(words, "none")) {
+    // A present pull_requests_words without none (#59): marked even while the list has rows.
+    marks.push(gap("pull_requests_words none", undefined));
   }
   return {
     ok: true,

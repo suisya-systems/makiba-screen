@@ -31,7 +31,9 @@ types keys.
 ## Layout
 
 - `makiba-screen/` — the mod folder (the mod's name is `makiba-screen`):
-  - `mod.json` — where the panel opens and its palette entry;
+  - `mod.json` — its palette entry, which opens the screen in a tab of its
+    own (`tab.new`), and `"place": "none"`, so herdr-app docks no copy of
+    it by itself;
   - `main.js` — the view;
   - `answer.js` — reading and checking the verb's answer, plain JavaScript with
     no herdr-app import (tested under node);
@@ -121,9 +123,8 @@ Then:
    ```
 
    You should see `mod.json`, `main.js` and the other `.js` files. The
-   folder must keep the name `makiba-screen`. The first time herdr-app
-   sees the folder it may already show the screen as a panel on the right
-   of its window; that is expected.
+   folder must keep the name `makiba-screen`. herdr-app does not show the
+   screen by itself: it opens from the command palette (step 5).
 
 3. Check that herdr-app accepts the mod. In Windows PowerShell:
 
@@ -155,8 +156,9 @@ Then:
 5. Open the screen in herdr-app: press **Ctrl+Shift+P** to open the command
    palette (the bottom bar shows "Ctrl+Shift+P commands"), type
    `makiba screen` and choose the entry **makiba screen**. You should see
-   the screen open as a pane split to the right of the current pane, with
-   the fields **makiba program**, **prefix** and **machine** and a
+   the screen open in a new tab of its own, across the tab's whole width
+   (wide enough for its three columns on a window of about 1440 px or
+   more), with the fields **makiba program**, **prefix** and **machine** and a
    **Refresh** button.
 
 6. Tell the screen where makiba is: type the full path of the `makiba`

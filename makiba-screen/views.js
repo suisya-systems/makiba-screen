@@ -13,8 +13,9 @@
 // nothing. A word the model does not send (an older makiba) is drawn as a
 // visible mark naming what is missing ("not in the model: tab.failures"),
 // never dropped, and a word that cannot be read is marked with its value.
-// Those marks are this screen's own words. The entries are not controls:
-// nothing opens a view.
+// Those marks are this screen's own words. In the one column the entries
+// are not controls; in columns the sidebar draws them as controls that
+// select the centre (Issue #63, sidebar.js viewEntries).
 
 /** The model part this module draws. */
 export const VIEWS_PARTS = Object.freeze(["views"]);
@@ -85,7 +86,7 @@ function wordOr(w, path, mark) {
   }
 }
 
-function readEntry(key, v) {
+function readEntry(key, v, newer) {
   const nameMark = gap(has(NAME_KEYS, key) ? NAME_KEYS[key] : `name of views.${key}`);
   if (!isPlainObject(v)) {
     return { key, name: nameMark, count: { text: `absent from the model: views.${key}`, tone: "unreadable" }, mark: null, extras: [] };
@@ -102,6 +103,9 @@ function readEntry(key, v) {
     else mark = { text: `not in the model: views.${key}.mark_words`, tone };
   } else if (v.mark === undefined) {
     mark = { text: `absent from the model: views.${key}.mark`, tone: "unreadable" };
+  } else if (newer && !has(v, "mark_words")) {
+    // A makiba that sends views_words sends mark_words on every view (#59).
+    mark = gap(`views.${key}.mark_words`);
   }
   const extras = [];
   for (const x of EXTRAS) {
@@ -156,7 +160,7 @@ export function readViews(model) {
   return {
     ok: true,
     heading,
-    entries: keys.map((k) => readEntry(k, v[k])),
+    entries: keys.map((k) => readEntry(k, v[k], has(model, "views_words"))),
     tail: history === null ? [] : [history],
   };
 }

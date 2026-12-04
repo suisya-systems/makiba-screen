@@ -6,9 +6,10 @@ record names. To see them, use the stand-in (stand-in.md) with
 `tests/fixtures/model-interface-2-answers-ranges.json`.
 
 1. Each escalated entry is a card under the secretary's line: its heading
-   (bold), its question, and one button `answer.discuss`. A long question
-   scrolls inside its box (about 96 px high); the heading and the button
-   stay. No `makiba answer` line is drawn.
+   (bold), its question, and one button `answer.discuss`. A question of
+   more than 160 characters stands in a box about 96 px high that scrolls
+   (check 7); a shorter one is plain text. No `makiba answer` line is
+   drawn.
 2. `answer.discuss` opens the conversation panel at half, like Open, and
    sends "Question <entry id>:" to the secretary (see send.md, check 1);
    the card then shows `answer.discussing`. The mark goes when the panel
@@ -35,3 +36,19 @@ record names. To see them, use the stand-in (stand-in.md) with
    first, then the band's asks; while it is closed, the band's asks, then
    Open; then the cards' `answer.discuss` and the ranges' `range.change`.
    Enter presses the one under it, as a click does.
+7. A long question (Issue #74). Make a copy of the recording whose card
+   asks a 612-character question. In a WSL terminal, from the top of this
+   repository:
+
+   ```
+   node -e 'const fs=require("fs");const [src,dst]=process.argv.slice(1);const a=JSON.parse(fs.readFileSync(src,"utf8"));a.model.answers.entries[0].question="A long question. ".repeat(36);fs.writeFileSync(dst,JSON.stringify(a))' tests/fixtures/model-interface-2-answers-ranges.json "$HOME/stand-in-long-question.json"
+   ```
+
+   Point the stand-in at `$HOME/stand-in-long-question.json` and press
+   **Refresh**. The question stands in a box about 96 px high under the
+   card's heading; turn the wheel over it: the text moves inside the box
+   to its last words, while the heading and `answer.discuss` stay. Check
+   it in one column and in three columns (layout.md, check 2). With the
+   recording itself the question ("Stand-in question 5.") is plain text
+   with no box and no empty space under it. Afterwards remove the copy
+   (`rm "$HOME/stand-in-long-question.json"`) and set the program back.

@@ -227,7 +227,7 @@ test("main.js draws the cards and rows and routes every press through controlAct
   assert.match(src, /s\.cards = parts\.cards/, "the cards are read through shownParts (#69)");
   assert.match(src, /if \(got\.press !== null\) this\.pressControl\(got\.press, cx\)/, "keys press any drawn control");
   assert.match(src, /controlAction\(id\)/);
-  assert.match(src, /\.max_h\(\d+\)\.overflow_y_scrollbar\(\)/, "a long question scrolls in its box");
+  assert.match(src, /questionBoxed\(/, "a long question scrolls in its box (#74)");
   assert.match(src, /this\.pressPanel\("open", cx\)/, "discuss and change use the panel's open event");
   assert.match(src, /markDiscussing\(this\.discussing, action\.n, panelHeld\(this\.panelState\)\)/);
   assert.match(src, /sentAfterRead\(this\.sent, cards\.conv\)/);

@@ -101,6 +101,18 @@ function readItems(g) {
 }
 
 /**
+ * A range's total of tasks (makiba#1216), drawn right after its budget words
+ * wherever they are drawn (Issues #73, #83): [text] when text, nothing when
+ * null or absent, a mark when the own key holds anything else. others.js and
+ * range-pick.js mark an absent one where the model sends others_words.
+ * @returns {string[]}
+ */
+export function totalWordsOf(g) {
+  if (!isPlainObject(g) || !Object.prototype.hasOwnProperty.call(g, "total_words") || g.total_words === null) return [];
+  return [typeof g.total_words === "string" ? g.total_words : `unreadable: total_words = ${JSON.stringify(g.total_words)}`];
+}
+
+/**
  * The range rows (model.ranges): one row each; an ended range offers no change.
  * Each row names its project and the first Issues inside it (Issue #16).
  * The button's words are the model's (ranges[].change.words), else the
@@ -132,12 +144,13 @@ export function readRanges(model) {
     if (g.budget_words !== null && g.budget_words !== undefined && typeof g.budget_words !== "string") {
       return { ok: false, error: `range ${g.id} has budget words that are not text` };
     }
+    const totalWords = totalWordsOf(g);
     if (seen.has(g.id)) return { ok: false, error: `range ${g.id} is listed twice` };
     seen.add(g.id);
     if (typeof g.project !== "string" || g.project === "") return { ok: false, error: `range ${g.id} has no project` };
     const issues = readItems(g);
     if (issues.error) return { ok: false, error: issues.error };
-    const text = [g.heading, statusWords, ...(typeof g.budget_words === "string" ? [g.budget_words] : [])].join(" · ");
+    const text = [g.heading, statusWords, ...(typeof g.budget_words === "string" ? [g.budget_words] : []), ...totalWords].join(" · ");
     rows.push({
       id: g.id,
       heading: g.heading,

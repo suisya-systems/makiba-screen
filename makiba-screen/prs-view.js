@@ -6,7 +6,8 @@
 // `ui`, so tests/pull-requests.test.js can draw it under node with
 // stand-ins.
 //
-// The heading, then the rows in a box that scrolls: `ref · title` at the
+// The heading, then the rows (more than boxes.js PR_BOX_ROWS in a box of
+// fixed height that scrolls, Issue #74; fewer with no box): `ref · title` at the
 // left, the words at the right (the blocked colour when the row's checks
 // failed on an open pull request, else muted), under the row the model's
 // said lines (merge state, merge order, "also under"; Issue #44) muted, and
@@ -15,6 +16,7 @@
 // the blocked colour only while they are marks. No control: the band adds
 // no key stop.
 import { NOT_IN } from "./prs.js";
+import { prRowsBoxed } from "./boxes.js";
 
 // Issue #65: the state's mark before the words, when the screen
 // draws marks (the stand-ins of the tests do not).
@@ -59,7 +61,7 @@ export function renderPullRequests(screen, prs, ui) {
     )
     .children((prs.marks || []).map((m) => screen.line(m, t.blocked)))
     .when(prs.empty !== null, (el) => el.child(screen.line(prs.empty, prs.emptyMark === false ? t.muted : t.blocked)))
-    .when(prs.rows.length > 0, (el) =>
-      el.child(v_flex().id("pr-rows").gap(4).max_h(320).overflow_y_scrollbar().children(prs.rows.map(row))),
-    );
+    // A box capped by max_h alone never scrolls on the host (Issue #66).
+    .when(prRowsBoxed(prs), (el) => el.child(v_flex().id("pr-rows").gap(4).h(320).overflow_y_scrollbar().children(prs.rows.map(row))))
+    .when(!prRowsBoxed(prs), (el) => el.children(prs.rows.map(row)));
 }

@@ -8,7 +8,8 @@
 // The slug and the repository are shown as written; the sharing is the
 // model's heading_words, drawn in place of the repository. Every other word
 // comes from the model (makiba#1192): projects_words.heading, each row's
-// no_repo_words, range_words, status_words, budget_words, proposal and
+// no_repo_words, range_words, status_words, budget_words, total_words
+// (makiba#1216, Issue #73), proposal and
 // state_words. A field that is null draws nothing. A field that is absent
 // or unreadable is a visible mark, never dropped: when the whole
 // projects_words is absent (a makiba before #1192) the band is drawn as
@@ -41,6 +42,20 @@ export const ROW_WORD_KEYS = Object.freeze([
 ]);
 
 const PROPOSAL_KEYS = Object.freeze(["range_id", "range_words", "status_words"]);
+
+/**
+ * Whether the answer's makiba sends total_words (makiba#1216, Issue #73): a
+ * record of ranges[] or of projects[] carries the key. A makiba before #1216
+ * sends others_words and projects_words but no total_words, and the screen
+ * draws nothing for it; only when this holds is an absent total_words of one
+ * record marked (#59). A makiba that left the key out of every record of
+ * both lists cannot be told from an older one, and draws nothing.
+ */
+export function sendsTotalWords(model) {
+  if (!isPlainObject(model)) return false;
+  const carries = (list) => Array.isArray(list) && list.some((x) => isPlainObject(x) && has(x, "total_words"));
+  return carries(model.ranges) || carries(model.projects);
+}
 
 function has(o, k) {
   return Object.prototype.hasOwnProperty.call(o, k);
@@ -77,7 +92,7 @@ function readHeading(model) {
 
 /**
  * The range spans of a record (a row or its proposal): range_words,
- * status_words and (for a row) budget_words, each drawn when text, nothing
+ * status_words and (for a row) budget_words and total_words, each drawn when text, nothing
  * when null; range_id is said in a mark whenever range_words cannot be drawn.
  * Absent keys go to `absent`, wrong-typed ones are blocked marks.
  */
@@ -109,7 +124,7 @@ function rangeSpans(o, keys, prefix, absent) {
   return spans;
 }
 
-function readRow(r, n, older) {
+function readRow(r, n, older, sendsTotal) {
   if (!isPlainObject(r)) return unreadable(n, null, "not an object");
   const slug = typeof r.slug === "string" && r.slug !== "" ? r.slug : null;
   if (slug === null) return unreadable(n, null, "no slug");
@@ -145,7 +160,7 @@ function readRow(r, n, older) {
       detailKind = "no_repo";
     } else spans.push({ text: r.no_repo_words, tone: "muted" });
   }
-  spans.push(...rangeSpans(r, ["range_words", "status_words", "budget_words"], "", absent));
+  spans.push(...rangeSpans(r, ["range_words", "status_words", "budget_words", "total_words"], "", absent));
   if (!has(r, "state_words")) absent.push("state_words");
   else if (!isTextOrNull(r.state_words)) spans.push({ text: "not readable: state_words", tone: "blocked" });
   else if (r.state_words !== null) spans.push({ text: r.state_words, tone: "accent" });
@@ -160,7 +175,10 @@ function readRow(r, n, older) {
   // heading_words is older than #1192, but a makiba that sends projects_words
   // sends it on every row (#59): one absent there is named with the others.
   if (!older && !has(r, "heading_words")) absent.push("heading_words");
-  const missing = older ? [] : ["heading_words", ...ROW_WORD_KEYS].filter((k) => absent.includes(k));
+  // total_words (makiba#1216, Issue #73) is named only when the answer's
+  // makiba sends it (sendsTotalWords).
+  const named = ["heading_words", ...ROW_WORD_KEYS, ...(sendsTotal ? ["total_words"] : [])];
+  const missing = older ? [] : named.filter((k) => absent.includes(k));
   if (missing.length > 0) spans.push({ text: `not in the model: ${missing.join(", ")}`, tone: "muted" });
   return { n, slug, detail, detailKind, mark, spans, proposal, unreadable: false };
 }
@@ -183,12 +201,13 @@ export function readProjects(model) {
   const p = model.projects;
   if (!Array.isArray(p)) return { ok: false, error: "the projects part is not a list" };
   const older = !has(model, "projects_words");
+  const sendsTotal = sendsTotalWords(model);
   const heading = readHeading(model);
   return {
     ok: true,
     gap: heading === null ? null : heading.text,
     heading,
-    entries: p.map((r, n) => readRow(r, n, older)),
+    entries: p.map((r, n) => readRow(r, n, older, sendsTotal)),
   };
 }
 

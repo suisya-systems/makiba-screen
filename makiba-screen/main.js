@@ -121,6 +121,7 @@ import {
   wholeOrgLabel,
 } from "./project-filter.js";
 import { columnChildren, readyBoxed, readyReveal } from "./reveal.js";
+import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed, prRowsBoxed } from "./boxes.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -304,6 +305,9 @@ export default class MakibaScreen extends View {
     // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
     this.cursorAim = null;
     this.rangeListScroll = ScrollHandle.new();
+    // The full list's lines drawn at the last render (Issue #74): the box is
+    // asked for a line only while they stand in it (boxes.js rangeListReveal).
+    this.rangeListShown = [];
     // What the centre shows in columns (Issue #63, sidebar.js): the range
     // by default, or a view the sidebar selected. The screen's own state:
     // it sends nothing.
@@ -588,7 +592,8 @@ export default class MakibaScreen extends View {
       const list = action.kind === "more" && s.phase === "ok" ? rangeList(s.shownModel, s.cards.ranges, s.others) : [];
       this.cursorAim = s.phase === "ok" ? pickAim(action.kind, s.others, list, this.pickPrev) : null;
       if (this.cursorAim === null) this.keyCursor = 0;
-      if (action.kind === "more") this.rangeListScroll.scroll_to_item(0);
+      // Issue #74: only a boxed list has a scroll area of its own to ask.
+      if (action.kind === "more" && rangeListBoxed(list)) this.rangeListScroll.scroll_to_item(0);
       cx.notify();
       return;
     }
@@ -932,8 +937,9 @@ export default class MakibaScreen extends View {
         return this.renderSecretaryLine(view.secretary);
       case "send":
         // In the centre's fixed foot a long failure detail scrolls in its
-        // own box, so the foot never takes the centre's whole height.
-        return v_flex().id("send-box").max_h(96).overflow_y_scrollbar().child(this.renderSendLine(s.cards.words));
+        // own box of fixed height, so the foot never takes the centre's whole
+        // height; short texts with no line break stand with no box (#74).
+        return this.renderSendFoot(s.cards.words);
       case "panel":
         return this.renderPanelLine(view.conversation);
       default:
@@ -1240,6 +1246,17 @@ export default class MakibaScreen extends View {
       .when(detail !== null, (el) => el.child(this.line(detail, theme().muted)));
   }
 
+  // The send line in the centre's foot, which does not scroll (Issue #74,
+  // boxes.js sendBoxed): long texts, or any with a line break, stand in a box
+  // of fixed height that scrolls (a box capped by max_h alone never scrolls
+  // on the host, Issue #66); short ones stand with no box.
+  renderSendFoot(words) {
+    const shown = this.sendState.shown;
+    const line = this.renderSendLine(words);
+    if (!sendBoxed([sendShownText(shown, words), sendDetailText(shown)])) return line;
+    return v_flex().id("send-box").h(96).overflow_y_scrollbar().child(line);
+  }
+
   // The answer cards: heading, question (a long one scrolls in its box), the
   // Discussing mark and "Discuss it first". An unreadable part is shown.
   renderAnswers(answers, words) {
@@ -1259,7 +1276,12 @@ export default class MakibaScreen extends View {
             .bg(t.background ?? t.surface)
             .shadow_sm()
             .child(this.marked("needs_you", div().font_semibold().child(c.heading)))
-            .child(div().id(`question-${c.id}`).max_h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground)))
+            // Issue #74: a long question stands in a box of fixed height
+            // that scrolls (boxes.js questionBoxed); a short one, plain.
+            .when(questionBoxed(c.question), (el) =>
+              el.child(div().id(`question-${c.id}`).h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground))),
+            )
+            .when(!questionBoxed(c.question), (el) => el.child(this.line(c.question, t.foreground)))
             .when(this.discussing.includes(c.id), (el) => el.child(this.line(words.discussing, t.muted)))
             .child(h_flex().gap(4).child(this.control(`discuss:${c.id}`, words.discuss, false))),
         ),
@@ -1284,6 +1306,9 @@ export default class MakibaScreen extends View {
     const fold = ranges.more !== null && ranges.more.count !== null && ranges.more.count > 0;
     const listOpen = fold && this.pick.list === true;
     const list = listOpen ? rangeList(this.state.shownModel, this.state.cards.ranges, ranges) : [];
+    // The list drawn now, for the keys' cursor (revealCursor, Issue #74).
+    this.rangeListShown = list;
+    const lines = () => list.map((l) => this.control(`pick:${l.id}`, l.text, false, true));
     return v_flex()
       .gap(4)
       .children([...ranges.partMarks, ...ranges.selectedMarks].map((w) => this.line(w, t.blocked)))
@@ -1305,17 +1330,14 @@ export default class MakibaScreen extends View {
             .when(r.moreWords !== null, (el) => el.child(div().pl(12).child(this.line(r.moreWords, t.muted)))),
         ),
       )
-      .when(listOpen, (el) =>
-        el.child(
-          v_flex()
-            .id("range-list")
-            .gap(4)
-            .max_h(240)
-            .overflow_y_scrollbar()
-            .track_scroll(this.rangeListScroll)
-            .children(list.map((l) => this.control(`pick:${l.id}`, l.text, false, true))),
-        ),
+      // Issue #74: more than RANGE_LIST_BOX_LINES lines stand in a box of
+      // fixed height that scrolls, one line per direct child (line k is
+      // child k, for revealCursor); a box capped by max_h alone never
+      // scrolls on the host (Issue #66). Fewer lines stand with no box.
+      .when(listOpen && rangeListBoxed(list), (el) =>
+        el.child(v_flex().id("range-list").gap(4).h(240).overflow_y_scrollbar().track_scroll(this.rangeListScroll).children(lines())),
       )
+      .when(listOpen && !rangeListBoxed(list), (el) => el.children(lines()))
       .when(!listOpen, (el) =>
         el.children(
           ranges.others.map((o) =>
@@ -1449,8 +1471,9 @@ export default class MakibaScreen extends View {
   revealCursor() {
     const at = readyReveal({ ...this.readyPlace, row: readyRowAt(this.lineControls, this.keyCursor) });
     if (at !== null) this.revealHandle[at.area].scroll_to_item(at.index);
-    // A line of the full range list (Issue #57) is scrolled into its box.
-    const k = rangeListRowAt(this.lineControls, this.keyCursor);
+    // A line of the full range list (Issue #57) is scrolled into its box,
+    // while the list stands in one (Issue #74, boxes.js rangeListReveal).
+    const k = rangeListReveal(this.rangeListShown, rangeListRowAt(this.lineControls, this.keyCursor));
     if (k !== null) this.rangeListScroll.scroll_to_item(k);
   }
 
@@ -1754,17 +1777,19 @@ export default class MakibaScreen extends View {
         const prs = s.prs;
         const got = rowsOf("pull_requests");
         if (got.rows === null || !prs || prs.ok !== true || prs.rows.length !== got.rows.length) return fallback(got);
+        const prRows = got.rows.map((row, i) => {
+          const r = prs.rows[i];
+          return this.row3(row, null, [
+            ...diagnostics(r.left, r.words).map((x) => this.line(x, t.blocked)),
+            ...(r.said || []).map((x) => this.line(x, t.muted)),
+            ...r.marks.map((x) => this.line(x, t.blocked)),
+          ]);
+        });
         return {
           el: list(
             "pull_requests",
-            got.rows.map((row, i) => {
-              const r = prs.rows[i];
-              return this.row3(row, null, [
-                ...diagnostics(r.left, r.words).map((x) => this.line(x, t.blocked)),
-                ...(r.said || []).map((x) => this.line(x, t.muted)),
-                ...r.marks.map((x) => this.line(x, t.blocked)),
-              ]);
-            }),
+            // Issue #74: more than PR_BOX_ROWS rows stand in a box of fixed height that scrolls.
+            prRowsBoxed(prs) ? [v_flex().id("pr-rows").gap(12).h(320).overflow_y_scrollbar().children(prRows)] : prRows,
             this.line(String(prs.heading), prs.headingMark === false ? t.foreground : t.blocked),
             String(prs.heading),
           ).children((prs.marks || []).map((x) => this.line(x, t.blocked))),
@@ -1834,7 +1859,10 @@ export default class MakibaScreen extends View {
           return card(v_flex(), t).child(
             this.row3(got.rows[k], this.control(`discuss:${c.id}`, s.cards.words.discuss, false), [
               ...diagnostics(c.heading).map((x) => this.line(x, t.blocked)),
-              div().id(`question-${c.id}`).max_h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground)),
+              // Issue #74: the question's box as in today's card (boxes.js questionBoxed).
+              questionBoxed(c.question)
+                ? div().id(`question-${c.id}`).h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground))
+                : this.line(c.question, t.foreground),
               ...(this.discussing.includes(c.id) ? [this.line(s.cards.words.discussing, t.muted)] : []),
             ]),
           );

@@ -93,6 +93,7 @@ import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
 import { PICK_START, pickReduce, pickedModel, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
 import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
+import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -229,6 +230,10 @@ export default class MakibaScreen extends View {
     // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
     this.cursorAim = null;
     this.rangeListScroll = ScrollHandle.new();
+    // What the centre shows in columns (Issue #63, sidebar.js): the range
+    // by default, or a view the sidebar selected. The screen's own state:
+    // it sends nothing.
+    this.centre = CENTRE_START;
     // In columns (Issue #58) the watch column scrolls on its own; the keys'
     // cursor on a ready button also reveals the ready part in the column
     // that holds it (readyAt: that column's handle and the part's index).
@@ -284,6 +289,7 @@ export default class MakibaScreen extends View {
     this.discussing = [];
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
     this.pickPrev = null;
+    this.centre = centreReduce(this.centre, { type: "settings_changed" });
     this.dispatch({ type: "settings_changed" }, cx);
     cx.notify();
   }
@@ -444,6 +450,12 @@ export default class MakibaScreen extends View {
   // when the panel is open or opening after the press. Then ask, start,
   // discuss and change send their fixed message (send.js pressMessage) once.
   pressControl(id, cx) {
+    // A sidebar entry (Issue #63): the screen's own state only.
+    const side = sidebarAction(id);
+    if (side !== null) {
+      this.pressSide(side, cx);
+      return;
+    }
     const action = controlAction(id);
     if (action === null) return;
     // A pick of a range line, or "and N more ranges" (Issue #57): the
@@ -474,6 +486,30 @@ export default class MakibaScreen extends View {
       const message = pressMessage({ cards: s.cards, ready: s.ready }, action);
       if (message !== null) this.sendPressed(message, cx);
       if (action.kind === "start") this.revealBody();
+    }
+    cx.notify();
+  }
+
+  // A press of a sidebar entry (Issue #63, sidebar.js): a range entry picks
+  // its range as a press of its line in the band does (#57) and puts the
+  // centre back on the range; a view entry shows that view in the centre.
+  // Nothing is sent and no verb is run. The keys' cursor stays on the
+  // pressed entry, although the centre's controls change.
+  pressSide(side, cx) {
+    const s = this.state;
+    if (side.kind === "range" && side.id === null) {
+      // The marked line of a range list that cannot be read: the range band (its error) again.
+      this.centre = centreReduce(this.centre, { type: "range" });
+      this.cursorAim = { id: "side-ranges", inList: false };
+    } else if (side.kind === "range") {
+      if (s.phase === "ok") this.pickPrev = shownSelected(s.others);
+      this.pick = pickReduce(this.pick, { type: "pick", id: side.id });
+      this.repick();
+      this.centre = centreReduce(this.centre, { type: "range" });
+      this.cursorAim = { id: `side-range:${side.id}`, inList: false };
+    } else {
+      this.centre = centreReduce(this.centre, { type: "view", key: side.key });
+      this.cursorAim = { id: `side-view:${side.key}`, inList: false };
     }
     cx.notify();
   }
@@ -521,7 +557,9 @@ export default class MakibaScreen extends View {
     const cursor = this.focus.is_focused() && at.border;
     // A range's line drawn as a control (#57, "pick:") may wrap; every other
     // control keeps its label's width (#58 host check).
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, id.startsWith("pick:"));
+    // A sidebar entry (#63) wraps too, in the sidebar's narrow column.
+    const wrap = id.startsWith("pick:") || id.startsWith("side-");
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap);
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's
@@ -660,7 +698,10 @@ export default class MakibaScreen extends View {
       case "projects":
         return projectsElement(s.projects);
       case "views":
-        return viewsElement(s.views, t);
+        // In columns the views are the sidebar's entries (Issue #63).
+        return this.renderViewEntries();
+      case "ranges_side":
+        return this.renderRangeEntries();
       case "settings":
         return this.renderSettings();
       case "answers":
@@ -701,7 +742,8 @@ export default class MakibaScreen extends View {
   renderColumns(mode) {
     const s = this.state;
     const view = s.view;
-    const regions = layoutRegions(mode);
+    // Issue #63: the sidebar's range entries, and the centre for the selection.
+    const regions = selectRegions(layoutRegions(mode), this.centre);
     const flags = {
       bandShown: this.bandShown(view.band),
       sendShown: this.sendState.shown !== null,
@@ -770,6 +812,43 @@ export default class MakibaScreen extends View {
                 .children(built.watch),
             ),
           ),
+      );
+  }
+
+  // The sidebar's range entries (Issue #63, sidebar.js rangeEntries): one
+  // control per range, worded by the model, the one the centre shows
+  // highlighted; a list that cannot be read is one marked line.
+  renderRangeEntries() {
+    const t = theme();
+    const s = this.state;
+    const got = rangeEntries(s.cards.ranges, s.others, this.centre);
+    // Unreadable: the marked line is a control back to the range band, so
+    // the range part (and its error) stays reachable while a view is shown.
+    if (!got.ok) return this.control("side-ranges", div().min_w(0).text_color(t.blocked).child(got.text), this.centre.kind === "range");
+    return v_flex()
+      .gap(4)
+      .children(got.entries.map((e) => this.control(`side-range:${e.id}`, e.text, e.selected)));
+  }
+
+  // The sidebar's views (Issue #63, sidebar.js viewEntries): each view a
+  // control with its name and count, the selected one highlighted; the
+  // heading, the marks, the issues entry's lines and Task history are text.
+  renderViewEntries() {
+    const t = theme();
+    const text = (p) => div().min_w(0).text_color(p.color).child(String(p.text));
+    return v_flex()
+      .gap(2)
+      .children(
+        viewEntries(this.state.views, this.centre, t).map((r) => {
+          if (r.kind === "control") {
+            // The count at the entry's right edge, as the views band draws it.
+            const label = h_flex().w_full().justify_between().gap(8).child(text(r.left)).when(r.right !== null, (el) => el.child(text(r.right)));
+            return this.control(r.id, label, r.selected);
+          }
+          if (r.kind === "heading") return text(r.left).font_semibold();
+          if (r.right === null) return text(r.left);
+          return h_flex().justify_between().gap(8).child(text(r.left)).child(text(r.right));
+        }),
       );
   }
 

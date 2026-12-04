@@ -13,6 +13,9 @@
 // only when the model is in a form readRangeBand draws without a mark, so
 // every mark of a model that does not agree with itself is kept.
 
+import { totalWordsOf } from "./cards.js";
+import { sendsTotalWords } from "./projects.js";
+
 /** The pick before any press: the model's own selection, the list closed. */
 export const PICK_START = Object.freeze({ id: null, list: false });
 
@@ -122,7 +125,7 @@ export function shownSelected(band) {
 /**
  * The full list "and N more ranges" opens: every range read by readRanges
  * but the ones drawn as selected, in ranges[] order, worded as an other
- * line is (heading · project · status words · budget words), then the
+ * line is (heading · project · status words · budget words · total words), then the
  * range's open-tasks words (#59); a key a newer makiba leaves out is marked.
  * @returns {{id: number, text: string}[]}
  */
@@ -135,6 +138,8 @@ export function rangeList(model, ranges, band) {
   // on every range (#59): one absent is marked; the open-tasks words are on
   // the line, as a folded range has no other place to show them.
   const newer = Object.prototype.hasOwnProperty.call(m, "others_words");
+  // total_words is marked when absent only if the answer's makiba sends it.
+  const sendsTotal = sendsTotalWords(m);
   const lines = [];
   for (const r of ranges.rows) {
     if (selected.has(r.id)) continue;
@@ -143,6 +148,9 @@ export function rangeList(model, ranges, band) {
     const words = [r.heading, r.project, r.statusWords];
     if (typeof g.budget_words === "string") words.push(g.budget_words);
     else if (newer && !own("budget_words")) words.push("not in the model: budget_words");
+    // The range's total right after its budget words (Issue #83).
+    if (newer && sendsTotal && !own("total_words")) words.push("not in the model: total_words");
+    else words.push(...totalWordsOf(g));
     if (typeof g.open_runs_words === "string") words.push(g.open_runs_words);
     else if (newer && !own("open_runs_words")) words.push("not in the model: open_runs_words");
     else if (own("open_runs_words") && g.open_runs_words !== null) words.push("open_runs_words unreadable: not words");

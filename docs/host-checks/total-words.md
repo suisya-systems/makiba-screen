@@ -28,3 +28,23 @@ approved in some project.
    repositories" to show every project again.
 5. A project whose range has no task yet (if you have one) shows nothing
    after its budget words, and no mark.
+6. Wherever a budget is drawn, the total follows it (Issue #83). With at
+   least two ranges approved, look at the other ranges' lines under the
+   selected range in the range band (the lines that are buttons). Each
+   reads the range's heading, its project, its state, its budget and
+   then its total, for example "Approved work #85 · loom · in progress ·
+   budget: 2 of 3 used · 4 tasks in all". No line ends with "not in the
+   model: total_words".
+7. With more than three other ranges, press the last line ("and N
+   more"). In the box that opens, each line reads the range's heading,
+   project, state, budget, then its total, then its tasks not closed when
+   it has some, for example "Approved work #86 · kiln · ended · budget: 3
+   of 3 used · 3 tasks in all · 1 task not closed". Press a line in the
+   box to close it.
+8. Make the window 1024 px wide or wider, press a project's button in the
+   sidebar that has two or more ranges, and look at the range band: the
+   other lines still end with their totals as in check 6. Press "All
+   repositories" to show every project again.
+9. A project's proposal line (the line starting "↳" under a project in
+   the projects part, if you have one) is drawn as before: the proposed
+   range's words and state, with no budget and no total.

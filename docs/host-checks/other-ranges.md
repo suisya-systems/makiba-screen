@@ -29,9 +29,10 @@ The range part's other ranges and their tasks not closed.
    program, prefix or machine), the screen shows makiba's own selected
    range again after **Refresh**.
 6. With more than three other ranges, the last line ("and N more") is a
-   button. Press it: a box listing every range but the one shown takes
-   the place of the other lines and scrolls when long. Press a line in
-   it: that range is shown at the top and the box closes.
+   button. Press it: a list of every range but the one shown takes the
+   place of the other lines; with more than six lines it stands in a box
+   that scrolls (check 10). Press a line in it: that range is shown at the
+   top and the list closes.
 7. Pick a range from that box, then another line: the range picked from
    the box is now the first of the other lines.
 8. Keyboard only: Tab, Shift-Tab and Left/Right move the bold border onto
@@ -42,3 +43,26 @@ The range part's other ranges and their tasks not closed.
    range shown before, never on "Ask to start" or another button.
 9. A line marked as unreadable (for example "range N · not in the model")
    is not a button.
+10. The full list's box (Issue #74). No recording opens a list of more
+    than three lines, so make a copy with N more ranges. In a WSL
+    terminal, from the top of this repository:
+
+    ```
+    node -e 'const fs=require("fs");const [src,dst,n]=process.argv.slice(1);const a=JSON.parse(fs.readFileSync(src,"utf8"));const m=a.model;const base=m.ranges.find(r=>!r.selected);for(let i=1;i<=+n;i++)m.ranges.push({...base,id:900+i,heading:"Approved work #"+(900+i)});m.others_more=+n;m.others_words={...m.others_words,more:"and "+n+" more ranges"};fs.writeFileSync(dst,JSON.stringify(a))' tests/fixtures/model-10705f3-others-en.json "$HOME/stand-in-ranges.json" 8
+    ```
+
+    Point the stand-in (stand-in.md) at `$HOME/stand-in-ranges.json` and
+    press **Refresh**. The last line reads "and 8 more ranges"; press it.
+    The 11 lines stand in a box about 240 px high that does not grow. Put
+    the pointer over it and turn the wheel: the lines move inside the box
+    and the last line, "Approved work #908 · …", comes into view.
+11. Keyboard, in check 10's box: Tab through its lines, one key at a time
+    and then holding Tab down. After every key the line with the bold
+    border is fully in view inside the box; Shift-Tab back to the first
+    line brings the box back to its top. Do this in one column and in
+    three columns (layout.md, check 2).
+12. Run check 10's command again with `3` in place of `8`, press
+    **Refresh** and then "and 3 more ranges": the 6 lines stand under the
+    selected range with no box of their own and no empty space below them.
+    Afterwards remove the copy (`rm "$HOME/stand-in-ranges.json"`) and set
+    the program back.

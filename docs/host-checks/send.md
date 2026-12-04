@@ -46,6 +46,30 @@ checks 1 and 2 with the real program.
    of `answer.discuss`, `answer.discussing` and `range.change`, and the
    secretary's line reads them in place of `conv.sent_only` and
    `conv.sent`.
+6. A long failure in the columns' foot (Issue #74). Make the screen about
+   1440 px wide (three columns). Make a stand-in whose send fails with a
+   400-character line. In a WSL terminal, from the top of this repository:
+
+   ```
+   cat > ~/makiba-stand-in-long-failure <<EOF
+   #!/bin/sh
+   if [ "\$1" = send ]; then echo "\$(printf 'a long refusal line %.0s' \$(seq 1 20))" >&2; exit 1; fi
+   cat "$PWD/tests/fixtures/model-interface-2-answers-ranges.json"
+   EOF
+   chmod +x ~/makiba-stand-in-long-failure
+   realpath ~/makiba-stand-in-long-failure
+   ```
+
+   Type the printed path into **makiba program**, press **Refresh**, then
+   a ready row's "Ask to start". At the middle column's foot the failed
+   line and, under it, "a long refusal line a long refusal line …" stand
+   in a box about 96 px high; turn the wheel over it: the text moves
+   inside the box to its end. The secretary's line and the panel's line
+   stay in view under the box, and the middle column above keeps its
+   height. A send that goes through (step 1, with the real `makiba`)
+   shows its line with no box. Afterwards remove the stand-in
+   (`rm ~/makiba-stand-in-long-failure`) and set **makiba program** back
+   to the full path of `makiba`.
 
 ## The failing stand-in
 

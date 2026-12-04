@@ -43,6 +43,10 @@
 // act.ask_look sends as the band's does.
 // The views band (Issue #31, read in views.js, drawn by views-view.js): each
 // view's count and its failed or needs-you mark; the entries are not controls.
+// The Task history view (Issue #70, history.js): in columns the sidebar's
+// Task history entry shows the task ids of the model; the person's press of
+// one runs the read verb `makiba screen history --task <id>` once (and once
+// more on Refresh while it is shown). It changes nothing and sends nothing.
 // The project filter (Issue #69, project-filter.js): in columns the sidebar's
 // project entries filter the parts that carry a project to one repository;
 // the screen's own state, it sends nothing and runs no verb.
@@ -101,6 +105,8 @@ import { PICK_START, pickReduce, rangeList, rangeListRowAt, shownSelected, pickA
 import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
 import { restartHint } from "./restart.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
+import { toneColor as viewToneColor } from "./views.js";
+import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
 import {
   FILTER_START,
   filterReduce,
@@ -202,6 +208,10 @@ export default class MakibaScreen extends View {
     this.refresher = createRefresher({ exec, settings: () => this.runSettings });
     // The one sender of the screen (send.js): run only from sendPressed.
     this.sender = createSender({ exec, settings: () => this.runSettings });
+    // The Task history view (Issue #70): the read of one task's history, run
+    // only from historyEvent, and the view's own state (history.js).
+    this.historyReader = createHistoryReader({ exec, settings: () => this.runSettings });
+    this.history = HISTORY_START;
     this.state = { phase: "idle" };
     // The panel's whole state (conversation.js panelReduce): closed until the
     // person opens it; what the open made, how far Whole moved the border,
@@ -313,6 +323,7 @@ export default class MakibaScreen extends View {
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
     this.pickPrev = null;
     this.centre = centreReduce(this.centre, { type: "settings_changed" });
+    this.history = historyReduce(this.history, { type: "settings_changed" }).state;
     this.filter = filterReduce(this.filter, { type: "settings_changed" });
     this.dispatch({ type: "settings_changed" }, cx);
     cx.notify();
@@ -340,6 +351,12 @@ export default class MakibaScreen extends View {
     // The panel's state is kept through a Refresh (a read never opens or
     // closes it); its controls are hidden while the run is out.
     this.state = { phase: "loading" };
+    // A task's history shown now is read once more beside the model (#70).
+    // this.layout is the last render's: "one" while no model was shown (a
+    // failed read) or on a narrow screen, where no history view is drawn.
+    // Then the task is dropped, not read: no history is read unseen, and
+    // none read before is shown again as current after the next read.
+    if (this.centre.kind === "history") this.historyEvent({ type: this.layout !== "one" ? "refresh" : "leave" }, cx);
     cx.notify();
     const revision = this.revision;
     cx.spawn(async (cx) => {
@@ -394,6 +411,24 @@ export default class MakibaScreen extends View {
       } else {
         this.dispatch({ type: "refresh_failed" }, cx);
       }
+      cx.notify();
+    });
+  }
+
+  // One event into the Task history view's state (history.js historyReduce),
+  // then the read it gives, if any, is run once; its end is fed back with its
+  // sequence number, so only the read it belongs to takes it. A read started
+  // before a settings change is not fed back. Never during herdr-app's check.
+  historyEvent(event, cx) {
+    const out = historyReduce(this.history, event);
+    this.history = out.state;
+    const want = out.run;
+    if (want === null || checking()) return;
+    const revision = this.revision;
+    cx.spawn(async (cx) => {
+      const got = await this.historyReader.read(want.task);
+      if (revision !== this.revision) return;
+      this.history = historyReduce(this.history, { type: "done", seq: want.seq, answer: got.answer }).state;
       cx.notify();
     });
   }
@@ -488,6 +523,13 @@ export default class MakibaScreen extends View {
       this.pressSide(side, cx);
       return;
     }
+    // A task of the Task history view (Issue #70): reads its history, sends nothing.
+    const hist = historyAction(id);
+    if (hist !== null) {
+      this.historyEvent({ type: "press", task: hist.task }, cx);
+      cx.notify();
+      return;
+    }
     const action = controlAction(id);
     if (action === null) return;
     // A pick of a range line, or "and N more ranges" (Issue #57): the
@@ -529,6 +571,8 @@ export default class MakibaScreen extends View {
   // pressed entry, although the centre's controls change.
   pressSide(side, cx) {
     const s = this.state;
+    // Leaving the Task history view drops its task and answer (#70).
+    if (side.kind !== "history") this.history = historyReduce(this.history, { type: "leave" }).state;
     if (side.kind === "range" && side.id === null) {
       // The marked line of a range list that cannot be read: the range band (its error) again.
       this.centre = centreReduce(this.centre, { type: "range" });
@@ -539,6 +583,9 @@ export default class MakibaScreen extends View {
       this.repick();
       this.centre = centreReduce(this.centre, { type: "range" });
       this.cursorAim = { id: `side-range:${side.id}`, inList: false };
+    } else if (side.kind === "history") {
+      this.centre = centreReduce(this.centre, { type: "history" });
+      this.cursorAim = { id: "side-history", inList: false };
     } else {
       this.centre = centreReduce(this.centre, { type: "view", key: side.key });
       this.cursorAim = { id: `side-view:${side.key}`, inList: false };
@@ -775,6 +822,8 @@ export default class MakibaScreen extends View {
         return renderOneOff(s.oneOff);
       case "pull_requests":
         return renderPullRequests(this, s.prs, ui);
+      case "history":
+        return this.renderHistory();
       case "placeholders":
         return v_flex().gap(2).children(this.placeholderLines(view));
       case "ran":
@@ -944,6 +993,38 @@ export default class MakibaScreen extends View {
           if (r.right === null) return text(r.left);
           return h_flex().justify_between().gap(8).child(text(r.left)).child(text(r.right));
         }),
+      );
+  }
+
+  // The Task history view (Issue #70, history.js historyView): the model's
+  // Task history words as the heading, the guide line, one control per task
+  // id of the shown model, then the chosen task's id and its events, plain
+  // text, each piece in its colour.
+  renderHistory() {
+    const t = theme();
+    const s = this.state;
+    const v = historyView(this.history, historyTasks(s.model), t);
+    const head = s.views && s.views.ok === true && s.views.tail.length > 0 ? s.views.tail[0] : null;
+    const piece = (p) => div().min_w(0).text_color(p.color).child(String(p.text));
+    return v_flex()
+      .gap(4)
+      .when(head !== null, (el) => el.child(div().font_semibold().text_color(viewToneColor(head.tone, t)).child(String(head.text))))
+      .when(v.guide !== null, (el) => el.child(piece(v.guide)))
+      .child(
+        h_flex()
+          .gap(4)
+          .flex_wrap()
+          .children(v.controls.map((c) => this.control(c.id, c.label, c.selected))),
+      )
+      .when(v.heading !== null, (el) => el.child(div().font_semibold().text_color(v.heading.color).child(String(v.heading.text))))
+      .children(
+        v.lines.map((l) =>
+          h_flex()
+            .justify_between()
+            .gap(8)
+            .child(h_flex().min_w(0).gap(8).flex_wrap().children(l.left.map(piece)))
+            .when(l.right !== null, (el) => el.child(div().flex_none().text_color(l.right.color).child(String(l.right.text)))),
+        ),
       );
   }
 

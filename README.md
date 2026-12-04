@@ -5,7 +5,9 @@ The person's screen for makiba: a herdr-app mod that runs the read-only verb
 
 The screen is read-only, except that a press by the person may send a fixed
 line with `makiba send secretary`. It reads with `makiba screen model`, with
-a constant argument vector. When the person presses (click, Enter or Space)
+a constant argument vector, and, when the person presses a task in the Task
+history view, with the read verb `makiba screen history --task <id>` (a
+checked task id, through the same prefix and machine). When the person presses (click, Enter or Space)
 one of four controls, "Ask the secretary to look" (`act.ask_look`),
 "Discuss it first" (`answer.discuss`), "Ask to change it" (`range.change`)
 or the ready part's "Ask to start", it runs `makiba send secretary <line>`
@@ -78,6 +80,10 @@ types keys.
   - `layout.js` — the screen's columns at its width (three columns from
     1200 px, two from 1024 px, one below), which part goes in which column
     and the order they are built in, plain JavaScript tested under node.
+  - `history.js` — the Task history view: the task ids the model names,
+    the argument vector of `makiba screen history --task <id>`, one read
+    per press, the reading of its answer (every row, every field) and what
+    the view draws, plain JavaScript tested under node.
 - `docs/host-checks/` — what only the person can check, one file per part.
 - `reference/` — herdr-app's mod API files (`AGENTS.md` as
   `herdr-app-AGENTS.md`, `herdr.d.ts`, `gpui-kit.d.ts`, with herdr-app's
@@ -85,7 +91,8 @@ types keys.
   with placeholder names, each pinned to a version by a manifest, and how to
   replace them after an update (`reference/README.md`).
 - `tests/` — `node --test` tests of `answer.js`, `frame.js`,
-  `conversation.js`, `cards.js`, `ready.js`, `send.js` and `views.js`, with
+  `conversation.js`, `cards.js`, `ready.js`, `send.js`, `views.js` and
+  `history.js`, with
   fixtures.
 
 ## Install

@@ -1,5 +1,6 @@
-// Turns a raw answer of `makiba screen model` into one that carries only
-// placeholder names (Issue #68), for reference/makiba/. Every string is
+// Turns a raw answer of `makiba screen model` (or of `makiba screen history`,
+// Issue #70) into one that carries only placeholder names (Issue #68), for
+// reference/makiba/ and the fixtures cut from such answers. Every string is
 // decided by its key: the model's own words and enums are kept, names,
 // titles, free text and times are replaced, and a string under any other
 // key stops the scrub, so a new model key needs a decision here first.
@@ -26,7 +27,7 @@ const TEXT = new Set([
   "recommended_answer", "stop_line", "yes", "no", "detail", "line", "reason",
   "brief_head", "end", "hold", "resume",
 ]);
-const TIME = new Set(["since", "approved_at", "scanned_at"]);
+const TIME = new Set(["since", "approved_at", "scanned_at", "occurred_at"]);
 const FIXED = { name: "secretary" };
 const PLACEHOLDER_TIME = "2026-01-01T00:00:00.000Z";
 const REF = /^(?:([^/#\s]+)\/)?([^/#\s]+)#([0-9]+)$/;
@@ -37,6 +38,12 @@ function rule(path) {
   if (path.some((k) => k.endsWith("words") || k === "where")) return "keep";
   const key = path[path.length - 1];
   if (key === "heading") return path.includes("ranges") ? "keep" : "text";
+  // `makiba screen history --task <id>` (Issue #70): {interface, task,
+  // history: [{id, occurred_at, kind, words, detail}]}. Its task is a task
+  // id; a row's detail is makiba's words (hist.review.passed or
+  // hist.review.found), not record text.
+  if (path.length === 1 && key === "task") return "task";
+  if (path.length === 2 && path[0] === "history" && key === "detail") return "keep";
   if (ENUM.has(key)) return "enum";
   if (Object.hasOwn(FIXED, key)) return "fixed";
   if (NAME.has(key)) return "name";

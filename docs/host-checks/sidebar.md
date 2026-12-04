@@ -3,7 +3,8 @@
 The left column's entries choose what the middle column shows (Issue
 #63), with the real `makiba` program. Make the screen about 1440 px wide
 first, as layout.md says. Nothing in this part sends anything or runs a
-makiba verb other than the Refresh you press.
+makiba verb other than the Refresh you press (and, in the Task history
+view, the read of a task you press: history.md).
 
 1. The left column shows, from the top: the projects ("All repositories"
    and one line per project, as text), then one entry per range of the
@@ -11,8 +12,9 @@ makiba verb other than the Refresh you press.
    words (for example "Approved work #88 · in progress · 4 of 5 tasks
    started"; in Japanese "まとめて任せた仕事 #88 · 進行中 · ..."), then the
    views ("Views", and Failures, Issues to start, One-off tasks and Pull
-   requests as buttons, each with its count), then "Task history" as plain
-   text, then the program, prefix and machine fields. The range that the
+   requests as buttons, each with its count), then "Task history" as a
+   button with no count (its view is in history.md), then the program,
+   prefix and machine fields. The range that the
    middle column shows as selected has its button highlighted; no other
    entry is.
 2. Press another range's entry: the middle column shows that range as the

@@ -157,23 +157,24 @@ test("with a view selected no range entry is highlighted, and the view's entry i
   const rows = viewEntries(views(), centre, T);
   const controls = rows.filter((r) => r.kind === "control");
   assert.deepEqual(
-    controls.map((r) => [r.id, r.left.text, r.right.text]),
+    controls.map((r) => [r.id, r.left.text, r.right?.text ?? null]),
     [
       ["side-view:failures", "Failures", "0"],
       ["side-view:issues", "Issues to start", "97"],
       ["side-view:one_off", "One-off tasks", "0"],
       ["side-view:pull_requests", "Pull requests", "21"],
+      ["side-history", "Task history", null],
     ],
   );
   assert.deepEqual(controls.filter((r) => r.selected).map((r) => r.id), ["side-view:pull_requests"]);
   assert.equal(viewEntries(views(), CENTRE_START, T).filter((r) => r.selected).length, 0, "the range selected: no view");
 });
 
-test("the views heading, the issues entry's lines and Task history stay text", () => {
+test("the views heading and the issues entry's lines stay text; Task history is a control (#70)", () => {
   const rows = viewEntries(views(), CENTRE_START, T);
   assert.deepEqual(rows[0], { kind: "heading", left: { text: "Views", color: "fg" }, right: null });
   const texts = rows.filter((r) => r.kind !== "control").map((r) => r.left.text);
-  assert.deepEqual(texts, ["Views", "not ready 12", "projects not checked: 1", "Task history"]);
+  assert.deepEqual(texts, ["Views", "not ready 12", "projects not checked: 1"]);
 });
 
 test("a range list the screen cannot read is one marked line and no control", () => {

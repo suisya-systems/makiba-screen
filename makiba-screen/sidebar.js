@@ -5,8 +5,9 @@
 // Plain JavaScript with no herdr-app import, so it runs under node (see
 // tests/sidebar-select.test.js). In the column layouts (layout.js, 1024 px
 // and wider) the sidebar holds one control per range ("Approved work") and
-// one per view (Failures, Issues to start, One-off tasks, Pull requests); a
-// press selects what the centre shows. The selection is the screen's own
+// one per view (Failures, Issues to start, One-off tasks, Pull requests),
+// and the Task history entry (Issue #70, history.js); a press selects what
+// the centre shows. The selection is the screen's own
 // state: it sends nothing and runs no verb. A range entry shares #57's pick
 // (range-pick.js): main.js feeds its press to pickReduce as a press of the
 // range's line in the band does, so there is one selected range on the
@@ -32,6 +33,9 @@ const VIEW_PARTS = Object.freeze({
 /** The watch column's parts (in "two" they are folded into the centre). */
 const WATCH_PARTS = Object.freeze(["failures", "ready"]);
 
+/** The Task history entry's control id (Issue #70) and the part it shows. */
+const HISTORY_ID = "side-history";
+
 /** The parts the centre ends with, whatever is selected. */
 const CENTRE_TAIL = Object.freeze(["placeholders", "ran"]);
 
@@ -56,27 +60,33 @@ export function isViewKey(key) {
  * The selection after one event:
  *   {type: "range"}             a press of a range entry
  *   {type: "view", key}         a press of a view entry (a key of VIEW_PARTS)
+ *   {type: "history"}           a press of the Task history entry (#70)
  *   {type: "settings_changed"}  back to CENTRE_START
  * Anything else (a Refresh's read, an unknown view) leaves it as it is.
- * @returns {{kind: "range"} | {kind: "view", key: string}}
+ * @returns {{kind: "range"} | {kind: "view", key: string} | {kind: "history"}}
  */
 export function centreReduce(state, event) {
-  const s = isPlainObject(state) && (state.kind === "range" || (state.kind === "view" && isViewKey(state.key))) ? state : CENTRE_START;
+  const s =
+    isPlainObject(state) && (state.kind === "range" || state.kind === "history" || (state.kind === "view" && isViewKey(state.key)))
+      ? state
+      : CENTRE_START;
   const e = isPlainObject(event) ? event : {};
   if (e.type === "range") return CENTRE_START;
   if (e.type === "view") return isViewKey(e.key) ? { kind: "view", key: e.key } : s;
+  if (e.type === "history") return { kind: "history" };
   if (e.type === "settings_changed") return CENTRE_START;
   return s;
 }
 
 /**
  * A sidebar control's id read back: `side-range:<id>`, `side-ranges` (the
- * marked line of a range list that cannot be read: id null) or
- * `side-view:<key>`; null for any other id.
- * @returns {{kind: "range", id: number|null} | {kind: "view", key: string} | null}
+ * marked line of a range list that cannot be read: id null),
+ * `side-view:<key>` or `side-history`; null for any other id.
+ * @returns {{kind: "range", id: number|null} | {kind: "view", key: string} | {kind: "history"} | null}
  */
 export function sidebarAction(id) {
   if (typeof id !== "string") return null;
+  if (id === HISTORY_ID) return { kind: "history" };
   // The ranges' own line when their list cannot be read: back to the range band.
   if (id === "side-ranges") return { kind: "range", id: null };
   const r = /^side-range:(0|[1-9][0-9]{0,9})$/.exec(id);
@@ -89,6 +99,7 @@ export function sidebarAction(id) {
 /** The part the centre shows for a selection. */
 export function selectionPart(centre) {
   if (isPlainObject(centre) && centre.kind === "view" && isViewKey(centre.key)) return VIEW_PARTS[centre.key];
+  if (isPlainObject(centre) && centre.kind === "history") return "history";
   return "ranges";
 }
 
@@ -145,7 +156,8 @@ export function rangeEntries(ranges, band, centre) {
  * The views entries as the sidebar draws them, from views.js readViews():
  * the heading (text), one row per view (a control for a key of VIEW_PARTS,
  * selected when the centre shows it; a text row for any other key), each
- * view's mark and extra lines (text), then the tail (Task history, text).
+ * view's mark and extra lines (text), then the tail: the Task history entry,
+ * the control `side-history` (Issue #70), selected while the centre shows it.
  * Each text comes with its colour. An unreadable part is one marked row.
  * @returns {{kind: "heading"|"text"|"control", id?: string, left: {text: string, color: string},
  *   right: {text: string, color: string}|null, selected?: boolean}[]}
@@ -153,6 +165,7 @@ export function rangeEntries(ranges, band, centre) {
 export function viewEntries(views, centre, t) {
   const c = (p) => ({ text: p.text, color: toneColor(p.tone, t) });
   const selKey = isPlainObject(centre) && centre.kind === "view" ? centre.key : null;
+  const historySel = isPlainObject(centre) && centre.kind === "history";
   if (!views || views.ok !== true) {
     // The views' words cannot be read, but each view's part may be: its
     // control stays, named by a mark, so no part is out of reach.
@@ -166,6 +179,7 @@ export function viewEntries(views, centre, t) {
         right: null,
         selected: key === selKey,
       })),
+      { kind: "control", id: HISTORY_ID, left: { text: "not in the model: views_words.history", color: t.muted }, right: null, selected: historySel },
     ];
   }
   const rows = views.heading === null ? [] : [{ kind: "heading", left: c(views.heading), right: null }];
@@ -178,6 +192,6 @@ export function viewEntries(views, centre, t) {
     if (e.mark !== null) rows.push({ kind: "text", left: c(e.mark), right: null });
     for (const x of e.extras) rows.push({ kind: "text", left: c(x), right: null });
   }
-  for (const x of views.tail) rows.push({ kind: "text", left: c(x), right: null });
+  for (const x of views.tail) rows.push({ kind: "control", id: HISTORY_ID, left: c(x), right: null, selected: historySel });
   return rows;
 }

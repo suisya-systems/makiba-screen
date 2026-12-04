@@ -154,7 +154,7 @@ export function readRanges(model) {
   return { ok: true, rows };
 }
 
-function isTaskId(v) {
+export function isTaskId(v) {
   return typeof v === "string" && v.length <= TOKEN_CAP && TASK_ID.test(v);
 }
 

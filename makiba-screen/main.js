@@ -1395,14 +1395,35 @@ export default class MakibaScreen extends View {
     return marks.length === 0 ? today : v_flex().gap(4).children(marks.map((m) => this.line(m, t.blocked))).child(today);
   }
 
+  // A part's rows (structure.js entryRows), read once per shown model: a
+  // render asks for the ready rows once per ready row, and a new read or a
+  // filter gives a new shown model, which reads them again.
+  partRows(part) {
+    const m = this.state.shownModel;
+    if (this.rowsCache === undefined || this.rowsCache.model !== m) this.rowsCache = { model: m, parts: new Map() };
+    const parts = this.rowsCache.parts;
+    if (!parts.has(part)) parts.set(part, entryRows(m, part));
+    return parts.get(part);
+  }
+
   // The ready part's rows (structure.js), decided for the whole list: rows
   // when every row reads, else none (each drawn as today) with the marks.
   readyRows() {
-    const got = this.state.phase === "ok" ? entryRows(this.state.shownModel, "ready") : null;
-    if (got === null || got.length === 0 || got.every((e) => e.row === null && e.mark === null)) return { rows: null, marks: [] };
-    if (got.every((e) => e.row !== null)) return { rows: got.map((e) => e.row), marks: [] };
-    const marks = got.filter((e) => e.mark !== null).map((e) => e.mark);
-    return { rows: null, marks: marks.length > 0 ? marks : ["not in the model: a row on every entry of ready"] };
+    if (this.state.phase !== "ok") return { rows: null, marks: [] };
+    this.partRows("ready");
+    const parts = this.rowsCache.parts;
+    if (!parts.has("ready:decided")) {
+      const got = parts.get("ready");
+      let decided;
+      if (got === null || got.length === 0 || got.every((e) => e.row === null && e.mark === null)) decided = { rows: null, marks: [] };
+      else if (got.every((e) => e.row !== null)) decided = { rows: got.map((e) => e.row), marks: [] };
+      else {
+        const marks = got.filter((e) => e.mark !== null).map((e) => e.mark);
+        decided = { rows: null, marks: marks.length > 0 ? marks : ["not in the model: a row on every entry of ready"] };
+      }
+      parts.set("ready:decided", decided);
+    }
+    return parts.get("ready:decided");
   }
 
   // One child of a column (reveal.js columnChildren): a part as part()
@@ -1705,7 +1726,7 @@ export default class MakibaScreen extends View {
     // Every entry's row, or the marks when one is missing or unreadable;
     // a part none of whose entries sends a row is drawn as today, unmarked.
     const rowsOf = (part) => {
-      const got = entryRows(m, part);
+      const got = this.partRows(part);
       if (got === null || got.length === 0 || got.every((e) => e.row === null && e.mark === null)) return { rows: null, marks: [] };
       const marks = got.filter((e) => e.mark !== null).map((e) => e.mark);
       if (got.some((e) => e.row === null)) return { rows: null, marks: marks.length > 0 ? marks : [`not in the model: a row on every entry of ${part}`] };

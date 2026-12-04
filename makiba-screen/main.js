@@ -225,6 +225,14 @@ function card(el, t) {
   return el.p(12).rounded_lg().border(1).border_color(t.border).bg(t.background ?? t.surface).shadow_sm();
 }
 
+// The readers' marks of what they cannot read ("not in the model: …",
+// "unreadable: …") ride inside the words a row replaces; a row keeps each
+// such line under it (Issue #65), so no mark goes unsaid.
+const DIAGNOSTIC = /not in the model|unreadable|not readable/;
+function diagnostics(...texts) {
+  return texts.filter((x) => typeof x === "string" && DIAGNOSTIC.test(x));
+}
+
 // The colour of one Issue cell of a range's bar (ranges[].band.cells).
 function cellColor(place, t) {
   const key = rangeItemLook(place);
@@ -1720,7 +1728,11 @@ export default class MakibaScreen extends View {
             "pull_requests",
             got.rows.map((row, i) => {
               const r = prs.rows[i];
-              return this.row3(row, null, [...(r.said || []).map((x) => this.line(x, t.muted)), ...r.marks.map((x) => this.line(x, t.blocked))]);
+              return this.row3(row, null, [
+                ...diagnostics(r.left, r.words).map((x) => this.line(x, t.blocked)),
+                ...(r.said || []).map((x) => this.line(x, t.muted)),
+                ...r.marks.map((x) => this.line(x, t.blocked)),
+              ]);
             }),
             this.line(String(prs.heading), prs.headingMark === false ? t.foreground : t.blocked),
           ).children((prs.marks || []).map((x) => this.line(x, t.blocked))),
@@ -1736,7 +1748,11 @@ export default class MakibaScreen extends View {
             "one_off",
             got.rows.map((row, i) => {
               const r = o.rows[i];
-              return this.row3(row, null, [...(r.history !== null ? [this.line(r.history, t.muted)] : []), ...r.marks.map((x) => this.line(x, t.muted))]);
+              return this.row3(row, null, [
+                ...diagnostics(r.text, r.words).map((x) => this.line(x, t.blocked)),
+                ...(r.history !== null ? [this.line(r.history, t.muted)] : []),
+                ...r.marks.map((x) => this.line(x, t.muted)),
+              ]);
             }),
             this.line(String(o.heading), t.foreground),
           ),
@@ -1759,6 +1775,7 @@ export default class MakibaScreen extends View {
               ),
             );
           return this.row3(got.rows[i], null, [
+            ...diagnostics(r.head, r.text).map((x) => this.line(x, t.blocked)),
             ...(r.reason !== null ? [this.line(r.reason, t.muted)] : []),
             ...r.marks.map((x) => this.line(x, t.blocked)),
             controls,
@@ -1783,6 +1800,7 @@ export default class MakibaScreen extends View {
           if (k < 0) return null;
           return card(v_flex(), t).child(
             this.row3(got.rows[k], this.control(`discuss:${c.id}`, s.cards.words.discuss, false), [
+              ...diagnostics(c.heading).map((x) => this.line(x, t.blocked)),
               div().id(`question-${c.id}`).max_h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground)),
               ...(this.discussing.includes(c.id) ? [this.line(s.cards.words.discussing, t.muted)] : []),
             ]),
@@ -1812,7 +1830,13 @@ export default class MakibaScreen extends View {
           });
           return v_flex()
             .gap(10)
-            .child(this.row3(got.rows[k], r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
+            .child(
+              this.row3(
+                got.rows[k],
+                r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null,
+                diagnostics(r.text).map((x) => this.line(x, t.blocked)),
+              ),
+            )
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
             .children(itemEls)
             .when(r.moreWords !== null, (el) => el.child(div().pl(16).child(this.line(r.moreWords, t.muted))));
@@ -1830,6 +1854,7 @@ export default class MakibaScreen extends View {
                 .child(div().flex_1().min_w(0).child(this.control(`pick:${x.id}`, this.row3(got.rows[k]), false)))
                 .when(x.change, (el) => el.child(this.control(`change:${x.id}`, x.changeWords, false))),
             )
+            .children(diagnostics(x.text).map((d) => div().pl(12).child(this.line(d, t.blocked))))
             .when(x.open !== null, (el) => el.child(div().pl(12).child(this.line(x.open.text, x.open.mark ? t.blocked : t.muted))));
         });
         return {

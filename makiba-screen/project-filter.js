@@ -32,7 +32,7 @@ import { readOneOff } from "./oneoff.js";
 import { readPullRequests } from "./prs.js";
 import { readRangeBand } from "./others.js";
 import { pickedModel } from "./range-pick.js";
-import { readProjects, projectsLines } from "./projects.js";
+import { readProjects, projectsLines, sendsTotalWords } from "./projects.js";
 
 /** No filter: every repository. */
 export const FILTER_START = Object.freeze({ slug: null });
@@ -159,9 +159,12 @@ function rangesClean(m) {
   const ranges = readRanges(m);
   if (!ranges.ok || hasMark(ranges.rows)) return false;
   const newer = own(m, "others_words");
+  // An absent total_words is marked only when the makiba sends it (others.js).
+  const sendsTotal = sendsTotalWords(m);
   for (const g of m.ranges) {
     if (!isSlug(g.status_words)) return false;
     if (own(g, "budget_words") ? !isTextOrNull(g.budget_words) : newer) return false;
+    if (own(g, "total_words") ? !isTextOrNull(g.total_words) : newer && sendsTotal) return false;
     if (own(g, "open_runs_words") ? !isTextOrNull(g.open_runs_words) : newer) return false;
   }
   const band = readRangeBand(m, ranges);

@@ -131,12 +131,19 @@ export function readRanges(model) {
     if (g.budget_words !== null && g.budget_words !== undefined && typeof g.budget_words !== "string") {
       return { ok: false, error: `range ${g.id} has budget words that are not text` };
     }
+    // Every task of the range (makiba#1216), drawn beside the budget words
+    // when text, nothing when null or absent (Issue #73); others.js marks
+    // an absent one where the model sends others_words.
+    let totalWords = [];
+    if (Object.prototype.hasOwnProperty.call(g, "total_words") && g.total_words !== null) {
+      totalWords = [typeof g.total_words === "string" ? g.total_words : `unreadable: total_words = ${JSON.stringify(g.total_words)}`];
+    }
     if (seen.has(g.id)) return { ok: false, error: `range ${g.id} is listed twice` };
     seen.add(g.id);
     if (typeof g.project !== "string" || g.project === "") return { ok: false, error: `range ${g.id} has no project` };
     const issues = readItems(g);
     if (issues.error) return { ok: false, error: issues.error };
-    const text = [g.heading, statusWords, ...(typeof g.budget_words === "string" ? [g.budget_words] : [])].join(" · ");
+    const text = [g.heading, statusWords, ...(typeof g.budget_words === "string" ? [g.budget_words] : []), ...totalWords].join(" · ");
     rows.push({
       id: g.id,
       heading: g.heading,

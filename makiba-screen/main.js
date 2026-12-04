@@ -93,6 +93,7 @@ import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
 import { PICK_START, pickReduce, pickedModel, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
 import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
+import { restartHint } from "./restart.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -800,6 +801,8 @@ export default class MakibaScreen extends View {
   // more". A row with a task id gets "Ask the secretary to look" (Issue #6),
   // which sends its fixed message on the person's press (Issue #17), drawn
   // with the model's words for the control, else its record name (#22).
+  // Under a binary_replaced row, the way to restart makiba in the person's
+  // login shell (Issue #48, restart.js): constant text, no control.
   renderBand(band, asks, lookWords) {
     const t = theme();
     if (!band.ok) return this.line(`Band unreadable: ${band.error}`, t.blocked);
@@ -811,11 +814,14 @@ export default class MakibaScreen extends View {
       .border_color(t.blocked)
       .child(div().font_semibold().text_color(t.blocked).child(String(band.heading)))
       .children(
-        band.rows.map((r, i) =>
-          typeof asks[i] === "string"
-            ? h_flex().gap(4).items_center().child(this.line(r.text, t.blocked)).child(this.control(`ask:${i}`, lookWords[i], false))
-            : this.line(r.text, t.blocked),
-        ),
+        band.rows.map((r, i) => {
+          const row =
+            typeof asks[i] === "string"
+              ? h_flex().gap(4).items_center().child(this.line(r.text, t.blocked)).child(this.control(`ask:${i}`, lookWords[i], false))
+              : this.line(r.text, t.blocked);
+          const hint = restartHint(r);
+          return hint === null ? row : v_flex().gap(2).child(row).child(this.line(hint, t.muted));
+        }),
       )
       .when(band.moreWords !== null, (el) => el.child(this.line(band.moreWords, t.blocked)));
   }

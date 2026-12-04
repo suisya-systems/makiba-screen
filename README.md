@@ -57,6 +57,10 @@ types keys.
   - `send.js` — sending on a press: the message re-checked against the four
     templates, the argument vector of `makiba send secretary`, one run per
     press, and what is shown after it, plain JavaScript tested under node.
+  - `restart.js` — the constant line shown under a binary_replaced row of
+    the organization band, telling the person to type `makiba down`, then
+    `makiba up`, in their login shell. The screen runs nothing for a
+    restart. Plain JavaScript tested under node.
   - `views.js` — the views band (`model.views`): each view's count and its
     failed or needs-you mark (failed in the theme's blocked colour,
     needs-you in its accent), its heading, names, issues lines and Task

@@ -46,30 +46,43 @@ checks 1 and 2 with the real program.
    of `answer.discuss`, `answer.discussing` and `range.change`, and the
    secretary's line reads them in place of `conv.sent_only` and
    `conv.sent`.
-6. A long failure in the columns' foot (Issue #74). Make the screen about
-   1440 px wide (three columns). Make a stand-in whose send fails with a
-   400-character line. In a WSL terminal, from the top of this repository:
+6. A long failure in the columns' foot (Issue #74).
+   - Load: make a stand-in whose send fails with a 400-character line. In
+     a WSL terminal, from the top of this repository:
 
-   ```
-   cat > ~/makiba-stand-in-long-failure <<EOF
-   #!/bin/sh
-   if [ "\$1" = send ]; then echo "\$(printf 'a long refusal line %.0s' \$(seq 1 20))" >&2; exit 1; fi
-   cat "$PWD/tests/fixtures/model-interface-2-answers-ranges.json"
-   EOF
-   chmod +x ~/makiba-stand-in-long-failure
-   realpath ~/makiba-stand-in-long-failure
-   ```
+     ```
+     cat > ~/makiba-stand-in-long-failure <<EOF
+     #!/bin/sh
+     if [ "\$1" = send ]; then echo "\$(printf 'a long refusal line %.0s' \$(seq 1 20))" >&2; exit 1; fi
+     cat "$PWD/tests/fixtures/model-interface-2-answers-ranges.json"
+     EOF
+     chmod +x ~/makiba-stand-in-long-failure
+     realpath ~/makiba-stand-in-long-failure
+     ```
 
-   Type the printed path into **makiba program**, press **Refresh**, then
-   a ready row's "Ask to start". At the middle column's foot the failed
-   line and, under it, "a long refusal line a long refusal line …" stand
-   in a box about 96 px high; turn the wheel over it: the text moves
-   inside the box to its end. The secretary's line and the panel's line
-   stay in view under the box, and the middle column above keeps its
-   height. A send that goes through (step 1, with the real `makiba`)
-   shows its line with no box. Afterwards remove the stand-in
-   (`rm ~/makiba-stand-in-long-failure`) and set **makiba program** back
-   to the full path of `makiba`.
+     Type the printed path into **makiba program** and press **Refresh**.
+   - Make the screen about 1440 px wide, for three columns (layout.md,
+     check 2).
+   - Press, in the left column, its first entry: "All repositories" in
+     makiba's words, and with this recording "not in the model: projects
+     heading words ("All repositories"), each project's range, budget and
+     state line". It turns grey; no project entry is grey. (With the
+     project "notes" or "loom-screen" picked, the right column shows only
+     "95 Issues, not yet approved" and "52 more entries not listed · …",
+     with no row to start: those projects have no ready row.)
+   - Find: in the right column, under "95 Issues, not yet approved", the
+     rows "loom#… · <title> · <size>", each with a button "Ask to start"
+     at its right. Press the first row's "Ask to start".
+   - See: at the middle column's foot, under the secretary's line,
+     `conv.send_failed: <the message>` and under it "a long refusal line
+     a long refusal line …" stand in a box about 96 px high. Turn the
+     wheel over it: the text moves inside the box to its end. The panel's
+     line ("conv.open") stays in view under the box, and the middle column
+     above keeps its height.
+   - A send that goes through (check 1, with the real `makiba`) shows its
+     line with no box.
+   - Afterwards remove the stand-in (`rm ~/makiba-stand-in-long-failure`)
+     and set **makiba program** back to the full path of `makiba`.
 
 ## The failing stand-in
 

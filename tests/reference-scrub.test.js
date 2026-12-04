@@ -30,6 +30,18 @@ test("a schema key equal to a raw value is not taken for a surviving name", () =
   assert.deepEqual(scrub({ model: { project: "project" } }), { model: { project: "loom" } });
 });
 
+test("the model's enums are never searched for names", () => {
+  const out = scrub({ model: { projects: [{ slug: "open" }], pull_requests: [{ state: "open", ci: "open" }] } });
+  assert.equal(out.model.projects[0].slug, "loom");
+  assert.deepEqual(out.model.pull_requests[0], { state: "open", ci: "open" });
+});
+
+test("a project named like a kept key of failed_in does not stop the scrub", () => {
+  const out = scrub({ model: { projects: [{ slug: "organization" }], top: { failed_in: { organization: 2 } } } });
+  assert.deepEqual(out.model.top.failed_in, { organization: 2 });
+  assert.equal(out.model.projects[0].slug, "loom");
+});
+
 test("a name inside a Latin word is left alone; next to Japanese it is replaced", () => {
   const out = scrub({ model: { projects: [{ slug: "caf", heading_words: "café caf", ja: { words: "cafで1件" } }] } });
   assert.equal(out.model.projects[0].heading_words, "café loom");

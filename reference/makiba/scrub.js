@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
-// Kept as recorded: the model's enums and fixed words.
+// Kept as recorded and never searched for names: the model's enums.
 const ENUM = new Set([
   "state", "status", "kind", "ci", "merge_state", "term_state", "stop_kind",
   "key", "place", "place_order", "approval_mode", "mark", "cells", "makibad",
@@ -37,7 +37,7 @@ function rule(path) {
   if (path.some((k) => k.endsWith("words") || k === "where")) return "keep";
   const key = path[path.length - 1];
   if (key === "heading") return path.includes("ranges") ? "keep" : "text";
-  if (ENUM.has(key)) return "keep";
+  if (ENUM.has(key)) return "enum";
   if (Object.hasOwn(FIXED, key)) return "fixed";
   if (NAME.has(key)) return "name";
   if (key === "repo") return "repo";
@@ -53,6 +53,10 @@ function rule(path) {
 // Objects whose keys are project names (top.failed_in); the keys listed
 // with them are the model's own and are kept.
 const KEYED_BY_NAME = { failed_in: new Set(["organization"]) };
+const keyedByName = (path) => {
+  const key = path[path.length - 1];
+  return Object.hasOwn(KEYED_BY_NAME, key) ? KEYED_BY_NAME[key] : undefined;
+};
 
 // A name is a whole token: not inside a Latin word or number (so `caf` is
 // not found in `café`), while Japanese text may follow it directly.
@@ -99,6 +103,7 @@ export function scrub(answer) {
         kept.push(box);
         return box;
       }
+      case "enum": return value;
       case "fixed": return FIXED[path[path.length - 1]];
       case "name": case "person": case "task": case "title": case "text":
         return put(r, value);
@@ -126,7 +131,7 @@ export function scrub(answer) {
   function walk(v, path) {
     if (Array.isArray(v)) return v.map((x) => walk(x, path));
     if (v !== null && typeof v === "object") {
-      const keyed = KEYED_BY_NAME[path[path.length - 1]];
+      const keyed = keyedByName(path);
       const out = {};
       for (const [k, x] of Object.entries(v)) {
         const key = keyed && !keyed.has(k) ? put("name", k) : k;
@@ -177,14 +182,15 @@ export function scrub(answer) {
     const re = tokens(raws.sort((a, b) => b.length - a.length));
     const look = (v, path) => {
       if (typeof v === "string") {
+        if (path.length > 0 && rule(path) === "enum") return;
         re.lastIndex = 0;
         if (re.test(v)) throw new Error(`scrub: ${where(path)}: a raw value survives`);
       } else if (Array.isArray(v)) {
         v.forEach((x) => look(x, path));
       } else if (v !== null && typeof v === "object") {
-        const keyed = Object.hasOwn(KEYED_BY_NAME, path[path.length - 1]);
+        const keyed = keyedByName(path);
         for (const [k, x] of Object.entries(v)) {
-          if (keyed) look(k, path);
+          if (keyed && !keyed.has(k)) look(k, path);
           look(x, [...path, k]);
         }
       }

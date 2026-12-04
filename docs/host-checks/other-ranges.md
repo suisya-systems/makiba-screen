@@ -81,8 +81,10 @@ entries changes which range the middle column shows.
       into view at its bottom. Turn the wheel up: the first line comes
       back.
 11. Keyboard, in check 10's box.
-    - Load: as in check 10, and press "and 8 more ranges". The bold border
-      is on the box's first line.
+    - Load: keep check 10's copy. The list stays open from check 10 (a
+      Refresh keeps it open). Press one of its lines to close it, then
+      press "and 8 more ranges" again: the bold border is on the box's
+      first line.
     - Press Tab once at a time, ten times. After every key the bold border
       moves one line down, and the line with it is fully in view inside
       the box: the box scrolls when the border would leave it.
@@ -92,10 +94,15 @@ entries changes which range the middle column shows.
       lines, and the box keeps the bordered line in view until the border
       leaves the box.
     - Do it again in one column (layout.md, check 1), where the range part
-      stands in the screen's body.
+      stands in the screen's body: close the list by pressing one of its
+      lines, press "and 8 more ranges", and Tab as above.
 12. A short list: no box.
     - Load: run check 10's command again with `3` in place of `8` and
-      press **Refresh**.
+      press **Refresh**. Make the screen about 1440 px wide again (three
+      columns).
+    - Close the list if it is still open: a Refresh keeps it open. If the
+      middle column shows a list of range lines and no "and 3 more ranges"
+      button, press one of the lines; the list closes.
     - Find: in the middle column, under the selected range's three other
       range buttons, the button "and 3 more ranges". Press it first.
     - See, after the press: in place of the three buttons stand 6 lines

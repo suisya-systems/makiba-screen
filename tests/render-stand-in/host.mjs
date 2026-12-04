@@ -4,7 +4,9 @@
 // It draws nothing; it lets main.js's render() run under node.
 // counts.texts: every string handed to an element (a child's text), so a
 // test can ask whether some words were drawn.
-export const counts = { elements: 0, texts: [] };
+// counts.calls: how many times each element method was called (a card is
+// drawn with shadow_sm, main.js card()).
+export const counts = { elements: 0, texts: [], calls: {} };
 
 function element(value = "") {
   counts.elements++;
@@ -16,6 +18,7 @@ function element(value = "") {
       if (prop === "when") return (c, f, g) => (c ? f(el) : typeof g === "function" ? g(el) : el);
       if (prop === "when_some") return (v, f) => (v !== null && v !== undefined ? f(el, v) : el);
       return (...args) => {
+        if (typeof prop === "string") counts.calls[prop] = (counts.calls[prop] ?? 0) + 1;
         for (const a of args) if (typeof a === "string") counts.texts.push(a);
         return el;
       };

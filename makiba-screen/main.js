@@ -227,6 +227,30 @@ function card(el, t) {
   return el.p(12).rounded_lg().border(1).border_color(t.border).bg(t.background ?? t.surface).shadow_sm();
 }
 
+// The parts of the one column (Issue #65, round 3: each part a card on the
+// ground, as in columns): child(x) stands x in a card of its own; child(x,
+// OWN_BOXES) adds x as it is, for the parts that draw their own boxes or
+// stand on the ground in columns too (renderColumns columnBox: answers,
+// failures, secretary, send, panel, placeholders, ran). `when` hands the
+// stack itself to its branch; `el` is the element built.
+const OWN_BOXES = true;
+function cardStack(el, t) {
+  const stack = {
+    child(x, own = false) {
+      el = el.child(own ? x : card(v_flex(), t).child(x));
+      return stack;
+    },
+    when(c, f) {
+      if (c) f(stack);
+      return stack;
+    },
+    get el() {
+      return el;
+    },
+  };
+  return stack;
+}
+
 // The readers' marks of what they cannot read ("not in the model: …",
 // "unreadable: …") ride inside the words a row replaces; a row keeps each
 // such line under it (Issue #65), so no mark goes unsaid.
@@ -835,14 +859,13 @@ export default class MakibaScreen extends View {
     const renderFailures = (screen, failures, ui) => this.drawn("failures", () => drawFailures(screen, failures, ui));
     const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff));
     const renderPullRequests = (screen, prs, ui) => this.drawn("pull_requests", () => drawPullRequests(screen, prs, ui));
-    return v_flex()
-      .gap(8)
+    return cardStack(v_flex().gap(GAP_CARDS), t)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords)))
-      .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }))
-      .child(this.renderSecretaryLine(view.secretary))
-      .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
-      .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
-      .child(this.renderAnswers(s.cards.answers, s.cards.words))
+      .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }), OWN_BOXES)
+      .child(this.renderSecretaryLine(view.secretary), OWN_BOXES)
+      .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words), OWN_BOXES))
+      .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation), OWN_BOXES))
+      .child(this.renderAnswers(s.cards.answers, s.cards.words), OWN_BOXES)
       .child(this.renderRanges(s.others))
       .child(this.renderReady(s.ready))
       .child(renderOneOff(s.oneOff))
@@ -850,8 +873,8 @@ export default class MakibaScreen extends View {
       .child(renderPullRequests(this, s.prs, { div, v_flex, h_flex, theme: t }))
       .child(viewsElement(s.views, t))
       .child(projectsElement(s.projects))
-      .child(v_flex().gap(2).children(parts))
-      .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
+      .child(v_flex().gap(2).children(parts), OWN_BOXES)
+      .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`), OWN_BOXES).el;
   }
 
   // The model parts no module draws yet, one muted line each.
@@ -2044,14 +2067,16 @@ export default class MakibaScreen extends View {
       // view; only the settings and the body below them scroll.
       .when(mode === "one", (el) =>
         el.child(
-          card(v_flex(), t)
+          // Issue #65: the parts stand on the ground, each a card of its
+          // own (renderBody), as in columns; the settings are one too.
+          v_flex()
             .id("body-scroll")
             .flex_1()
             .min_h_0()
-            .gap(8)
+            .gap(GAP_CARDS)
             .overflow_y_scrollbar()
             .track_scroll(this.bodyScroll)
-            .child(this.renderSettings())
+            .child(card(v_flex(), t).child(this.renderSettings()))
             .child(this.renderBody()),
         ),
       );

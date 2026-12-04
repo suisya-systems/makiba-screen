@@ -15,6 +15,6 @@ each part's own file).
    today's running words (in the blocked colour when makiba has stopped)
    and, when above 0, the unattended count; under those four cards, each
    with its mark, the model's label in 16 px monospace and the count in
-   large light figures: Needs you 1, Failed 0, Running 3, Merged today 7.
+   large light figures: Needs you 1, Failed 2, Running 3, Merged today 7.
 2. With `tests/fixtures/model-interface-2-org-fault.json` (no tiles) the
    top line is today's one line (top-line.md).

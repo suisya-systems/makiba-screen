@@ -89,3 +89,22 @@ test("a range's total_words is drawn beside a range row drawn from the model", a
     for (const id of shown) assert.ok(host.counts.texts.includes(`total ${id}: 12 tasks`), `width ${width}: range ${id}'s total`);
   }
 });
+
+// In one column (below 1024 px, and before the width is known) each part
+// stands on the ground as a card of its own, as in columns (Issue #65,
+// round 3; docs/host-checks/rows-colours.md check 1), not all in one card:
+// the settings, the ranges, ready, one-off, pull requests, views and
+// projects each a card (main.js card(), drawn with shadow_sm), beside the
+// answers' own cards.
+test("in one column each part is a card of its own", async () => {
+  const doc = JSON.parse(fixture("./fixtures/model-interface-2-rows-en.json"));
+  const answers = doc.model.answers.entries.length;
+  const { screen, cx } = await readScreen(JSON.stringify(doc), THEMES.light);
+  for (const width of [null, 900]) {
+    screen.screenWidth = width;
+    host.counts.calls = {};
+    screen.render(cx);
+    const cards = host.counts.calls.shadow_sm ?? 0;
+    assert.ok(cards >= answers + 7, `width ${width}: ${cards} cards for ${answers} answers and 7 carded parts`);
+  }
+});

@@ -42,6 +42,15 @@ test("a project named like a kept key of failed_in does not stop the scrub", () 
   assert.equal(out.model.projects[0].slug, "loom");
 });
 
+test("a placeholder or fixed value that contains a raw value is not taken for a survivor", () => {
+  assert.deepEqual(scrub({ model: { pull_requests: [{ title: "1" }] } }), {
+    model: { pull_requests: [{ title: "Title 1" }] },
+  });
+  const out = scrub({ model: { projects: [{ slug: "secretary" }], conv: { name: "secretary" } } });
+  assert.equal(out.model.projects[0].slug, "loom");
+  assert.equal(out.model.conv.name, "secretary");
+});
+
 test("a name inside a Latin word is left alone; next to Japanese it is replaced", () => {
   const out = scrub({ model: { projects: [{ slug: "caf", heading_words: "café caf", ja: { words: "cafで1件" } }] } });
   assert.equal(out.model.projects[0].heading_words, "café loom");

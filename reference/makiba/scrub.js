@@ -67,8 +67,9 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const tokens = (raws) => new RegExp(`${LEFT}(?:${raws.map(escape).join("|")})${RIGHT}`, "gu");
 
 class Kept {
-  constructor(value) {
+  constructor(value, path) {
     this.value = value;
+    this.path = path;
   }
 }
 
@@ -99,7 +100,7 @@ export function scrub(answer) {
     const r = rule(path);
     switch (r) {
       case "keep": {
-        const box = new Kept(value);
+        const box = new Kept(value, path);
         kept.push(box);
         return box;
       }
@@ -154,9 +155,15 @@ export function scrub(answer) {
   for (const kind of ["name", "task", "title", "person", "owner"]) {
     for (const [raw, ph] of maps[kind][0]) if (!swap.has(raw)) swap.set(raw, ph);
   }
+  // The text of each word that the pass left as recorded (the word less
+  // the spans it replaced), for the survivor check below.
+  const untouched = new Map();
   if (swap.size > 0) {
     const re = tokens([...swap.keys()].sort((a, b) => b.length - a.length));
-    for (const box of kept) box.value = box.value.replace(re, (m) => swap.get(m));
+    for (const box of kept) {
+      untouched.set(box, box.value.replace(re, "\u0000"));
+      box.value = box.value.replace(re, (m) => swap.get(m));
+    }
   }
 
   const unbox = (v) => {
@@ -171,31 +178,22 @@ export function scrub(answer) {
   };
   const out = unbox(boxed);
 
-  // No raw value survives in a string or a name-keyed key of the output. A
-  // raw value that is itself a placeholder (a project named "loom") cannot
-  // be told apart and is not looked for.
+  // No raw value survives in the text of a word that the pass left as
+  // recorded. Every other string of the output is a placeholder, a fixed
+  // value or an enum, made or kept by the rules above, and is not searched
+  // (a title "1" is not found again inside "Title 1"). A raw value that is
+  // itself a placeholder (a project named "loom") cannot be told apart and
+  // is not looked for.
   const placeholders = new Set();
   for (const [, ph] of swap) placeholders.add(ph);
   for (const kind of Object.keys(maps)) for (const ph of maps[kind][0].values()) placeholders.add(ph);
   const raws = [...swap.keys()].filter((raw) => swap.get(raw) !== raw && !placeholders.has(raw));
   if (raws.length > 0) {
     const re = tokens(raws.sort((a, b) => b.length - a.length));
-    const look = (v, path) => {
-      if (typeof v === "string") {
-        if (path.length > 0 && rule(path) === "enum") return;
-        re.lastIndex = 0;
-        if (re.test(v)) throw new Error(`scrub: ${where(path)}: a raw value survives`);
-      } else if (Array.isArray(v)) {
-        v.forEach((x) => look(x, path));
-      } else if (v !== null && typeof v === "object") {
-        const keyed = keyedByName(path);
-        for (const [k, x] of Object.entries(v)) {
-          if (keyed && !keyed.has(k)) look(k, path);
-          look(x, [...path, k]);
-        }
-      }
-    };
-    look(out, []);
+    for (const [box, rest] of untouched) {
+      re.lastIndex = 0;
+      if (re.test(rest)) throw new Error(`scrub: ${where(box.path)}: a raw value survives`);
+    }
   }
   return out;
 }

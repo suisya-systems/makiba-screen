@@ -104,7 +104,16 @@ import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
 import { PICK_START, pickReduce, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
 import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
-import { restartHint } from "./restart.js";
+import {
+  restartHint,
+  createRestarter,
+  restartAction,
+  restartReduce,
+  restartControls,
+  restartShownText,
+  bandHasRestartRow,
+  RESTART_START,
+} from "./restart.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
 import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
@@ -287,6 +296,8 @@ export default class MakibaScreen extends View {
     this.refresher = createRefresher({ exec, settings: () => this.runSettings });
     // The one sender of the screen (send.js): run only from sendPressed.
     this.sender = createSender({ exec, settings: () => this.runSettings });
+    // The one restarter (Issue #75, restart.js): run only from restartRun.
+    this.restarter = createRestarter({ exec, settings: () => this.runSettings });
     // The Task history view (Issue #70): the read of one task's history, run
     // only from historyEvent, and the view's own state (history.js).
     this.historyReader = createHistoryReader({ exec, settings: () => this.runSettings });
@@ -323,6 +334,8 @@ export default class MakibaScreen extends View {
     // cards marked Discussing.
     this.sendState = SEND_START;
     this.sent = null;
+    // The Restart control's memory (restart.js restartReduce, Issue #75).
+    this.restartState = RESTART_START;
     // The part drawn in today's form while drawn() runs it (Issue #65), or null.
     this.todayOf = null;
     this.discussing = [];
@@ -402,6 +415,7 @@ export default class MakibaScreen extends View {
     this.state = { phase: "changed" };
     // The memories belong to what the old settings read.
     this.sendState = sendReduce(this.sendState, { type: "settings_changed" }).state;
+    this.restartState = restartReduce(this.restartState, { type: "settings_changed" }).state;
     this.sent = null;
     this.discussing = [];
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
@@ -443,9 +457,15 @@ export default class MakibaScreen extends View {
     if (this.centre.kind === "history") this.historyEvent({ type: this.layout !== "one" ? "refresh" : "leave" }, cx);
     cx.notify();
     const revision = this.revision;
+    // Issue #75: a read out holds back the read owed after a restart.
+    this.restartState = restartReduce(this.restartState, { type: "read_start" }).state;
     cx.spawn(async (cx) => {
       const out = await this.refresher.refresh();
-      if (revision !== this.revision) return;
+      // The read's end is counted even for a read of older settings; the
+      // read it releases runs once this one is drawn.
+      const ended = restartReduce(this.restartState, { type: "read_end" });
+      this.restartState = ended.state;
+      if (revision !== this.revision) return this.restartRun(ended.commands, cx);
       this.state = out.answer.ok
         ? {
             phase: "ok",
@@ -495,8 +515,38 @@ export default class MakibaScreen extends View {
       } else {
         this.dispatch({ type: "refresh_failed" }, cx);
       }
+      // A confirmation closes once no binary_replaced row is drawn (#75).
+      const hasRow = out.answer.ok && bandHasRestartRow(this.state.view.band);
+      this.restartState = restartReduce(this.restartState, { type: "read", hasRow }).state;
       cx.notify();
+      this.restartRun(ended.commands, cx);
     });
+  }
+
+  // A press of a restart control (Issue #75, restart.js): the event into
+  // the restart memory, then the commands it gives.
+  restartEvent(event, cx) {
+    const out = restartReduce(this.restartState, event);
+    this.restartState = out.state;
+    this.restartRun(out.commands, cx);
+    cx.notify();
+  }
+
+  // The only place the screen runs `makiba restart` (Issue #75): a command
+  // of restartReduce, which gives one only after the person's press of
+  // Restart, then of Restart now; never during herdr-app's check. Its end
+  // shows the outcome and reads the model once (the `read` command).
+  restartRun(commands, cx) {
+    if (checking()) return;
+    for (const command of commands) {
+      if (command.type === "read") this.refresh(cx);
+      else if (command.type === "run") {
+        cx.spawn(async (cx) => {
+          const result = await this.restarter.run();
+          this.restartEvent({ type: "done", id: command.id, ok: result.ok === true, detail: result.detail }, cx);
+        });
+      }
+    }
   }
 
   // One event into the Task history view's state (history.js historyReduce),
@@ -612,6 +662,13 @@ export default class MakibaScreen extends View {
     if (hist !== null) {
       this.historyEvent({ type: "press", task: hist.task }, cx);
       cx.notify();
+      return;
+    }
+    // Restart, Cancel or Restart now beside the binary_replaced row (Issue
+    // #75): only Restart now, after Restart, runs `makiba restart`.
+    const restart = restartAction(id);
+    if (restart !== null) {
+      this.restartEvent(restart, cx);
       return;
     }
     const action = controlAction(id);
@@ -845,13 +902,20 @@ export default class MakibaScreen extends View {
     if (s.phase === "changed") {
       return div().text_color(t.muted).child("Settings changed: press Refresh to read makiba with them.");
     }
-    if (s.phase === "idle" || s.phase === "loading") return div().text_color(t.muted).child("Loading…");
+    // Issue #75: the last restart's outcome stays in view while the model
+    // is read, and beside a read error (makibad may still be starting).
+    const restartShown = this.restartState.shown !== null;
+    if (s.phase === "idle" || s.phase === "loading") {
+      const loading = div().text_color(t.muted).child("Loading…");
+      return restartShown ? v_flex().gap(4).child(loading).child(this.renderRestartLine()) : loading;
+    }
     if (s.phase === "error") {
       return v_flex()
         .gap(4)
         .child(div().text_color(t.blocked).font_semibold().child("Could not read makiba screen model"))
         .child(this.text("error-message", plain(s.message)))
-        .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)));
+        .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)))
+        .when(restartShown, (el) => el.child(this.renderRestartLine()));
     }
     const view = s.view;
     const parts = this.placeholderLines(view);
@@ -871,6 +935,7 @@ export default class MakibaScreen extends View {
           .gap(GAP_ITEMS)
           .child(this.renderSecretaryLine(view.secretary))
           .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
+          .when(this.restartState.shown !== null, (el) => el.child(this.renderRestartLine()))
           .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation))),
         OWN_BOXES,
       )
@@ -980,7 +1045,12 @@ export default class MakibaScreen extends View {
         // In the centre's fixed foot a long failure detail scrolls in its
         // own box of fixed height, so the foot never takes the centre's whole
         // height; short texts with no line break stand with no box (#74).
-        return this.renderSendFoot(s.cards.words);
+        // The last restart's outcome (#75) stands under it.
+        if (this.restartState.shown === null) return this.renderSendFoot(s.cards.words);
+        return v_flex()
+          .gap(2)
+          .when(this.sendState.shown !== null, (el) => el.child(this.renderSendFoot(s.cards.words)))
+          .child(this.renderRestartLine());
       case "panel":
         return this.renderPanelLine(view.conversation);
       default:
@@ -1004,7 +1074,7 @@ export default class MakibaScreen extends View {
     if (s.slug !== null && filterStateText(s.projects, s.slug) !== null) regions.centre.unshift("filter");
     const flags = {
       bandShown: this.bandShown(view.band),
-      sendShown: this.sendState.shown !== null,
+      sendShown: this.sendState.shown !== null || this.restartState.shown !== null,
       panelClosed: this.panelState.panel.size === "closed",
     };
     const band = partShown("band", flags) ? this.renderBand(view.band, s.cards.asks, s.cards.lookWords) : null;
@@ -1256,10 +1326,36 @@ export default class MakibaScreen extends View {
               ? h_flex().gap(4).items_center().child(this.marked(failureLook(r.unattended), this.line(r.text, t.blocked))).child(this.control(`ask:${i}`, lookWords[i], false))
               : this.marked(failureLook(r.unattended), this.line(r.text, t.blocked));
           const hint = restartHint(r);
-          return hint === null ? row : v_flex().gap(2).child(row).child(this.line(hint, t.muted));
+          if (hint === null) return row;
+          // Issue #75: the Restart control on the first binary_replaced row only.
+          if (band.rows.findIndex((x) => restartHint(x) !== null) !== i) return v_flex().gap(2).child(row).child(this.line(hint, t.muted));
+          return v_flex().gap(2).child(row).child(this.renderRestartControls(hint));
         }),
       )
       .when(band.moreWords !== null, (el) => el.child(this.line(band.moreWords, t.blocked)));
+  }
+
+  // Under the binary_replaced row (Issue #75, restart.js restartControls):
+  // the hint with Restart beside it; after Restart, the confirmation in its
+  // own line (Cancel first, so a doubled Enter cancels); while it runs, a
+  // quiet line and no control.
+  renderRestartControls(hint) {
+    const t = theme();
+    const drawn = restartControls(this.restartState);
+    const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
+    if (drawn.text === null) return h_flex().gap(4).items_center().flex_wrap().child(this.line(hint, t.muted)).children(controls);
+    const color = this.restartState.phase === "confirming" ? t.foreground : t.muted;
+    return v_flex()
+      .gap(2)
+      .child(this.line(hint, t.muted))
+      .child(h_flex().gap(4).items_center().flex_wrap().child(this.line(drawn.text, color)).children(controls));
+  }
+
+  // The last restart's outcome (Issue #75): makiba's first line, quiet on
+  // success, in the blocked colour on failure.
+  renderRestartLine() {
+    const shown = this.restartState.shown;
+    return this.line(restartShownText(shown), shown.ok === true ? theme().muted : theme().blocked);
   }
 
   // The secretary's line: waiting for input and no secretary stand out,

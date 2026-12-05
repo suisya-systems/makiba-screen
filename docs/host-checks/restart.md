@@ -1,21 +1,52 @@
 # Restarting makiba
 
-The way to restart makiba beside the binary_replaced fault (Issue #48). For
-checks 1 and 2, use the stand-in (stand-in.md) with
+The way to restart makiba beside the binary_replaced fault: the line to
+type in a login shell (Issue #48) and the Restart control that runs
+`makiba restart` on the person's press (Issue #75). For checks 1, 2 and 4
+to 9, use the stand-in (stand-in.md) with
 `tests/fixtures/model-interface-2-org-fault.json`: its one fault of the
 whole organization is binary_replaced ("runs a copy other than the one
-installed"). Check 3 uses the real `makiba` program. The screen runs
-nothing for a restart: makiba refuses `makiba down` and `makiba up` from
-herdr-app (herdr-core sets HC_SCOPE in what it runs), so the person types
-them in their own login shell.
+installed"). For checks 4 to 9 the stand-in must also answer `restart`;
+make it an executable file `/abs/path/stand-in-restart` holding
+
+```
+#!/bin/sh
+case "$1" in
+  restart) echo "makibad: restarted onto /stand-in"; exit 0 ;;
+  *) cat /abs/path/makiba-screen/tests/fixtures/model-interface-2-org-fault.json ;;
+esac
+```
+
+and, for check 8, a second one `/abs/path/stand-in-restart-fails` with the
+`restart)` line replaced by
+
+```
+  restart) echo "makibad cannot restart: the path it was started from is not known" >&2; exit 1 ;;
+```
+
+and, for check 9, a third one `/abs/path/stand-in-restart-slow` with the
+`restart)` line replaced by
+
+```
+  restart) sleep 130; exit 0 ;;
+```
+
+Type the stand-in's absolute path into **makiba program**, leave
+**prefix** empty and pick the **wsl** machine. Checks 3, 10 and 11 use the
+real `makiba` program. makiba refuses `makiba down` and `makiba up` from
+herdr-app (herdr-core sets HC_SCOPE in what it runs), so those two stay in
+the person's login shell; `makiba restart` (makiba#1228) is the one the
+screen runs.
 
 1. In the band of the whole organization, under the row "runs a copy other
    than the one installed", a quiet line reads "To restart, type in your
-   login shell: makiba down, then makiba up". It is text, not a control:
-   Tab, Enter or a click on it does nothing, and no other row has it.
+   login shell: makiba down, then makiba up", with a **Restart** button at
+   its right end. The line itself is text: a click on it does nothing. No
+   other row has the line or the button.
 2. With a model whose band has no binary_replaced row (set the program back
    to the real `makiba` with no fault, or use the stand-in with
-   `tests/fixtures/model-interface-2.json`), the line is not shown.
+   `tests/fixtures/model-interface-2.json`), neither the line nor the
+   Restart button is shown.
 3. With the real `makiba` program: in your login shell (a terminal outside
    herdr-app, for example a WSL tab of Windows Terminal), type
    `makiba down`, then press Refresh on the screen. While makiba is down
@@ -23,3 +54,46 @@ them in their own login shell.
    no band. Type `makiba up`, press Refresh again: the screen reads the
    model, and after a restart onto the installed binary the
    binary_replaced row and the line under it are gone.
+4. With `stand-in-restart`, press Refresh, then click **Restart**. The
+   Restart button goes away; under the hint a new line reads "Restart
+   makibad onto the installed binary; the runs and terminals are kept.",
+   followed by **Cancel**, then **Restart now**. Nothing has run yet: the
+   centre's foot shows no "Restart:" line.
+5. Click **Cancel**. The confirmation line goes away and the Restart button
+   is back. Nothing ran: no "Restart:" line in the foot.
+6. Press **Tab** until the bold border is on **Restart**, press **Enter**:
+   the confirmation opens and the border is on **Cancel**. Press **Enter**
+   again: the confirmation closes and nothing runs (a doubled Enter
+   cancels).
+7. Click **Restart**, then **Restart now**. For a moment the line under the
+   hint reads "Restarting makibad…" with no button; then the screen reads
+   the model once ("Loading…", then the screen again) and the centre's
+   foot, under the secretary's line, reads "Restart:
+   makibad: restarted onto /stand-in" in the quiet colour. The band and its
+   Restart button are still there (the stand-in still prints the fault).
+   Pressing **Refresh** keeps the "Restart:" line and runs nothing; only
+   a new Restart, Restart now runs it again.
+8. With `stand-in-restart-fails`: Restart, then Restart now. The foot reads
+   "Restart failed: makibad cannot restart: the path it was started from is
+   not known" in the blocked colour, and the Restart button is back beside
+   the hint. Nothing runs again by itself (wait a minute: the line stays the
+   same and no new "Restarting makibad…" appears).
+9. With `stand-in-restart-slow`: Restart, then Restart now. "Restarting
+   makibad…" stays and no Restart button is drawn; pressing Refresh meanwhile
+   reads the model and still shows "Restarting makibad…". After about 120 s
+   the foot reads "Restart failed: the run did not complete: …" and the
+   Restart button is back; it is not run a second time.
+10. With the real `makiba` program on the **wsl** machine, after installing a
+    newer makiba than the running makibad (so the band shows the
+    binary_replaced row): Restart, then Restart now. Within a minute the
+    foot reads "Restart: makibad: …" (makiba's own first line, for example
+    "makibad: restarting onto <path>"), not a refusal naming HC_SCOPE, and
+    the screen reads the model once: the binary_replaced row and the hint
+    are gone. If makibad is still starting, the screen shows its usual read
+    error with the "Restart:" line under it; press Refresh.
+11. With the real `makiba` program and the **makiba** machine picked (where
+    the person key cannot be read): Restart, then Restart now. The foot
+    reads "Restart failed: " followed by makiba's refusal (starting with
+    "denied: no valid key"), and the top line's "updated … ago" keeps
+    counting from before: makibad was not restarted. Pick **wsl** again
+    afterwards.

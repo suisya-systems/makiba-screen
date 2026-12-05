@@ -16,9 +16,15 @@ OWNER/NAME#N or number: "Please look at <task id>.", "Please take up
 <OWNER/NAME>#<N>.", "Question <n>:" or "About approved work #<n>:". The
 argument vector is the makiba program (through the same prefix and machine
 as `makiba screen model`), then `send` and `secretary`, then the line as
-one argument. It runs no other makiba verb that changes state, never sends
-anything without a press (not on Refresh, the timer, focus or another key),
-never builds a shell line, and never types into a terminal.
+one argument. Beside the binary_replaced fault of the band of the whole
+organization, a "Restart" control opens a confirmation; only the person's
+press of its "Restart now" runs `makiba restart` (the makiba program through
+the same prefix and machine, then `restart`, nothing else) once, one run at
+a time and never retried; when it ends, the screen shows makiba's first line
+and reads `makiba screen model` once. It runs no other makiba verb that
+changes state, never sends or restarts anything without a press (not on
+Refresh, the timer, focus or another key), never builds a shell line, and
+never types into a terminal.
 
 The conversation panel shows the secretary's terminal right below the
 screen's pane. The secretary has no tab of its own: when the panel opens,
@@ -61,8 +67,10 @@ types keys.
     press, and what is shown after it, plain JavaScript tested under node.
   - `restart.js` — the constant line shown under a binary_replaced row of
     the organization band, telling the person to type `makiba down`, then
-    `makiba up`, in their login shell. The screen runs nothing for a
-    restart. Plain JavaScript tested under node.
+    `makiba up`, in their login shell, and the Restart control beside it:
+    the argument vector of `makiba restart`, one run per confirmed press,
+    the control's state (confirmation, run, outcome, the one read after) and
+    what it draws. Plain JavaScript tested under node.
   - `views.js` — the views band (`model.views`): each view's count and its
     failed or needs-you mark (failed in the theme's blocked colour,
     needs-you in its accent), its heading, names, issues lines and Task

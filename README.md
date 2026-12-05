@@ -28,7 +28,8 @@ person's press of its "Send yes" (or "Send no") runs `makiba answer <id>
 yes|no` (the makiba program through the same prefix and machine, then
 `answer`, the entry's checked id and the constant answer, nothing else)
 once, one run at a time and never retried; when it ends, the screen shows
-makiba's first line and reads `makiba screen model` once. It runs no other
+makiba's first line and reads `makiba screen model` once (unless the
+settings changed while it ran: then nothing is shown or read). It runs no other
 makiba verb that changes state, never sends, restarts or answers anything
 without a press (not on Refresh, the timer, focus or another key), never
 builds a shell line, and never types into a terminal.

@@ -114,6 +114,7 @@ import {
   bandHasRestartRow,
   RESTART_START,
 } from "./restart.js";
+import { ACT_START, actAction, actControls, actReduce, actShownText, answerOffer, answerVector, createActor, readAnswerActs } from "./acts.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
 import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
@@ -298,6 +299,8 @@ export default class MakibaScreen extends View {
     this.sender = createSender({ exec, settings: () => this.runSettings });
     // The one restarter (Issue #75, restart.js): run only from restartRun.
     this.restarter = createRestarter({ exec, settings: () => this.runSettings });
+    // The one actor (Issue #95, acts.js): `makiba answer`, run only from actRun.
+    this.actor = createActor({ exec, settings: () => this.runSettings });
     // The Task history view (Issue #70): the read of one task's history, run
     // only from historyEvent, and the view's own state (history.js).
     this.historyReader = createHistoryReader({ exec, settings: () => this.runSettings });
@@ -336,6 +339,8 @@ export default class MakibaScreen extends View {
     this.sent = null;
     // The Restart control's memory (restart.js restartReduce, Issue #75).
     this.restartState = RESTART_START;
+    // The answer act's memory (acts.js actReduce, Issue #95).
+    this.actState = ACT_START;
     // The part drawn in today's form while drawn() runs it (Issue #65), or null.
     this.todayOf = null;
     this.discussing = [];
@@ -416,6 +421,7 @@ export default class MakibaScreen extends View {
     // The memories belong to what the old settings read.
     this.sendState = sendReduce(this.sendState, { type: "settings_changed" }).state;
     this.restartState = restartReduce(this.restartState, { type: "settings_changed" }).state;
+    this.actState = actReduce(this.actState, { type: "settings_changed" }).state;
     this.sent = null;
     this.discussing = [];
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
@@ -459,12 +465,17 @@ export default class MakibaScreen extends View {
     const revision = this.revision;
     // Issue #75: a read out holds back the read owed after a restart.
     this.restartState = restartReduce(this.restartState, { type: "read_start" }).state;
+    // Issue #95: and the read owed after an answer.
+    this.actState = actReduce(this.actState, { type: "read_start" }).state;
     cx.spawn(async (cx) => {
       const out = await this.refresher.refresh();
       // The read's end is counted even for a read of older settings; the
       // read it releases runs once this one is drawn.
       const ended = restartReduce(this.restartState, { type: "read_end" });
       this.restartState = ended.state;
+      const actEnded = actReduce(this.actState, { type: "read_end" });
+      this.actState = actEnded.state;
+      if (revision !== this.revision) this.actRun(actEnded.commands, cx);
       if (revision !== this.revision) return this.restartRun(ended.commands, cx);
       this.state = out.answer.ok
         ? {
@@ -473,6 +484,8 @@ export default class MakibaScreen extends View {
             // The answer cards of the whole model, for the screen's memories
             // (a card the filter hides keeps its Discussing mark).
             allAnswers: readAnswers(out.answer.model),
+            // Which answers each entry offers to the act (Issue #95, acts.js).
+            acts: readAnswerActs(out.answer.model),
             views: readViews(out.answer.model),
             projects: readProjects(out.answer.model),
             model: out.answer.model,
@@ -518,9 +531,41 @@ export default class MakibaScreen extends View {
       // A confirmation closes once no binary_replaced row is drawn (#75).
       const hasRow = out.answer.ok && bandHasRestartRow(this.state.view.band);
       this.restartState = restartReduce(this.restartState, { type: "read", hasRow }).state;
+      // A confirmation whose answer the model no longer offers closes (#95).
+      this.actState = actReduce(this.actState, { type: "read", acts: out.answer.ok ? this.state.acts : [] }).state;
       cx.notify();
       this.restartRun(ended.commands, cx);
+      this.actRun(actEnded.commands, cx);
     });
+  }
+
+  // A press of an answer act's control (Issue #95, acts.js): the event into
+  // the act memory, then the commands it gives. A confirmation opens with
+  // the keys' cursor on Cancel, so a doubled Enter cancels.
+  actEvent(event, cx) {
+    const out = actReduce(this.actState, event);
+    const opened = out.state.phase === "confirming" && (this.actState.phase !== "confirming" || this.actState.id !== out.state.id || this.actState.answer !== out.state.answer);
+    this.actState = out.state;
+    if (opened) this.cursorAim = { id: "act-cancel", inList: false };
+    this.actRun(out.commands, cx);
+    cx.notify();
+  }
+
+  // The only place the screen runs `makiba answer` (Issue #95): a command of
+  // actReduce, which gives one only after the person's press of Answer yes
+  // or no, then of Send; never during herdr-app's check. Its end shows the
+  // outcome and reads the model once (the `read` command).
+  actRun(commands, cx) {
+    if (checking()) return;
+    for (const command of commands) {
+      if (command.type === "read") this.refresh(cx);
+      else if (command.type === "run") {
+        cx.spawn(async (cx) => {
+          const result = await this.actor.run(command.args);
+          this.actEvent({ type: "done", id: command.id, ok: result.ok === true, detail: result.detail }, cx);
+        });
+      }
+    }
   }
 
   // A press of a restart control (Issue #75, restart.js): the event into
@@ -669,6 +714,18 @@ export default class MakibaScreen extends View {
     const restart = restartAction(id);
     if (restart !== null) {
       this.restartEvent(restart, cx);
+      return;
+    }
+    // Answer yes or no on an answer card, Cancel or Send in its confirmation
+    // (Issue #95): only Send, after Answer, runs `makiba answer`.
+    const act = actAction(id);
+    if (act !== null) {
+      if (act.type === "press") {
+        const s = this.state;
+        const args = s.phase === "ok" ? answerVector(s.acts, act.id, act.answer) : null;
+        if (args === null) return;
+        this.actEvent({ ...act, args }, cx);
+      } else this.actEvent(act, cx);
       return;
     }
     const action = controlAction(id);
@@ -905,9 +962,16 @@ export default class MakibaScreen extends View {
     // Issue #75: the last restart's outcome stays in view while the model
     // is read, and beside a read error (makibad may still be starting).
     const restartShown = this.restartState.shown !== null;
+    // Issue #95: the last answer's outcome, likewise.
+    const actShown = this.actState.shown !== null;
     if (s.phase === "idle" || s.phase === "loading") {
       const loading = div().text_color(t.muted).child("Loading…");
-      return restartShown ? v_flex().gap(4).child(loading).child(this.renderRestartLine()) : loading;
+      if (!restartShown && !actShown) return loading;
+      return v_flex()
+        .gap(4)
+        .child(loading)
+        .when(restartShown, (el) => el.child(this.renderRestartLine()))
+        .when(actShown, (el) => el.child(this.renderActLine()));
     }
     if (s.phase === "error") {
       return v_flex()
@@ -915,7 +979,8 @@ export default class MakibaScreen extends View {
         .child(div().text_color(t.blocked).font_semibold().child("Could not read makiba screen model"))
         .child(this.text("error-message", plain(s.message)))
         .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)))
-        .when(restartShown, (el) => el.child(this.renderRestartLine()));
+        .when(restartShown, (el) => el.child(this.renderRestartLine()))
+        .when(actShown, (el) => el.child(this.renderActLine()));
     }
     const view = s.view;
     const parts = this.placeholderLines(view);
@@ -936,6 +1001,7 @@ export default class MakibaScreen extends View {
           .child(this.renderSecretaryLine(view.secretary))
           .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
           .when(this.restartState.shown !== null, (el) => el.child(this.renderRestartLine()))
+          .when(this.actState.shown !== null, (el) => el.child(this.renderActLine()))
           .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation))),
         OWN_BOXES,
       )
@@ -1046,11 +1112,13 @@ export default class MakibaScreen extends View {
         // own box of fixed height, so the foot never takes the centre's whole
         // height; short texts with no line break stand with no box (#74).
         // The last restart's outcome (#75) stands under it.
-        if (this.restartState.shown === null) return this.renderSendFoot(s.cards.words);
+        // The last answer's outcome (#95) too.
+        if (this.restartState.shown === null && this.actState.shown === null) return this.renderSendFoot(s.cards.words);
         return v_flex()
           .gap(2)
           .when(this.sendState.shown !== null, (el) => el.child(this.renderSendFoot(s.cards.words)))
-          .child(this.renderRestartLine());
+          .when(this.restartState.shown !== null, (el) => el.child(this.renderRestartLine()))
+          .when(this.actState.shown !== null, (el) => el.child(this.renderActLine()));
       case "panel":
         return this.renderPanelLine(view.conversation);
       default:
@@ -1074,7 +1142,7 @@ export default class MakibaScreen extends View {
     if (s.slug !== null && filterStateText(s.projects, s.slug) !== null) regions.centre.unshift("filter");
     const flags = {
       bandShown: this.bandShown(view.band),
-      sendShown: this.sendState.shown !== null || this.restartState.shown !== null,
+      sendShown: this.sendState.shown !== null || this.restartState.shown !== null || this.actState.shown !== null,
       panelClosed: this.panelState.panel.size === "closed",
     };
     const band = partShown("band", flags) ? this.renderBand(view.band, s.cards.asks, s.cards.lookWords) : null;
@@ -1420,9 +1488,36 @@ export default class MakibaScreen extends View {
             )
             .when(!questionBoxed(c.question), (el) => el.child(this.line(c.question, t.foreground)))
             .when(this.discussing.includes(c.id), (el) => el.child(this.line(words.discussing, t.muted)))
-            .child(h_flex().gap(4).child(this.control(`discuss:${c.id}`, words.discuss, false))),
+            .child(h_flex().gap(4).child(this.control(`discuss:${c.id}`, words.discuss, false)))
+            .children(this.actLines(c.id, c.question)),
         ),
       );
+  }
+
+  // Under an answer card's question (Issue #95, acts.js actControls): Answer
+  // yes and Answer no for the answers the model offers; after one of them,
+  // the confirmation in their place (its line, the question, Cancel first,
+  // then Send); while the run is out, a quiet line and no control.
+  actLines(id, question) {
+    const t = theme();
+    const s = this.state;
+    const drawn = actControls(this.actState, id, s.phase === "ok" ? answerOffer(s.acts, id) : null);
+    const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
+    const buttons = controls.length > 0 ? [h_flex().gap(4).items_center().flex_wrap().children(controls)] : [];
+    if (drawn.text === null) return buttons;
+    if (this.actState.phase !== "confirming") return [this.line(drawn.text, t.muted)];
+    const q =
+      typeof question === "string"
+        ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
+        : [];
+    return [v_flex().gap(2).pt(6).border_t(1).border_color(t.border).child(this.line(drawn.text, t.foreground)).children(q).children(buttons)];
+  }
+
+  // The last answer's outcome (Issue #95): makiba's first line, quiet on
+  // success, in the blocked colour on failure.
+  renderActLine() {
+    const shown = this.actState.shown;
+    return this.line(actShownText(shown), shown.ok === true ? theme().muted : theme().blocked);
   }
 
   // The range band (others.js, Issue #28): marks for what the model does not
@@ -2022,6 +2117,8 @@ export default class MakibaScreen extends View {
                 ? div().id(`question-${c.id}`).h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground))
                 : this.line(c.question, t.foreground),
               ...(this.discussing.includes(c.id) ? [this.line(s.cards.words.discussing, t.muted)] : []),
+              // Issue #95: Answer yes and no, or the confirmation, as in today's card.
+              ...this.actLines(c.id, c.question),
             ]),
           );
         });

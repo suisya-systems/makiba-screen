@@ -16,6 +16,7 @@
 // The words are the model's (readRanges' row text, the views' words); the
 // only words added here are marks naming what cannot be read.
 
+import { viewMarkLook } from "./look.js";
 import { shownSelected } from "./range-pick.js";
 import { toneColor } from "./views.js";
 
@@ -148,7 +149,7 @@ export function rangeEntries(ranges, band, centre) {
   const shown = selectionPart(centre) === "ranges" ? shownSelected(band) : null;
   return {
     ok: true,
-    entries: ranges.rows.filter((r) => isCount(r.id)).map((r) => ({ id: r.id, text: String(r.text), selected: r.id === shown })),
+    entries: ranges.rows.filter((r) => isCount(r.id)).map((r) => ({ id: r.id, text: String(r.text), selected: r.id === shown, status: r.status })),
   };
 }
 
@@ -163,7 +164,9 @@ export function rangeEntries(ranges, band, centre) {
  *   right: {text: string, color: string}|null, selected?: boolean}[]}
  */
 export function viewEntries(views, centre, t) {
-  const c = (p) => ({ text: p.text, color: toneColor(p.tone, t) });
+  // Issue #65: the mark's state rides on the piece, not enumerable,
+  // so the pieces compare as before.
+  const c = (p) => Object.defineProperty({ text: p.text, color: toneColor(p.tone, t) }, "look", { value: viewMarkLook(p.tone) });
   const selKey = isPlainObject(centre) && centre.kind === "view" ? centre.key : null;
   const historySel = isPlainObject(centre) && centre.kind === "history";
   if (!views || views.ok !== true) {

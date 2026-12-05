@@ -83,11 +83,12 @@ function readItem(it, k) {
   const fields = isPlainObject(it) ? it : {};
   const missing = ["ref", "title", "words"].filter((f) => typeof fields[f] !== "string");
   if (missing.length === 0) {
-    return { ref: it.ref, title: it.title, words: it.words, text: [it.ref, it.title, it.words].join(" · "), unreadable: false };
+    const place = typeof it.place === "string" ? it.place : null;
+    return { ref: it.ref, title: it.title, words: it.words, text: [it.ref, it.title, it.words].join(" · "), unreadable: false, place };
   }
   const ref = typeof fields.ref === "string" ? fields.ref : null;
   const name = ref ?? `item ${k + 1}`;
-  return { ref, title: null, words: null, text: `${name} · unreadable: no ${missing.join(", ")}`, unreadable: true };
+  return { ref, title: null, words: null, text: `${name} · unreadable: no ${missing.join(", ")}`, unreadable: true, place: null };
 }
 
 // The Issues of one range (g.items, in the model's order): the first few,
@@ -157,6 +158,8 @@ export function readRanges(model) {
       statusWords,
       text,
       change: g.status !== "ended",
+      // Issue #65: the range's Issues as places, for its bar.
+      cells: isPlainObject(g.band) && Array.isArray(g.band.cells) ? g.band.cells.filter((c) => typeof c === "string") : null,
       changeWords: controlWords(g.change, "range.change") ?? CARD_WORDS.change,
       project: g.project,
       items: issues.items,

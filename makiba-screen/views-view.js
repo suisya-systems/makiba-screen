@@ -6,9 +6,25 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { viewsRows } from "./views.js";
+import { theme as hostTheme } from "herdr";
+import { screenTheme } from "./look.js";
 
+function theme() {
+  return screenTheme(hostTheme());
+}
+import { lookOf, markColor } from "./look.js";
+
+// Issue #65: a needs-you mark is a pill of the accent; another
+// state's words follow its mark in the state's colour.
 function text(p) {
-  return div().text_color(p.color).child(String(p.text));
+  const t = theme();
+  if (p.look === "needs_you") {
+    return div().flex_none().px(8).rounded_full().bg(t.accent_ground).text_color(t.accent_foreground).child(String(p.text));
+  }
+  const look = p.look ? lookOf(p.look) : null;
+  const words = div().min_w(0).text_color(p.color).child(String(p.text));
+  if (look === null) return words;
+  return h_flex().min_w(0).gap(4).child(div().flex_none().text_color(markColor(p.look, t)).child(look.mark)).child(words);
 }
 
 /**
@@ -20,7 +36,7 @@ export function viewsElement(views, t) {
     .gap(2)
     .children(
       viewsRows(views, t).map((r) => {
-        if (r.heading) return text(r.left).font_semibold();
+        if (r.heading) return div().font_family("Geist Mono").text_xs().font_weight(600).text_color(theme().foreground).child(String(r.left.text));
         if (r.right === null) return text(r.left);
         return h_flex().justify_between().gap(8).child(text(r.left)).child(text(r.right));
       }),

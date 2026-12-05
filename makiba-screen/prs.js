@@ -22,6 +22,8 @@
 // The band is read-only: it has no control and sends nothing.
 
 /** The model part this module draws. */
+import { prLook } from "./look.js";
+
 export const PR_PARTS = Object.freeze(["pull_requests"]);
 
 /** The start of every mark of a gap in the model. */
@@ -157,7 +159,7 @@ function readRow(row, n, newer) {
     marks.push(gap("also_words", undefined));
   }
 
-  return { left: `${ref} · ${title}`, words, blocked: row.ci === "failed" && row.state === "open", said, marks };
+  return { left: `${ref} · ${title}`, words, blocked: row.ci === "failed" && row.state === "open", said, marks, look: prLook(row.state, row.ci) };
 }
 
 /**

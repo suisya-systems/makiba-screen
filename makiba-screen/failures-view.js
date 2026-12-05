@@ -15,6 +15,13 @@
 // fold lines (failures.js fold: "N more" muted, "N stuck (...)" and any mark
 // blocked). A null heading draws no heading.
 
+// Issue #65: the state's mark before the words, when the screen
+// draws marks (the stand-ins of the tests do not).
+function marked(screen, look, el, h_flex) {
+  const m = typeof screen.mark === "function" ? screen.mark(look) : null;
+  return m === null ? el : h_flex().min_w(0).gap(4).child(m).child(el);
+}
+
 /**
  * @param {{control: Function, line: Function}} screen the MakibaScreen (its control() and line())
  * @param {object} failures readFailures()'s result
@@ -33,7 +40,7 @@ export function renderFailures(screen, failures, ui) {
     const color = r.blocked ? t.blocked : t.foreground;
     return v_flex()
       .gap(2)
-      .when(r.head !== null, (el) => el.child(screen.line(r.head, color)))
+      .when(r.head !== null, (el) => el.child(marked(screen, r.blocked ? "unattended" : "failed", screen.line(r.head, color), h_flex)))
       .when(r.text !== null, (el) => el.child(screen.line(r.text, color)))
       .children(r.marks.map((m) => screen.line(m, t.blocked)))
       .when(r.reason !== null, (el) => el.child(screen.line(r.reason, t.muted)))
@@ -49,12 +56,13 @@ export function renderFailures(screen, failures, ui) {
   };
   return v_flex()
     .gap(4)
-    .p(6)
-    .rounded(4)
+    .p(10)
+    .rounded_lg()
     .border(1)
     .border_color(t.border)
+    .when(typeof t.background === "string", (el) => el.bg(t.background))
     .when(failures.heading !== null, (el) =>
-      el.child(div().font_semibold().text_color(t.blocked).child(String(failures.heading))),
+      el.child(marked(screen, "failed", div().font_family("Geist Mono").text_xs().font_weight(600).text_color(t.blocked).child(String(failures.heading)), h_flex)),
     )
     .children(failures.rows.map(row))
     .children(failures.fold.map((l) => screen.line(l.text, l.tone === "blocked" ? t.blocked : t.muted)));

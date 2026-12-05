@@ -52,7 +52,7 @@
 // the screen's own state, it sends nothing and runs no verb.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
-import { exec, machines, theme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
+import { exec, machines, theme as hostTheme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
 import {
   EXPECTED_INTERFACE,
   parsePrefix,
@@ -86,6 +86,7 @@ import {
   markDiscussing,
   controlAction,
   readAnswers,
+  totalWordsOf,
 } from "./cards.js";
 import { READY_PARTS, readyRowAt } from "./ready.js";
 import { OTHERS_PARTS } from "./others.js";
@@ -94,7 +95,7 @@ import { renderOneOff } from "./oneoff-view.js";
 import { FAILURES_PARTS } from "./failures.js";
 import { renderFailures } from "./failures-view.js";
 import { PROJECT_PARTS, readProjects } from "./projects.js";
-import { projectsElement } from "./projects-view.js";
+import { projectsElement, span as projectSpan } from "./projects-view.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 import { toneColor, BODY_SCROLL_INDEX } from "./top.js";
 import { PR_PARTS } from "./prs.js";
@@ -106,6 +107,8 @@ import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX
 import { restartHint } from "./restart.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
 import { toneColor as viewToneColor } from "./views.js";
+import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
+import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook } from "./look.js";
 import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
 import {
   FILTER_START,
@@ -119,7 +122,7 @@ import {
   wholeOrgLabel,
 } from "./project-filter.js";
 import { columnChildren, readyBoxed, readyReveal } from "./reveal.js";
-import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed } from "./boxes.js";
+import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed, prRowsBoxed } from "./boxes.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -198,6 +201,80 @@ function machineList() {
   return [{ name: null, layout: "ready" }, ...list];
 }
 
+// Issue #65: herdr-app ships Geist Mono (AGENTS.md, fonts).
+const MONO = "Geist Mono";
+
+// Round 3 spacing: between cards and columns, and between the items
+// inside a card (the left column's entries among them).
+const GAP_CARDS = 16;
+const GAP_ITEMS = 8;
+// A heading's weight (body text is at the regular 400).
+const HEADING_WEIGHT = 600;
+
+// The parts' own drawers, kept under these names so renderBody can route
+// them through drawn() (Issue #65).
+const drawFailures = renderFailures;
+const drawOneOff = renderOneOff;
+const drawPullRequests = renderPullRequests;
+
+// herdr's theme() with the screen's own meaning colours over it (look.js).
+function theme() {
+  return screenTheme(hostTheme());
+}
+
+// A part drawn as a card on the ground (Issue #65).
+function card(el, t) {
+  return el.p(12).rounded_lg().border(1).border_color(t.border).bg(t.background ?? t.surface).shadow_sm();
+}
+
+// The parts of the one column (Issue #65, round 3: each part a card on the
+// ground, as in columns): child(x) stands x in a card of its own; child(x,
+// OWN_BOXES) adds x as it is, for the parts that draw their own boxes or
+// stand on the ground in columns too (renderColumns columnBox: answers,
+// failures, placeholders, ran; the band, which has its own bordered box;
+// the foot's card of the secretary, send and panel lines). `when` hands the
+// stack itself to its branch; `el` is the element built.
+const OWN_BOXES = true;
+function cardStack(el, t) {
+  const stack = {
+    child(x, own = false) {
+      el = el.child(own ? x : card(v_flex(), t).child(x));
+      return stack;
+    },
+    when(c, f) {
+      if (c) f(stack);
+      return stack;
+    },
+    get el() {
+      return el;
+    },
+  };
+  return stack;
+}
+
+// The readers' marks of what they cannot read ("not in the model: …",
+// "unreadable: …") ride inside the words a row replaces; a row keeps each
+// such line under it (Issue #65), so no mark goes unsaid.
+const DIAGNOSTIC = /not in the model|unreadable|not readable/;
+function diagnostics(...texts) {
+  return texts.filter((x) => typeof x === "string" && DIAGNOSTIC.test(x));
+}
+
+// A range's total of tasks (Issues #73, #83) beside a row drawn from the
+// model: its readable total_words, when the row's detail does not already
+// say them (an absent or unreadable one reaches the row as a mark, through
+// diagnostics of the range's text).
+function rowTotals(g, row) {
+  return totalWordsOf(g).filter((w) => !DIAGNOSTIC.test(w) && !(typeof row.detail === "string" && row.detail.includes(w)));
+}
+
+// The colour of one Issue cell of a range's bar (ranges[].band.cells).
+function cellColor(place, t) {
+  const key = rangeItemLook(place);
+  if (key !== null) return markColor(key, t);
+  return t.input ?? t.border;
+}
+
 export default class MakibaScreen extends View {
   init(_props, cx) {
     this.settings = loadSettings(storage());
@@ -245,6 +322,8 @@ export default class MakibaScreen extends View {
     // cards marked Discussing.
     this.sendState = SEND_START;
     this.sent = null;
+    // The part drawn in today's form while drawn() runs it (Issue #65), or null.
+    this.todayOf = null;
     this.discussing = [];
     // The ready rows' box and the body's scrolling area scroll from code
     // (Issue #15): the keys' cursor on a ready button reveals its row, and an
@@ -676,7 +755,9 @@ export default class MakibaScreen extends View {
     // control keeps its label's width (#58 host check).
     // A sidebar entry (#63) wraps too, in the sidebar's narrow column.
     const wrap = id.startsWith("pick:") || id.startsWith("side-");
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap);
+    // Issue #65: the controls that send (#17) are primary buttons.
+    const primary = /^(ask|fail|discuss|change|start):/.test(id);
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, primary);
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's
@@ -703,18 +784,26 @@ export default class MakibaScreen extends View {
   // characters. With wrap (a range's line, #57) it gets min_w(0), as
   // line() does, and shrinks and wraps beside its neighbour in a narrow
   // column.
-  button(id, label, onClick, selected, cursor = false, wrap = false) {
+  button(id, label, onClick, selected, cursor = false, wrap = false, primary = false) {
     const t = theme();
+    // Issue #65: a primary button in the theme's solid colours
+    // (ink on paper, paper on ink); the others plain, rounded.
+    const solid = primary && typeof t.solid === "string" && typeof t.solid_foreground === "string";
     return div()
       .id(id)
       .when(wrap, (el) => el.min_w(0))
-      .px(8)
+      .px(solid ? 12 : 8)
       .py(4)
-      .rounded(4)
+      // A label that may wrap (a range's line, a sidebar entry) is a card
+      // with slightly rounded corners; a one-line button keeps the pill.
+      .when(wrap, (el) => el.rounded(6))
+      .when(!wrap, (el) => el.rounded_full())
       .border(cursor ? 2 : 1)
-      .border_color(cursor ? t.foreground : t.border)
-      .bg(selected ? t.hover : t.surface)
-      .hover((s) => s.bg(t.hover))
+      .border_color(cursor ? (solid ? t.accent_ground : t.foreground) : solid ? t.solid : t.border)
+      .bg(solid ? t.solid : selected ? t.selected ?? t.hover : t.background ?? t.surface)
+      .text_color(solid ? t.solid_foreground : t.foreground)
+      .when(!solid, (el) => el.hover((s) => s.bg(t.hover)))
+      .when(solid, (el) => el.hover((s) => s.opacity(0.85)))
       .child(label)
       .on_click((_e, cx) => onClick(cx));
   }
@@ -765,14 +854,26 @@ export default class MakibaScreen extends View {
     }
     const view = s.view;
     const parts = this.placeholderLines(view);
-    return v_flex()
-      .gap(8)
-      .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords)))
-      .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }))
-      .child(this.renderSecretaryLine(view.secretary))
-      .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
-      .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation)))
-      .child(this.renderAnswers(s.cards.answers, s.cards.words))
+    // Issue #65: in one column too, each part is drawn in rows when the
+    // model sends them (drawn); the module drawers below go through it, as
+    // the methods renderSecretaryLine, renderAnswers and renderRanges do.
+    const renderFailures = (screen, failures, ui) => this.drawn("failures", () => drawFailures(screen, failures, ui));
+    const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff));
+    const renderPullRequests = (screen, prs, ui) => this.drawn("pull_requests", () => drawPullRequests(screen, prs, ui));
+    return cardStack(v_flex().gap(GAP_CARDS), t)
+      .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords), OWN_BOXES))
+      .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }), OWN_BOXES)
+      // The secretary's line, the send line and the panel's line share one
+      // card, as the centre's foot in columns (renderColumns, layout.js FOOT).
+      .child(
+        card(v_flex(), t)
+          .gap(GAP_ITEMS)
+          .child(this.renderSecretaryLine(view.secretary))
+          .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
+          .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation))),
+        OWN_BOXES,
+      )
+      .child(this.renderAnswers(s.cards.answers, s.cards.words), OWN_BOXES)
       .child(this.renderRanges(s.others))
       .child(this.renderReady(s.ready))
       .child(renderOneOff(s.oneOff))
@@ -780,8 +881,8 @@ export default class MakibaScreen extends View {
       .child(renderPullRequests(this, s.prs, { div, v_flex, h_flex, theme: t }))
       .child(viewsElement(s.views, t))
       .child(projectsElement(s.projects))
-      .child(v_flex().gap(2).children(parts))
-      .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`));
+      .child(v_flex().gap(2).children(parts), OWN_BOXES)
+      .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`), OWN_BOXES).el;
   }
 
   // The model parts no module draws yet, one muted line each.
@@ -801,13 +902,52 @@ export default class MakibaScreen extends View {
     const s = this.state;
     const view = s.view;
     const ui = { div, v_flex, h_flex, theme: t };
+    // Issue #65 (widened): a part whose entries carry the proposed row
+    // fields is drawn in the three-layer structure; otherwise as before.
+    return this.drawn(name, () => this.todayPart(name));
+  }
+
+  // A part in rows when the model sends them for every entry
+  // (structuredPart), else as today (today()), with the marks of the rows
+  // that cannot be read above it. One column and columns both draw through it.
+  drawn(name, today) {
+    const structured = this.structuredPart(name);
+    if (structured !== null && structured.el !== null) return structured.el;
+    const marks = structured === null ? [] : structured.marks;
+    const el = this.todayAs(name, today);
+    if (marks.length === 0) return el;
+    return v_flex()
+      .gap(4)
+      .children(marks.map((m) => this.line(m, theme().blocked)))
+      .child(el);
+  }
+
+  // Runs draw() with the part `name` drawn in today's form: the methods
+  // that route through drawn() (renderSecretaryLine, renderAnswers,
+  // renderRanges) draw their own body while it runs.
+  todayAs(name, draw) {
+    const before = this.todayOf;
+    this.todayOf = name;
+    try {
+      return draw();
+    } finally {
+      this.todayOf = before;
+    }
+  }
+
+  // A part as it is drawn when the model sends no rows for it.
+  todayPart(name) {
+    const t = theme();
+    const s = this.state;
+    const view = s.view;
+    const ui = { div, v_flex, h_flex, theme: t };
     switch (name) {
       case "projects":
         // In columns the projects are the sidebar's filter entries (Issue #69).
         return this.renderProjectEntries();
       case "filter":
         // The filter's state line (Issue #69): the filtered project's own entry.
-        return this.line(filterStateText(s.projects, s.slug), t.accent);
+        return this.line(filterStateText(s.projects, s.slug), t.foreground);
       case "views":
         // In columns the views are the sidebar's entries (Issue #63).
         return this.renderViewEntries();
@@ -854,6 +994,7 @@ export default class MakibaScreen extends View {
   // meet the controls in that order (control() registers while building),
   // and then placed side by side.
   renderColumns(mode) {
+    const t = theme();
     const s = this.state;
     const view = s.view;
     // Issue #63: the sidebar's range entries, and the centre for the selection.
@@ -872,14 +1013,17 @@ export default class MakibaScreen extends View {
       shown[region] = regions[region].filter((name) => partShown(name, flags));
       // Issue #66: the ready part is drawn flat, each row a direct child of
       // its column, so the column can be asked for the row (reveal.js).
-      built[region] = columnChildren(shown[region], s.ready).map((c) => this.columnChild(c, s.ready));
+      // Issue #65 (round 3): each part and each ready row is its own
+      // card on the ground; the element itself is styled, so no child is
+      // added and the ready rows keep their indices.
+      built[region] = columnChildren(shown[region], s.ready).map((c) => this.columnBox(c, this.columnChild(c, s.ready)));
     }
     // Where the ready rows are, for the keys' cursor (revealCursor).
     this.readyPlace = { mode, shown, ready: s.ready };
     return v_flex()
       .flex_1()
       .min_h_0()
-      .gap(8)
+      .gap(GAP_CARDS)
       .when(band !== null, (el) => el.child(band))
       .child(
         // items_stretch: gpui-base's h_flex centres its children across the
@@ -890,27 +1034,27 @@ export default class MakibaScreen extends View {
           .flex_1()
           .min_h_0()
           .items_stretch()
-          .gap(8)
+          .gap(GAP_CARDS)
           .child(
-            v_flex().id("sidebar").w(SIDEBAR_PX).flex_none().min_h_0().gap(8).overflow_y_scrollbar().children(built.sidebar),
+            v_flex().id("sidebar").w(SIDEBAR_PX).flex_none().min_h_0().gap(GAP_CARDS).overflow_y_scrollbar().children(built.sidebar),
           )
           .child(
             v_flex()
               .flex_1()
               .min_w(0)
               .min_h_0()
-              .gap(8)
+              .gap(GAP_CARDS)
               .child(
                 v_flex()
                   .id("centre-scroll")
                   .flex_1()
                   .min_h_0()
-                  .gap(8)
+                  .gap(GAP_CARDS)
                   .overflow_y_scrollbar()
                   .track_scroll(this.bodyScroll)
                   .children(built.centre),
               )
-              .child(v_flex().flex_none().gap(4).children(built.foot)),
+              .when(built.foot.length > 0, (el) => el.child(card(v_flex(), t).flex_none().gap(GAP_ITEMS).children(built.foot))),
           )
           .when(mode === "three", (el) =>
             el.child(
@@ -919,7 +1063,7 @@ export default class MakibaScreen extends View {
                 .w(WATCH_PX)
                 .flex_none()
                 .min_h_0()
-                .gap(8)
+                .gap(GAP_CARDS)
                 .overflow_y_scrollbar()
                 .track_scroll(this.watchScroll)
                 .children(built.watch),
@@ -948,13 +1092,20 @@ export default class MakibaScreen extends View {
         .min_w(0)
         .gap(6)
         .flex_wrap()
-        .children(list.map((p) => div().min_w(0).text_color(t[p.tone]).child(String(p.text))));
+        .children(list.map((p, i) => projectSpan(p, i, list, t)));
     return v_flex()
-      .gap(4)
+      .gap(GAP_ITEMS)
       .children(
-        projectEntries(this.state.projects, this.filter).map((r) =>
-          r.kind === "control" ? this.control(r.id, spans(r.spans), r.selected) : spans(r.spans),
-        ),
+        projectEntries(this.state.projects, this.filter).map((r) => {
+          const line = r.kind === "control" ? this.projectLine(r.id) : null;
+          if (line !== null && line.ok) {
+            const kept = diagnostics(...r.spans.map((x) => x.text));
+            const el = this.control(r.id, this.lineLabel(line), r.selected);
+            return kept.length === 0 ? el : v_flex().gap(2).child(el).children(kept.map((x) => this.line(x, t.blocked)));
+          }
+          const today = r.kind === "control" ? this.control(r.id, spans(r.spans), r.selected) : spans(r.spans);
+          return line === null ? today : v_flex().gap(2).child(today).child(this.line(line.mark, t.blocked));
+        }),
       );
   }
 
@@ -969,8 +1120,20 @@ export default class MakibaScreen extends View {
     // the range part (and its error) stays reachable while a view is shown.
     if (!got.ok) return this.control("side-ranges", div().min_w(0).text_color(t.blocked).child(got.text), this.centre.kind === "range");
     return v_flex()
-      .gap(4)
-      .children(got.entries.map((e) => this.control(`side-range:${e.id}`, e.text, e.selected)));
+      .gap(GAP_ITEMS)
+      .children(
+        got.entries.map((e) => {
+          const g = s.model && Array.isArray(s.model.ranges) ? s.model.ranges.find((x) => x !== null && typeof x === "object" && x.id === e.id) : null;
+          const line = g ? readLine(g, `ranges[id ${e.id}]`) : null;
+          if (line !== null && line.ok) {
+            const kept = diagnostics(e.text);
+            const el = this.control(`side-range:${e.id}`, this.lineLabel(line), e.selected);
+            return kept.length === 0 ? el : v_flex().gap(2).child(el).children(kept.map((x) => this.line(x, t.blocked)));
+          }
+          const today = this.marked(rangeLook(e.status), this.control(`side-range:${e.id}`, e.text, e.selected));
+          return line === null ? today : v_flex().gap(2).child(today).child(this.line(line.mark, t.blocked));
+        }),
+      );
   }
 
   // The sidebar's views (Issue #63, sidebar.js viewEntries): each view a
@@ -978,7 +1141,11 @@ export default class MakibaScreen extends View {
   // heading, the marks, the issues entry's lines and Task history are text.
   renderViewEntries() {
     const t = theme();
-    const text = (p) => div().min_w(0).text_color(p.color).child(String(p.text));
+    // Issue #65: needs you as an accent pill, failed with its mark.
+    const text = (p) =>
+      p.look === "needs_you"
+        ? this.pill(div().child(String(p.text)))
+        : this.marked(p.look ?? null, div().min_w(0).text_color(p.color).child(String(p.text)));
     const rows = viewEntries(this.state.views, this.centre, t);
     // Issue #69: under a filter the counts are still the whole
     // organization's; the model's words for it stand under the heading.
@@ -987,7 +1154,7 @@ export default class MakibaScreen extends View {
       rows.splice(at, 0, { kind: "text", left: { text: wholeOrgLabel(this.state.model), color: t.muted }, right: null });
     }
     return v_flex()
-      .gap(2)
+      .gap(GAP_ITEMS)
       .children(
         rows.map((r) => {
           if (r.kind === "control") {
@@ -995,7 +1162,7 @@ export default class MakibaScreen extends View {
             const label = h_flex().w_full().justify_between().gap(8).child(text(r.left)).when(r.right !== null, (el) => el.child(text(r.right)));
             return this.control(r.id, label, r.selected);
           }
-          if (r.kind === "heading") return text(r.left).font_semibold();
+          if (r.kind === "heading") return this.heading(r.left.text);
           if (r.right === null) return text(r.left);
           return h_flex().justify_between().gap(8).child(text(r.left)).child(text(r.right));
         }),
@@ -1039,15 +1206,22 @@ export default class MakibaScreen extends View {
   renderTop(top) {
     const t = theme();
     if (!top.ok) return this.line(top.error, t.blocked);
+    const tiles = this.state.phase === "ok" ? readTiles(this.state.model) : null;
+    if (tiles !== null) return this.renderTiles(top, tiles);
     return h_flex()
       .gap(8)
       .flex_wrap()
       .children(
         top.segments.map((seg) =>
-          div()
-            .text_color(t[toneColor(seg.tone)])
-            .when(seg.key === "organization" && !seg.mark, (el) => el.font_semibold())
-            .child(seg.text),
+          !seg.mark && topLook(seg.key, seg.tone) === "needs_you"
+            ? this.pill(div().child(seg.text))
+            : this.marked(
+                seg.mark ? null : topLook(seg.key, seg.tone),
+                div()
+                  .text_color(t[toneColor(seg.tone)])
+                  .when(seg.key === "organization" && !seg.mark, (el) => el.font_semibold())
+                  .child(seg.text),
+              ),
         ),
       );
   }
@@ -1068,17 +1242,18 @@ export default class MakibaScreen extends View {
     if (!band.ok) return this.line(`Band unreadable: ${band.error}`, t.blocked);
     return v_flex()
       .gap(2)
-      .p(6)
-      .rounded(4)
+      .p(10)
+      .rounded_lg()
       .border(1)
       .border_color(t.blocked)
-      .child(div().font_semibold().text_color(t.blocked).child(String(band.heading)))
+      .bg(t.background ?? t.surface)
+      .child(this.marked("failed", div().font_semibold().text_color(t.blocked).child(String(band.heading))))
       .children(
         band.rows.map((r, i) => {
           const row =
             typeof asks[i] === "string"
-              ? h_flex().gap(4).items_center().child(this.line(r.text, t.blocked)).child(this.control(`ask:${i}`, lookWords[i], false))
-              : this.line(r.text, t.blocked);
+              ? h_flex().gap(4).items_center().child(this.marked(failureLook(r.unattended), this.line(r.text, t.blocked))).child(this.control(`ask:${i}`, lookWords[i], false))
+              : this.marked(failureLook(r.unattended), this.line(r.text, t.blocked));
           const hint = restartHint(r);
           return hint === null ? row : v_flex().gap(2).child(row).child(this.line(hint, t.muted));
         }),
@@ -1089,10 +1264,14 @@ export default class MakibaScreen extends View {
   // The secretary's line: waiting for input and no secretary stand out,
   // ordinary is quiet. After an ask, Sent stands in for the state words.
   renderSecretaryLine(line) {
+    if (this.todayOf !== "secretary") return this.drawn("secretary", () => this.renderSecretaryLine(line));
     const t = theme();
     if (!line.ok) return this.line(`Secretary's line unreadable: ${line.error}`, t.blocked);
     const words = this.state.phase === "ok" ? this.state.cards.words : null;
-    return this.line(secretaryText(line, this.sent, words), line.attention ? t.blocked : t.muted);
+    // Issue #65: waiting for the person's input is needs you (accent), no secretary failed.
+    const look = secretaryLook(line.state);
+    const color = look === "needs_you" ? t.accent : line.attention ? t.blocked : t.muted;
+    return this.marked(look, this.line(secretaryText(line, this.sent, words), color));
   }
 
   // What the last press sent, or that it was not sent (send.js), with the
@@ -1121,6 +1300,7 @@ export default class MakibaScreen extends View {
   // The answer cards: heading, question (a long one scrolls in its box), the
   // Discussing mark and "Discuss it first". An unreadable part is shown.
   renderAnswers(answers, words) {
+    if (this.todayOf !== "answers") return this.drawn("answers", () => this.renderAnswers(answers, words));
     const t = theme();
     if (!answers.ok) return this.line(`Answers unreadable: ${answers.error}`, t.blocked);
     return v_flex()
@@ -1129,11 +1309,13 @@ export default class MakibaScreen extends View {
         answers.cards.map((c) =>
           v_flex()
             .gap(4)
-            .p(6)
-            .rounded(4)
+            .p(10)
+            .rounded_lg()
             .border(1)
             .border_color(t.border)
-            .child(div().font_semibold().child(c.heading))
+            .bg(t.background ?? t.surface)
+            .shadow_sm()
+            .child(this.marked("needs_you", div().font_semibold().child(c.heading)))
             // Issue #74: a long question stands in a box of fixed height
             // that scrolls (boxes.js questionBoxed); a short one, plain.
             .when(questionBoxed(c.question), (el) =>
@@ -1158,6 +1340,7 @@ export default class MakibaScreen extends View {
   // range, and the fold line one that opens the full list, which scrolls in
   // its own box in the place of the lines until one is chosen.
   renderRanges(ranges) {
+    if (this.todayOf !== "ranges") return this.drawn("ranges", () => this.renderRanges(ranges));
     const t = theme();
     if (!ranges.ok) return this.line(`Ranges unreadable: ${ranges.error}`, t.blocked);
     const fold = ranges.more !== null && ranges.more.count !== null && ranges.more.count > 0;
@@ -1177,12 +1360,13 @@ export default class MakibaScreen extends View {
               h_flex()
                 .gap(4)
                 .items_center()
-                .child(this.line(r.text, t.foreground))
+                .child(this.marked(rangeLook(r.status), this.line(r.text, t.foreground)))
                 .when(r.change, (el) => el.child(this.control(`change:${r.id}`, r.changeWords, false))),
             )
             .child(this.line(r.project, t.muted))
+            .when(this.cellBar(r.cells) !== null, (el) => el.child(this.cellBar(r.cells)))
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
-            .children(r.items.map((it) => div().pl(12).child(this.line(it.text, it.unreadable ? t.blocked : t.foreground))))
+            .children(r.items.map((it) => div().pl(12).child(this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground)))))
             .when(r.moreWords !== null, (el) => el.child(div().pl(12).child(this.line(r.moreWords, t.muted)))),
         ),
       )
@@ -1203,10 +1387,11 @@ export default class MakibaScreen extends View {
                 h_flex()
                   .gap(4)
                   .items_center()
-                  .child(o.mark ? this.line(o.text, t.blocked) : this.control(`pick:${o.id}`, o.text, false))
+                  .child(o.mark ? this.line(o.text, t.blocked) : this.marked(rangeLook(o.status), this.control(`pick:${o.id}`, o.text, false)))
                   .when(o.change, (el) => el.child(this.control(`change:${o.id}`, o.changeWords, false))),
               )
-              .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted)))),
+              .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted))))
+              .when(this.cellBar(o.cells) !== null, (el) => el.child(div().pl(12).child(this.cellBar(o.cells)))),
           ),
         ),
       )
@@ -1244,12 +1429,22 @@ export default class MakibaScreen extends View {
   }
 
   readyHeading(ready) {
-    return div().font_semibold().child(ready.heading);
+    const h = readHeading(this.state.shownModel, "ready");
+    if (h !== null) return this.partHead({ words: h, count: headingCount(this.state.shownModel, "ready") });
+    return this.heading(ready.heading);
   }
 
   readyRow(r) {
     const t = theme();
-    return v_flex()
+    const all = this.readyRows();
+    const e = all.rows !== null && r.n < all.rows.length ? { row: all.rows[r.n] } : { row: null };
+    // The marks of rows that cannot be read stand above the first row, so
+    // each row stays one child (reveal.js indices, Issue #66).
+    const marks = r.n === 0 ? all.marks : [];
+    if (e.row !== null) {
+      return this.row3(e.row, r.control !== null ? this.control(r.control.id, r.control.label, false) : null, r.why !== null ? [this.line(r.why, t.muted)] : []);
+    }
+    const today = v_flex()
       .gap(2)
       .child(
         h_flex()
@@ -1259,6 +1454,38 @@ export default class MakibaScreen extends View {
           .when(r.control !== null, (el) => el.child(this.control(r.control.id, r.control.label, false))),
       )
       .when(r.why !== null, (el) => el.child(this.line(r.why, t.muted)));
+    return marks.length === 0 ? today : v_flex().gap(4).children(marks.map((m) => this.line(m, t.blocked))).child(today);
+  }
+
+  // A part's rows (structure.js entryRows), read once per shown model: a
+  // render asks for the ready rows once per ready row, and a new read or a
+  // filter gives a new shown model, which reads them again.
+  partRows(part) {
+    const m = this.state.shownModel;
+    if (this.rowsCache === undefined || this.rowsCache.model !== m) this.rowsCache = { model: m, parts: new Map() };
+    const parts = this.rowsCache.parts;
+    if (!parts.has(part)) parts.set(part, entryRows(m, part));
+    return parts.get(part);
+  }
+
+  // The ready part's rows (structure.js), decided for the whole list: rows
+  // when every row reads, else none (each drawn as today) with the marks.
+  readyRows() {
+    if (this.state.phase !== "ok") return { rows: null, marks: [] };
+    this.partRows("ready");
+    const parts = this.rowsCache.parts;
+    if (!parts.has("ready:decided")) {
+      const got = parts.get("ready");
+      let decided;
+      if (got === null || got.length === 0 || got.every((e) => e.row === null && e.mark === null)) decided = { rows: null, marks: [] };
+      else if (got.every((e) => e.row !== null)) decided = { rows: got.map((e) => e.row), marks: [] };
+      else {
+        const marks = got.filter((e) => e.mark !== null).map((e) => e.mark);
+        decided = { rows: null, marks: marks.length > 0 ? marks : ["not in the model: a row on every entry of ready"] };
+      }
+      parts.set("ready:decided", decided);
+    }
+    return parts.get("ready:decided");
   }
 
   // One child of a column (reveal.js columnChildren): a part as part()
@@ -1337,6 +1564,433 @@ export default class MakibaScreen extends View {
     return div().min_w(0).text_color(color).child(String(text));
   }
 
+  // A state's mark (Issue #65, look.js): one glyph in the state's theme
+  // colour, drawn before the words it marks; nothing for no state.
+  mark(key) {
+    const look = lookOf(key);
+    if (look === null) return null;
+    return div().flex_none().text_color(markColor(key, theme())).child(look.mark);
+  }
+
+  // A part's heading (Issue #65): small, monospace, quiet.
+  // Round 3: headings in the foreground at weight 600; body text stays at
+  // the regular weight, secondary lines muted.
+  heading(text, color = null) {
+    const t = theme();
+    return div().font_family(MONO).text_xs().font_weight(HEADING_WEIGHT).text_color(color ?? t.foreground).child(String(text));
+  }
+
+  // A child of a column as a card (round 3): a part, or one ready row; the
+  // ready heading and words stay on the ground as its title; parts that
+  // already draw their own boxes (answers, failures), the filter line and
+  // the footnotes (placeholders, ran) are not wrapped. The foot's parts
+  // share one card (renderColumns).
+  columnBox(c, el) {
+    const t = theme();
+    if (c.kind === "row") return card(el, t);
+    if (c.kind !== "part") return el;
+    if (["answers", "failures", "filter", "placeholders", "ran", "secretary", "send", "panel"].includes(c.name)) return el;
+    return card(el, t);
+  }
+
+  // A needs-you count (Issue #65): the words in a round pill of
+  // the theme's accent.
+  pill(el) {
+    const t = theme();
+    return div().flex_none().px(8).rounded_full().bg(t.accent_ground).text_color(t.accent_foreground).child(el);
+  }
+
+  // A range's Issues as a thin bar (Issue #65): one cell per
+  // Issue of ranges[].band.cells, in its place's colour.
+  cellBar(cells) {
+    const t = theme();
+    if (!Array.isArray(cells) || cells.length === 0) return null;
+    return h_flex()
+      .gap(2)
+      .flex_wrap()
+      .children(cells.map((c) => div().w(4).h(14).rounded(1).bg(cellColor(c, t))));
+  }
+
+  // A line with its state's mark before it, or the line alone.
+  marked(key, el) {
+    const m = this.mark(key);
+    return m === null ? el : h_flex().min_w(0).gap(4).items_start().child(m).child(el);
+  }
+
+  // ---- Issue #65 (widened): the reference's structure ----
+
+  // A state tag: a small round tag with the state's dot and the model's
+  // words; needs you is a filled tag of the accent.
+  tag(state, words) {
+    const t = theme();
+    const look = tagLook(state);
+    if (look === null || typeof words !== "string") return null;
+    if (look.strong) {
+      return div().flex_none().px(10).py(2).rounded_full().bg(t.accent_ground).text_color(t.accent_foreground).text_xs().font_weight(600).child(words);
+    }
+    return h_flex()
+      .flex_none()
+      .gap(6)
+      .items_center()
+      .px(10)
+      .py(2)
+      .rounded_full()
+      .border(1)
+      .border_color(t.border)
+      .text_xs()
+      .child(div().text_color(t[look.color] ?? t.foreground).child(look.mark))
+      .child(div().text_color(t.foreground).child(words));
+  }
+
+  // A row's history: one thin bar per entry, in its state's colour.
+  bar(keys) {
+    const t = theme();
+    if (!Array.isArray(keys) || keys.length === 0) return null;
+    return h_flex()
+      .gap(2)
+      .items_end()
+      .children(keys.map((k) => div().w(4).h(16).rounded(1).bg(k === null ? t.input ?? t.border : t[tagLook(k).color] ?? t.foreground)));
+  }
+
+  // A three-layer row: bold title, small monospace detail (and the bar)
+  // on the left; the state tag, the age and the row's control at the right end.
+  row3(row, right = null, extra = []) {
+    const t = theme();
+    const tag = this.tag(row.state, row.stateWords);
+    const bar = this.bar(row.bar);
+    return v_flex()
+      .w_full()
+      .gap(4)
+      .child(
+        h_flex()
+          .w_full()
+          .gap(12)
+          .items_center()
+          .child(
+            v_flex()
+              .flex_1()
+              .min_w(0)
+              .gap(2)
+              .child(div().min_w(0).font_weight(600).child(row.title))
+              .when(row.detail !== null, (el) => el.child(div().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(row.detail))),
+          )
+          .when(bar !== null, (el) => el.child(div().flex_none().child(bar)))
+          .child(
+            h_flex()
+              .flex_none()
+              .gap(8)
+              .items_center()
+              .when(tag !== null, (el) => el.child(tag))
+              .when(row.age !== null, (el) => el.child(div().font_family(MONO).text_xs().text_color(t.muted).child(row.age)))
+              .when(right !== null, (el) => el.child(right)),
+          ),
+      )
+      .children(extra);
+  }
+
+  // A part's heading with its count.
+  partHead(h) {
+    const t = theme();
+    return h_flex()
+      .gap(8)
+      .items_center()
+      .child(div().text_size(15).font_weight(600).child(h.words))
+      .when(h.count !== null, (el) =>
+        el.child(div().px(8).rounded_full().bg(t.hover).font_family(MONO).text_xs().text_color(t.muted).child(String(h.count))),
+      );
+  }
+
+  // A left-column line: "name … count" (the count in a pill of the accent
+  // when the line's state is needs you).
+  lineLabel(line) {
+    const t = theme();
+    const look = tagLook(line.state);
+    const count =
+      line.count === null
+        ? null
+        : look !== null && look.strong
+          ? div().flex_none().px(8).rounded_full().bg(t.accent_ground).text_color(t.accent_foreground).text_xs().font_weight(600).child(String(line.count))
+          : div().flex_none().font_family(MONO).text_xs().text_color(t.muted).child(String(line.count));
+    return h_flex()
+      .w_full()
+      .min_w(0)
+      .gap(8)
+      .items_center()
+      .when(look !== null && !look.strong, (el) => el.child(div().flex_none().text_color(t[look.color] ?? t.foreground).child(look.mark)))
+      .child(div().flex_1().min_w(0).child(line.name))
+      .when(count !== null, (el) => el.child(count));
+  }
+
+  projectLine(id) {
+    if (typeof id !== "string" || !id.startsWith("side-project:")) return null;
+    const n = Number(id.slice("side-project:".length));
+    const list = this.state.model && Array.isArray(this.state.model.projects) ? this.state.model.projects : null;
+    return list && Number.isInteger(n) && n >= 0 && n < list.length ? readLine(list[n], `projects[${n}]`) : null;
+  }
+
+  // The header: the organization, the age of the read, the large numbers.
+  renderTiles(top, tiles) {
+    const t = theme();
+    const org = top.segments.find((x) => x.key === "organization");
+    const updated = readUpdated(this.state.model);
+    return v_flex()
+      .gap(12)
+      .child(
+        h_flex()
+          .gap(12)
+          .items_end()
+          .child(div().text_2xl().font_weight(600).child(org ? org.text : ""))
+          .when(updated !== null, (el) => el.child(div().font_family(MONO).text_xs().text_color(t.muted).child(updated))),
+      )
+      // The daemon's running words and the unattended count stay as today's
+      // segments (top.js), with their colours.
+      .child(
+        h_flex()
+          .gap(12)
+          .children(
+            top.segments
+              .filter((seg) => seg.key === "running" || seg.key === "unattended" || seg.mark)
+              .map((seg) => this.marked(seg.mark ? null : topLook(seg.key, seg.tone), div().text_color(t[toneColor(seg.tone)]).child(seg.text))),
+          ),
+      )
+      .child(
+        h_flex()
+          .gap(GAP_CARDS)
+          .flex_wrap()
+          .children(
+            tiles.map((x) => {
+              if (!x.ok) return card(v_flex(), t).min_w(160).child(this.line(x.mark, t.blocked));
+              const look = tagLook(x.key);
+              return card(v_flex(), t)
+                .min_w(160)
+                .gap(4)
+                .child(
+                  h_flex()
+                    .gap(6)
+                    .items_center()
+                    .when(look !== null, (el) => el.child(div().text_color(t[look.color] ?? t.foreground).child(look.mark)))
+                    .child(div().font_family(MONO).text_size(16).font_weight(500).text_color(t.detail).child(x.words)),
+                )
+                .child(div().text_size(64).font_light().child(String(x.count)));
+            }),
+          ),
+      );
+  }
+
+  // A part drawn from the model's rows (structure.js): {el, marks}. el is
+  // the part in rows when every entry of it has a readable row, else null
+  // (the part is drawn as today, with the marks of the rows that cannot be
+  // read above it). Null for a part that has no rows to read.
+  structuredPart(name) {
+    const t = theme();
+    const s = this.state;
+    const m = s.shownModel;
+    if (s.phase !== "ok" || !m) return null;
+    // Every entry's row, or the marks when one is missing or unreadable;
+    // a part none of whose entries sends a row is drawn as today, unmarked.
+    const rowsOf = (part) => {
+      const got = this.partRows(part);
+      if (got === null || got.length === 0 || got.every((e) => e.row === null && e.mark === null)) return { rows: null, marks: [] };
+      const marks = got.filter((e) => e.mark !== null).map((e) => e.mark);
+      if (got.some((e) => e.row === null)) return { rows: null, marks: marks.length > 0 ? marks : [`not in the model: a row on every entry of ${part}`] };
+      return { rows: got.map((e) => e.row), marks: [] };
+    };
+    // The heading: the model's words, the count of entries drawn.
+    const head = (part) => {
+      const words = readHeading(m, part);
+      return words === null ? null : this.partHead({ words, count: headingCount(m, part) });
+    };
+    // With no heading words from the model, today's heading (or its mark) stays.
+    // A today heading that carries a mark stays under the model's heading.
+    const list = (part, children, today = null, todayText = null) => {
+      const h = head(part);
+      return v_flex()
+        .gap(12)
+        .when(h !== null, (el) => el.child(h))
+        .when(h !== null, (el) => el.children(diagnostics(todayText).map((x) => this.line(x, t.blocked))))
+        .when(h === null && today !== null, (el) => el.child(today))
+        .children(children);
+    };
+    const fallback = (got) => (got.marks.length > 0 ? { el: null, marks: got.marks } : null);
+    switch (name) {
+      case "pull_requests": {
+        const prs = s.prs;
+        const got = rowsOf("pull_requests");
+        if (got.rows === null || !prs || prs.ok !== true || prs.rows.length !== got.rows.length) return fallback(got);
+        const prRows = got.rows.map((row, i) => {
+          const r = prs.rows[i];
+          return this.row3(row, null, [
+            ...diagnostics(r.left, r.words).map((x) => this.line(x, t.blocked)),
+            ...(r.said || []).map((x) => this.line(x, t.muted)),
+            ...r.marks.map((x) => this.line(x, t.blocked)),
+          ]);
+        });
+        return {
+          el: list(
+            "pull_requests",
+            // Issue #74: more than PR_BOX_ROWS rows stand in a box of fixed height that scrolls.
+            prRowsBoxed(prs) ? [v_flex().id("pr-rows").gap(12).h(320).overflow_y_scrollbar().children(prRows)] : prRows,
+            this.line(String(prs.heading), prs.headingMark === false ? t.foreground : t.blocked),
+            String(prs.heading),
+          ).children((prs.marks || []).map((x) => this.line(x, t.blocked))),
+          marks: [],
+        };
+      }
+      case "one_off": {
+        const o = s.oneOff;
+        const got = rowsOf("one_off");
+        if (got.rows === null || !o || o.ok !== true || o.rows.length !== got.rows.length) return fallback(got);
+        return {
+          el: list(
+            "one_off",
+            got.rows.map((row, i) => {
+              const r = o.rows[i];
+              return this.row3(row, null, [
+                ...diagnostics(r.text, r.words).map((x) => this.line(x, t.blocked)),
+                ...(r.history !== null ? [this.line(r.history, t.muted)] : []),
+                ...r.marks.map((x) => this.line(x, t.muted)),
+              ]);
+            }),
+            this.line(String(o.heading), t.foreground),
+            String(o.heading),
+          ).when(o.empty !== null, (el) => el.child(this.line(o.empty, DIAGNOSTIC.test(o.empty) ? t.blocked : t.muted))),
+          marks: [],
+        };
+      }
+      case "failures": {
+        const f = s.cards.failures;
+        const got = rowsOf("failures");
+        if (got.rows === null || !f || f.ok !== true || f.hidden || f.rows.length !== got.rows.length) return fallback(got);
+        const rows = f.rows.map((r, i) => {
+          const controls = h_flex()
+            .gap(4)
+            .flex_wrap()
+            .children(
+              r.controls.map((c) =>
+                c.press !== null
+                  ? this.control(c.press, c.label, false)
+                  : div().px(8).py(2).rounded_full().border(1).border_color(t.border).text_xs().text_color(t.muted).child(String(c.label)),
+              ),
+            );
+          return this.row3(got.rows[i], null, [
+            ...diagnostics(r.head, r.text).map((x) => this.line(x, t.blocked)),
+            ...(r.reason !== null ? [this.line(r.reason, t.muted)] : []),
+            ...r.marks.map((x) => this.line(x, t.blocked)),
+            controls,
+          ]);
+        });
+        const heading = f.heading !== null ? this.marked("failed", this.line(String(f.heading), t.blocked)) : null;
+        // The part's own card, as today's drawer gives it its box
+        // (failures-view.js): columnBox and the one column leave it unwrapped.
+        return {
+          el: card(v_flex(), t).child(
+            this.wholeOrg(
+              "failures",
+              list("failures", rows, heading, f.heading).children(f.fold.map((l) => this.line(l.text, l.tone === "blocked" ? t.blocked : t.muted))),
+            ),
+          ),
+          marks: [],
+        };
+      }
+      case "answers": {
+        const a = s.cards.answers;
+        const got = rowsOf("answers");
+        if (got.rows === null || !a || a.ok !== true) return fallback(got);
+        const entries = m.answers.entries;
+        const cards = a.cards.map((c) => {
+          const k = entries.findIndex((x) => x !== null && typeof x === "object" && x.id === c.id);
+          if (k < 0) return null;
+          return card(v_flex(), t).child(
+            this.row3(got.rows[k], this.control(`discuss:${c.id}`, s.cards.words.discuss, false), [
+              ...diagnostics(c.heading).map((x) => this.line(x, t.blocked)),
+              // Issue #74: the question's box as in today's card (boxes.js questionBoxed).
+              questionBoxed(c.question)
+                ? div().id(`question-${c.id}`).h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground))
+                : this.line(c.question, t.foreground),
+              ...(this.discussing.includes(c.id) ? [this.line(s.cards.words.discussing, t.muted)] : []),
+            ]),
+          );
+        });
+        if (cards.some((x) => x === null)) return fallback({ marks: ["not in the model: an answer card's entry"] });
+        return { el: list("answers", cards), marks: [] };
+      }
+      case "ranges": {
+        const o = s.others;
+        const got = rowsOf("ranges");
+        if (got.rows === null || !o || o.ok !== true) return fallback(got);
+        // The full list open (Issue #57): drawn as today, before any control registers.
+        if (o.more !== null && o.more.count !== null && o.more.count > 0 && this.pick.list === true) return null;
+        const at = (id) => m.ranges.findIndex((g) => g !== null && typeof g === "object" && g.id === id);
+        const sel = o.selected.map((r) => {
+          const k = at(r.id);
+          const items = itemRows(m.ranges[k]).slice(0, r.items.length);
+          const itemEls = r.items.map((it, j) => {
+            const e = items[j] || { row: null, mark: null };
+            // The reader's mark of an Issue it cannot read stays under the row.
+            if (e.row !== null) return div().pl(16).child(this.row3(e.row, null, it.unreadable ? [this.line(it.text, t.blocked)] : []));
+            return div()
+              .pl(16)
+              .child(this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground)))
+              .when(e.mark !== null, (el) => el.child(this.line(e.mark, t.blocked)));
+          });
+          return v_flex()
+            .gap(10)
+            .child(
+              this.row3(
+                got.rows[k],
+                r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null,
+                [
+                  ...rowTotals(m.ranges[k], got.rows[k]).map((x) => this.line(x, t.muted)),
+                  ...diagnostics(r.text).map((x) => this.line(x, t.blocked)),
+                ],
+              ),
+            )
+            .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
+            .children(itemEls)
+            .when(r.moreWords !== null, (el) => el.child(div().pl(16).child(this.line(r.moreWords, t.muted))));
+        });
+        const others = o.others.map((x) => {
+          const k = x.id !== null && !x.mark ? at(x.id) : -1;
+          if (k < 0) return this.line(x.text, t.blocked);
+          return v_flex()
+            .gap(2)
+            .child(
+              h_flex()
+                .w_full()
+                .gap(8)
+                .items_center()
+                .child(div().flex_1().min_w(0).child(this.control(`pick:${x.id}`, this.row3(got.rows[k]), false)))
+                .when(x.change, (el) => el.child(this.control(`change:${x.id}`, x.changeWords, false))),
+            )
+            .children(rowTotals(m.ranges[k], got.rows[k]).map((w) => div().pl(12).child(this.line(w, t.muted))))
+            .children(diagnostics(x.text).map((d) => div().pl(12).child(this.line(d, t.blocked))))
+            .when(x.open !== null, (el) => el.child(div().pl(12).child(this.line(x.open.text, x.open.mark ? t.blocked : t.muted))));
+        });
+        return {
+          el: this.wholeOrg(
+            "ranges",
+            list("ranges", [...[...o.partMarks, ...o.selectedMarks].map((w) => this.line(w, t.blocked)), ...sel, ...others])
+              .when(o.runsMark !== null, (el) => el.child(this.line(o.runsMark, t.muted)))
+              .when(o.more !== null, (el) =>
+                el.child(o.more.count !== null && o.more.count > 0 ? this.control("ranges-more", o.more.text, false) : this.line(o.more.text, t.muted)),
+              ),
+          ),
+          marks: [],
+        };
+      }
+      case "secretary": {
+        const e = convRow(s.model);
+        if (e.row === null) return e.mark === null ? null : { el: null, marks: [e.mark] };
+        // A secretary's line the screen cannot read is drawn as today, with its error.
+        if (!s.view.secretary || s.view.secretary.ok !== true) return null;
+        // After a press, today's line (Sent, or what was not sent) stays under the row.
+        return { el: this.row3(e.row, null, this.sent !== null ? [this.todayAs("secretary", () => this.renderSecretaryLine(s.view.secretary))] : []), marks: [] };
+      }
+      default:
+        return null;
+    }
+  }
+
   // A key on the root (Issue #12): it acts only while the root itself holds
   // the keyboard, so a key typed in the program or prefix field, which
   // bubbles up here, presses nothing; Tab is left to the window's Tab order.
@@ -1405,9 +2059,9 @@ export default class MakibaScreen extends View {
         cx.notify();
       })
       .size_full()
-      .p(8)
-      .gap(8)
-      .bg(t.surface)
+      .p(GAP_CARDS)
+      .gap(GAP_CARDS)
+      .bg(groundColor(t))
       .text_color(t.foreground)
       .when(panelOnTop !== null, (el) => el.child(panelOnTop))
       .child(
@@ -1425,14 +2079,16 @@ export default class MakibaScreen extends View {
       // view; only the settings and the body below them scroll.
       .when(mode === "one", (el) =>
         el.child(
+          // Issue #65: the parts stand on the ground, each a card of its
+          // own (renderBody), as in columns; the settings are one too.
           v_flex()
             .id("body-scroll")
             .flex_1()
             .min_h_0()
-            .gap(8)
+            .gap(GAP_CARDS)
             .overflow_y_scrollbar()
             .track_scroll(this.bodyScroll)
-            .child(this.renderSettings())
+            .child(card(v_flex(), t).child(this.renderSettings()))
             .child(this.renderBody()),
         ),
       );

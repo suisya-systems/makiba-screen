@@ -18,6 +18,13 @@
 import { NOT_IN } from "./prs.js";
 import { prRowsBoxed } from "./boxes.js";
 
+// Issue #65: the state's mark before the words, when the screen
+// draws marks (the stand-ins of the tests do not).
+function marked(screen, look, el, h_flex) {
+  const m = typeof screen.mark === "function" ? screen.mark(look) : null;
+  return m === null ? el : h_flex().min_w(0).gap(4).child(m).child(el);
+}
+
 /**
  * @param {{line: Function}} screen the MakibaScreen (its line())
  * @param {object} prs readPullRequests()'s result
@@ -38,7 +45,7 @@ export function renderPullRequests(screen, prs, ui) {
           .justify_between()
           .items_center()
           .child(screen.line(r.left, t.foreground))
-          .child(screen.line(r.words, r.blocked ? t.blocked : t.muted)),
+          .child(marked(screen, r.look, screen.line(r.words, r.blocked ? t.blocked : t.muted), h_flex)),
       )
       .children((r.said || []).map((s) => screen.line(s, t.muted)))
       .children(r.marks.map((m) => screen.line(m, t.blocked)));
@@ -46,7 +53,9 @@ export function renderPullRequests(screen, prs, ui) {
     .gap(4)
     .child(
       div()
-        .font_semibold()
+        .font_family("Geist Mono")
+        .text_xs()
+        .font_weight(600)
         .text_color(prs.headingMark === false ? t.foreground : t.blocked)
         .child(String(prs.heading)),
     )

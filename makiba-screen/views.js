@@ -31,6 +31,8 @@ const NAME_KEYS = Object.freeze({
   pull_requests: "tab.prs",
 });
 
+import { viewMarkLook } from "./look.js";
+
 // The marks the model writes (screen.rs mark()) and their tones.
 const MARK_TONES = Object.freeze({ failed: "failed", needs_you: "needs_you" });
 
@@ -194,7 +196,9 @@ export function toneColor(tone, t) {
  * @returns {{left: {text: string, color: string}, right: {text: string, color: string}|null, heading: boolean}[]}
  */
 export function viewsRows(views, t) {
-  const c = (p) => ({ text: p.text, color: toneColor(p.tone, t) });
+  // Issue #65: the mark's state rides on the piece, not enumerable,
+  // so the pieces compare as before.
+  const c = (p) => Object.defineProperty({ text: p.text, color: toneColor(p.tone, t) }, "look", { value: viewMarkLook(p.tone) });
   if (!views || views.ok !== true) {
     const error = views && typeof views.error === "string" ? views.error : "not read";
     return [{ left: { text: `Views unreadable: ${error}`, color: t.blocked }, right: null, heading: false }];

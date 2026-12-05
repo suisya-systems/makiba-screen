@@ -7,7 +7,8 @@ through the same prefix and machine as `makiba screen model`, then
 `answer`, the entry's id and the answer, nothing else), once, never
 retried; the screen then shows makiba's first line in the foot and reads
 the model once (unless the settings changed while it ran: then nothing is
-shown or read, and the run's result is seen at the next Refresh).
+shown or read; Refresh reads the model with the new settings, and the
+dropped outcome is not shown again).
 
 Measured before it was built (H0, on the host, outside any sandbox, at
 makibad 96cb6fe): through herdr-core's exec (HC_SCOPE set),

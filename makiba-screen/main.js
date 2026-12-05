@@ -108,6 +108,7 @@ import { restartHint } from "./restart.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
 import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
+import { ROW_PIECES, unsaid } from "./row-words.js";
 import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook } from "./look.js";
 import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
 import {
@@ -1442,7 +1443,11 @@ export default class MakibaScreen extends View {
     // each row stays one child (reveal.js indices, Issue #66).
     const marks = r.n === 0 ? all.marks : [];
     if (e.row !== null) {
-      return this.row3(e.row, r.control !== null ? this.control(r.control.id, r.control.label, false) : null, r.why !== null ? [this.line(r.why, t.muted)] : []);
+      const entry = this.state.shownModel.ready.rows[r.n];
+      return this.row3(e.row, r.control !== null ? this.control(r.control.id, r.control.label, false) : null, [
+        ...this.keptWords(e.row, "ready", entry),
+        ...(r.why !== null ? [this.line(r.why, t.muted)] : []),
+      ]);
     }
     const today = v_flex()
       .gap(2)
@@ -1688,6 +1693,13 @@ export default class MakibaScreen extends View {
       .children(extra);
   }
 
+  // The words of today's line of a row's entry that the row does not say
+  // (Issue #89, row-words.js): one muted line under the row, or nothing.
+  keptWords(row, part, entry) {
+    const kept = unsaid(row, ROW_PIECES[part](entry));
+    return kept === null ? [] : [this.line(kept, theme().muted)];
+  }
+
   // A part's heading with its count.
   partHead(h) {
     const t = theme();
@@ -1820,6 +1832,7 @@ export default class MakibaScreen extends View {
         const prRows = got.rows.map((row, i) => {
           const r = prs.rows[i];
           return this.row3(row, null, [
+            ...this.keptWords(row, "pull_requests", m.pull_requests[i]),
             ...diagnostics(r.left, r.words).map((x) => this.line(x, t.blocked)),
             ...(r.said || []).map((x) => this.line(x, t.muted)),
             ...r.marks.map((x) => this.line(x, t.blocked)),
@@ -1846,6 +1859,7 @@ export default class MakibaScreen extends View {
             got.rows.map((row, i) => {
               const r = o.rows[i];
               return this.row3(row, null, [
+                ...this.keptWords(row, "one_off", m.one_off[i]),
                 ...diagnostics(r.text, r.words).map((x) => this.line(x, t.blocked)),
                 ...(r.history !== null ? [this.line(r.history, t.muted)] : []),
                 ...r.marks.map((x) => this.line(x, t.muted)),
@@ -1873,6 +1887,7 @@ export default class MakibaScreen extends View {
               ),
             );
           return this.row3(got.rows[i], null, [
+            ...this.keptWords(got.rows[i], "failures", m.failures.shown[i]),
             ...diagnostics(r.head, r.text).map((x) => this.line(x, t.blocked)),
             ...(r.reason !== null ? [this.line(r.reason, t.muted)] : []),
             ...r.marks.map((x) => this.line(x, t.blocked)),
@@ -1902,6 +1917,7 @@ export default class MakibaScreen extends View {
           if (k < 0) return null;
           return card(v_flex(), t).child(
             this.row3(got.rows[k], this.control(`discuss:${c.id}`, s.cards.words.discuss, false), [
+              ...this.keptWords(got.rows[k], "answers", entries[k]),
               ...diagnostics(c.heading).map((x) => this.line(x, t.blocked)),
               // Issue #74: the question's box as in today's card (boxes.js questionBoxed).
               questionBoxed(c.question)
@@ -1927,7 +1943,11 @@ export default class MakibaScreen extends View {
           const itemEls = r.items.map((it, j) => {
             const e = items[j] || { row: null, mark: null };
             // The reader's mark of an Issue it cannot read stays under the row.
-            if (e.row !== null) return div().pl(16).child(this.row3(e.row, null, it.unreadable ? [this.line(it.text, t.blocked)] : []));
+            if (e.row !== null) {
+              return div()
+                .pl(16)
+                .child(this.row3(e.row, null, [...this.keptWords(e.row, "range_item", m.ranges[k].items[j]), ...(it.unreadable ? [this.line(it.text, t.blocked)] : [])]));
+            }
             return div()
               .pl(16)
               .child(this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground)))
@@ -1940,6 +1960,7 @@ export default class MakibaScreen extends View {
                 got.rows[k],
                 r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null,
                 [
+                  ...this.keptWords(got.rows[k], "range", m.ranges[k]),
                   ...rowTotals(m.ranges[k], got.rows[k]).map((x) => this.line(x, t.muted)),
                   ...diagnostics(r.text).map((x) => this.line(x, t.blocked)),
                 ],
@@ -1962,6 +1983,7 @@ export default class MakibaScreen extends View {
                 .child(div().flex_1().min_w(0).child(this.control(`pick:${x.id}`, this.row3(got.rows[k]), false)))
                 .when(x.change, (el) => el.child(this.control(`change:${x.id}`, x.changeWords, false))),
             )
+            .children(this.keptWords(got.rows[k], "other_range", m.ranges[k]).map((w) => div().pl(12).child(w)))
             .children(rowTotals(m.ranges[k], got.rows[k]).map((w) => div().pl(12).child(this.line(w, t.muted))))
             .children(diagnostics(x.text).map((d) => div().pl(12).child(this.line(d, t.blocked))))
             .when(x.open !== null, (el) => el.child(div().pl(12).child(this.line(x.open.text, x.open.mark ? t.blocked : t.muted))));
@@ -1984,7 +2006,11 @@ export default class MakibaScreen extends View {
         // A secretary's line the screen cannot read is drawn as today, with its error.
         if (!s.view.secretary || s.view.secretary.ok !== true) return null;
         // After a press, today's line (Sent, or what was not sent) stays under the row.
-        return { el: this.row3(e.row, null, this.sent !== null ? [this.todayAs("secretary", () => this.renderSecretaryLine(s.view.secretary))] : []), marks: [] };
+        // Else the words of today's line the row does not say stay under it (Issue #89).
+        return {
+          el: this.row3(e.row, null, this.sent !== null ? [this.todayAs("secretary", () => this.renderSecretaryLine(s.view.secretary))] : this.keptWords(e.row, "secretary", s.model.conv)),
+          marks: [],
+        };
       }
       default:
         return null;

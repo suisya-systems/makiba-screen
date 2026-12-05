@@ -38,9 +38,11 @@ the centre once their entry in the sidebar's views is pressed.
    (ja: "まとめて任せた仕事 #87" and so on). Each line is under its own
    range, never another's.
 7. The secretary's row "Secretary" (ja: "秘書"), in the centre's foot in
-   columns: the muted line **working · terminal secretary** (ja: **窓口 ·
-   端末 secretary**: the label 窓口 is not the row's title, so it is kept). After a press that sends, today's Sent line stands
-   there instead, as before.
+   columns: its detail line **Sent** (ja: **送信済み**), which the fixture's
+   row carries, in small monospace; under it the muted line **working ·
+   terminal secretary** (ja: **窓口 · 端末 secretary**: the label 窓口 is not
+   the row's title, so it is kept). After a press that sends, today's Sent
+   line, in the screen's own words, stands in place of the muted line.
 8. The ready rows show no such line: every fixture row's words (ref, size)
    are in its detail and its also words are null.
 9. In both themes each kept line is in the same quiet grey as a ready

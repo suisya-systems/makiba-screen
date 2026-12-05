@@ -114,7 +114,7 @@ import {
   bandHasRestartRow,
   RESTART_START,
 } from "./restart.js";
-import { ACT_START, actAction, actControls, actReduce, actShownText, answerOffer, answerVector, createActor, readAnswerActs } from "./acts.js";
+import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerOffer, answerVector, createActor, readAnswerActs } from "./acts.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
 import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
@@ -1467,9 +1467,15 @@ export default class MakibaScreen extends View {
   renderAnswers(answers, words) {
     if (this.todayOf !== "answers") return this.drawn("answers", () => this.renderAnswers(answers, words));
     const t = theme();
-    if (!answers.ok) return this.line(`Answers unreadable: ${answers.error}`, t.blocked);
+    // Issue #95: the last answer's outcome, once on top when its card is not drawn.
+    const top = this.actTopLines(answers.ok ? answers.cards : []);
+    if (!answers.ok) {
+      const unreadable = this.line(`Answers unreadable: ${answers.error}`, t.blocked);
+      return top.length === 0 ? unreadable : v_flex().gap(6).children(top).child(unreadable);
+    }
     return v_flex()
       .gap(6)
+      .children(top)
       .children(
         answers.cards.map((c) =>
           v_flex()
@@ -1497,8 +1503,15 @@ export default class MakibaScreen extends View {
   // Under an answer card's question (Issue #95, acts.js actControls): Answer
   // yes and Answer no for the answers the model offers; after one of them,
   // the confirmation in their place (its line, the question, Cancel first,
-  // then Send); while the run is out, a quiet line and no control.
+  // then Send); while the run is out, a quiet line and no control. Under
+  // them, the last answer's outcome when it was this entry's (acts.js
+  // actShownPlace "card"), as in the foot.
   actLines(id, question) {
+    const outcome = this.actState.shown !== null && this.actState.shown.id === id ? [this.renderActLine()] : [];
+    return [...this.actControlLines(id, question), ...outcome];
+  }
+
+  actControlLines(id, question) {
     const t = theme();
     const s = this.state;
     const drawn = actControls(this.actState, id, s.phase === "ok" ? answerOffer(s.acts, id) : null);
@@ -1511,6 +1524,15 @@ export default class MakibaScreen extends View {
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
         : [];
     return [v_flex().gap(2).pt(6).border_t(1).border_color(t.border).child(this.line(drawn.text, t.foreground)).children(q).children(buttons)];
+  }
+
+  // The last answer's outcome on top of the answers part, once, when the
+  // card of the entry answered is not among the cards drawn (acts.js
+  // actShownPlace "top"): a real answer removes the entry at the one read
+  // after, or the project filter hides its card.
+  actTopLines(cards) {
+    const ids = cards.map((c) => c.id);
+    return actShownPlace(this.actState.shown, ids) === "top" ? [this.renderActLine()] : [];
   }
 
   // The last answer's outcome (Issue #95): makiba's first line, quiet on
@@ -2123,7 +2145,8 @@ export default class MakibaScreen extends View {
           );
         });
         if (cards.some((x) => x === null)) return fallback({ marks: ["not in the model: an answer card's entry"] });
-        return { el: list("answers", cards), marks: [] };
+        // Issue #95: the last answer's outcome, once on top when its card is not drawn.
+        return { el: list("answers", [...this.actTopLines(a.cards), ...cards]), marks: [] };
       }
       case "ranges": {
         const o = s.others;

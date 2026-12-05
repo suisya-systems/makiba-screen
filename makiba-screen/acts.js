@@ -178,8 +178,9 @@ export const ACT_START = Object.freeze({
  * - cancel: confirming -> idle;
  * - yes: confirming -> running, with the one command {type: "run", id, args};
  * - done {id, ok, detail}: the run ended: idle; from the same settings, the
- *   outcome is shown and the model is read once: {type: "read"} now, or
- *   when the read already out ends;
+ *   outcome ({ok, detail, id}: id is the answered entry's) is shown and the
+ *   model is read once: {type: "read"} now, or when the read already out
+ *   ends;
  * - read_start / read_end: a read of the model went out / came back;
  * - read {acts}: a read was drawn; a confirmation whose answer the model no
  *   longer offers closes;
@@ -210,7 +211,8 @@ export function actReduce(state, event) {
       if (s.phase !== "running" || event.id !== s.runId) return none;
       const ended = { ...s, phase: "idle", id: null, answer: null, args: null, runId: null, runRevision: null };
       if (s.runRevision !== s.revision) return { state: ended, commands: [] };
-      const shown = { ok: event.ok === true, detail: typeof event.detail === "string" ? event.detail : "" };
+      // The answered entry's id too: the outcome is drawn in its card (#95).
+      const shown = { ok: event.ok === true, detail: typeof event.detail === "string" ? event.detail : "", id: s.id };
       if (s.readOut) return { state: { ...ended, shown, readQueued: true }, commands: [] };
       return { state: { ...ended, shown }, commands: [{ type: "read" }] };
     }
@@ -268,6 +270,20 @@ export function actControls(state, id, offer) {
     text: null,
     controls: ANSWERS.filter((a) => offer[a] === true).map((a) => ({ id: `answer-${a}:${id}`, words: ACT_WORDS[a] })),
   };
+}
+
+/**
+ * Where the answers part draws the last outcome, besides the foot: "card"
+ * in the card of the entry answered, when that card is drawn; "top" once
+ * at the top of the part when it is not (a real answer removes the entry at
+ * the one read after, or the filter hides its card); null with no outcome.
+ * @param {object|null} shown the act memory's outcome
+ * @param {number[]} drawnIds the ids of the answer cards drawn
+ * @returns {"card"|"top"|null}
+ */
+export function actShownPlace(shown, drawnIds) {
+  if (!shown || typeof shown !== "object") return null;
+  return Array.isArray(drawnIds) && drawnIds.includes(shown.id) ? "card" : "top";
 }
 
 /** The outcome line of the last run, or null. */

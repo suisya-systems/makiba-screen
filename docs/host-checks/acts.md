@@ -5,10 +5,15 @@ only the person's press of "Send yes" or "Send no" in the confirmation that
 opens in the card runs `makiba answer <id> yes|no` (the makiba program
 through the same prefix and machine as `makiba screen model`, then
 `answer`, the entry's id and the answer, nothing else), once, never
-retried; the screen then shows makiba's first line in the foot and reads
-the model once (unless the settings changed while it ran: then nothing is
-shown or read; Refresh reads the model with the new settings, and the
-dropped outcome is not shown again).
+retried; the screen then reads the model once and shows makiba's first
+line ("Answer: …" in the quiet colour, "Answer failed: …" in the blocked
+colour) in the answered card, under its buttons, and in the foot under the
+secretary's line. When the card is no longer drawn after that read (a real
+answer removes the entry), the line stands once at the top of the answers
+part instead. It stays through Refresh and goes at the next Answer press
+(unless the settings changed while it ran: then nothing is shown or read;
+Refresh reads the model with the new settings, and the dropped outcome is
+not shown again).
 
 Measured before it was built (H0, on the host, outside any sandbox, at
 makibad 96cb6fe): through herdr-core's exec (HC_SCOPE set),
@@ -16,7 +21,7 @@ makibad 96cb6fe): through herdr-core's exec (HC_SCOPE set),
 999999", the same as in the login shell, and the person's key file was
 readable there. `hc exec --on wsl` is refused by herdr-core ("unknown
 machine wsl": "wsl" is herdr-app's machine name), so herdr-app's own path
-to the **wsl** machine was not measured: check 9 below, a real answer on a
+to the **wsl** machine was not measured: check 10 below, a real answer on a
 real entry, is the last measurement.
 
 For checks 1 to 8, use the stand-in (stand-in.md) with
@@ -48,9 +53,28 @@ and, for check 7, a third one `/abs/path/stand-in-answer-slow` with the
   answer) sleep 70; exit 0 ;;
 ```
 
+and, for check 8, a fourth one `/abs/path/stand-in-answer-leaves`, which
+stops listing entry 307 once it is answered, as makiba does. First make a
+copy of the fixture with no answer entry, from the top of the repository:
+`python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['model']['answers']['entries']=[];json.dump(d,open(sys.argv[2],'w'))" tests/fixtures/model-interface-2-answers-ranges.json /abs/path/answers-none.json`,
+then make the stand-in hold
+
+```
+#!/bin/sh
+case "$1" in
+  answer) echo "answered $2 $3"; touch /abs/path/answered; exit 0 ;;
+  *) if [ -e /abs/path/answered ]; then cat /abs/path/answers-none.json; else cat /abs/path/makiba-screen/tests/fixtures/model-interface-2-answers-ranges.json; fi ;;
+esac
+```
+
+(remove `/abs/path/answered` before the check, to start with entry 307
+listed).
+
 Type the stand-in's absolute path into **makiba program**, leave
-**prefix** empty and pick the **wsl** machine. Check 9 uses the real
-`makiba` program.
+**prefix** empty and pick the **wsl** machine. Check 10 uses the real
+`makiba` program. The foot is the card with the secretary's line: in one
+column above the answer cards, in columns at the bottom of the centre
+column.
 
 1. With `stand-in-answer`, press Refresh, with the window narrow (one
    column). On the card "A question · Stand-in title 2.", under "Stand-in
@@ -71,35 +95,48 @@ Type the stand-in's absolute path into **makiba program**, leave
    and **Send no**, and the bold border is on **Cancel**. Press **Enter**
    again: the confirmation closes and nothing runs (a doubled Enter
    cancels).
-5. Click **Answer yes**, then **Send yes**. For a moment the card reads
-   "Answering entry 307…" with no button, and no other card shows Answer
-   buttons; then the screen reads the model once ("Loading…", then the
-   screen again) and the foot, under the secretary's line, reads "Answer:
-   answered 307 yes" in the quiet colour. The card is still there (the
-   stand-in still prints it), with its two buttons. Pressing **Refresh**
-   keeps the "Answer:" line and runs nothing else; only a new Answer, then
-   Send, runs it again.
-6. With `stand-in-answer-fails`: Answer no, then Send no. The foot reads
+5. In one column, then again in three columns, in a light and a dark
+   theme: click **Answer yes**, then **Send yes**. For a moment the card
+   reads "Answering entry 307…" with no button, and no other card shows
+   Answer buttons; then the screen reads the model once ("Loading…", then
+   the screen again). The card is still there (the stand-in still prints
+   it) with its two buttons, and right under them, in the card, a line
+   reads "Answer: answered 307 yes" in the quiet colour. The foot, under
+   the secretary's line, reads the same. Pressing **Refresh** keeps both
+   lines and runs nothing else. Click **Answer no**: the confirmation
+   opens and the "Answer:" lines are gone; click **Cancel**. Only a new
+   Answer, then Send, runs it again.
+6. With `stand-in-answer-fails`: Answer no, then Send no. The two buttons
+   are back on the card, and under them, in the card, a line reads
    "Answer failed: makiba: not_found: no pending entry 307" in the blocked
-   colour, and the two buttons are back on the card. Nothing runs again by
-   itself (wait a minute: the line stays the same and no new "Answering
-   entry 307…" appears).
+   colour; the foot reads the same. Nothing runs again by itself (wait a
+   minute: the line stays the same and no new "Answering entry 307…"
+   appears).
 7. With `stand-in-answer-slow`: Answer yes, then Send yes. "Answering entry
-   307…" stays and no Answer button is drawn; pressing Refresh meanwhile
-   reads the model and still shows "Answering entry 307…". After about
-   60 s the foot reads "Answer failed: the run did not complete: …" and the
-   buttons are back; it is not run a second time.
-8. Make a copy of the fixture whose yes line is not the command alone, from
+   307…" stays in the card and no Answer button is drawn; pressing Refresh
+   meanwhile reads the model and still shows "Answering entry 307…". After
+   about 60 s the buttons are back and, under them in the card and in the
+   foot, a line reads "Answer failed: the run did not complete: …" in the
+   blocked colour; it is not run a second time.
+8. With `stand-in-answer-leaves` (and no `/abs/path/answered` file), in one
+   column and in three columns: Answer yes, then Send yes. After the one
+   read the card "A question · Stand-in title 2." is gone, and at the top of
+   the answers part (in columns: the top of the centre column), where the
+   card stood, one line reads "Answer: answered 307 yes" in the quiet
+   colour; the foot reads the same. Pressing **Refresh** keeps it. Remove
+   `/abs/path/answered` before the next check.
+9. Make a copy of the fixture whose yes line is not the command alone, from
    the top of the repository:
    `sed 's/makiba answer 307 yes/makiba answer 307 yes --note x/' tests/fixtures/model-interface-2-answers-ranges.json > /abs/path/answers-bad-line.json`,
    and point the stand-in's `cat` line at that copy. Press Refresh: the card
    shows **Answer no** only, no **Answer yes**.
-9. With the real `makiba` program on the **wsl** machine, on a pending
-   entry you mean to answer (one the secretary escalated to you, shown as
-   an answer card): Answer yes (or no), read the confirmation's line and
-   question, then Send. Within a few seconds the foot reads "Answer: "
-   followed by makiba's own first line, not a refusal naming HC_SCOPE or
-   "denied: no valid key", and after the one read the card is gone (the
-   entry is answered). If the foot reads "Answer failed: " with a
-   refusal, nothing was answered: answer it in your login shell instead and
-   report the line.
+10. With the real `makiba` program on the **wsl** machine, on a pending
+    entry you mean to answer (one the secretary escalated to you, shown as
+    an answer card): Answer yes (or no), read the confirmation's line and
+    question, then Send. Within a few seconds the card is gone (the entry
+    is answered) and, where it stood at the top of the answers part, a
+    line reads "Answer: " followed by makiba's own first line, not a
+    refusal naming HC_SCOPE or "denied: no valid key"; the foot reads the
+    same. If it reads "Answer failed: " with a refusal, the card stays with
+    that line under its buttons and nothing was answered: answer it in your
+    login shell instead and report the line.

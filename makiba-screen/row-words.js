@@ -8,9 +8,11 @@
 // Plain JavaScript with no herdr-app import, so it runs under node (see
 // tests/row-words.test.js).
 
-// The marks the readers write ("not in the model: …", "unreadable: …");
-// main.js keeps them under the row already (its diagnostics()).
-const DIAGNOSTIC = /not in the model|unreadable|not readable/;
+// A text in the form of a reader's mark ("not in the model: …",
+// "unreadable: …", "not readable: …"): never a kept word. Only the start
+// is matched, so model words that merely contain such a phrase ("Also
+// fixes unreadable output") are kept.
+const MARK = /^(not in the model|unreadable|not readable):/;
 
 function isObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -61,18 +63,23 @@ export const ROW_PIECES = Object.freeze({
 /**
  * The pieces a row does not already say, joined with " · ", or null when
  * none is left. A piece is said by the row when it is its title, one
- * " · " piece of its detail, or its state words ignoring case; a piece that
- * is not text, or is a reader's mark, is never kept.
+ * " · " piece of its detail, its state words ignoring case, or one " · "
+ * piece of a line already drawn under the row (`drawn`: main.js keeps a
+ * line of today's text that holds a reader's mark whole, its diagnostics());
+ * a piece that is not text, or is in the form of a reader's mark, is never kept.
  * @param {{title: string, detail: string|null, stateWords: string|null}} row
  * @param {unknown[]} pieces
+ * @param {string[]} [drawn]
  * @returns {string|null}
  */
-export function unsaid(row, pieces) {
+export function unsaid(row, pieces, drawn = []) {
   if (!isObject(row) || !Array.isArray(pieces)) return null;
   const detail = isText(row.detail) ? row.detail.split(" · ") : [];
+  const already = Array.isArray(drawn) ? drawn.filter(isText).flatMap((l) => l.split(" · ")) : [];
   const tag = isText(row.stateWords) ? row.stateWords.toLowerCase() : null;
   const kept = pieces.filter(
-    (p) => isText(p) && !DIAGNOSTIC.test(p) && p !== row.title && !detail.includes(p) && !(tag !== null && p.toLowerCase() === tag),
+    (p) =>
+      isText(p) && !MARK.test(p) && p !== row.title && !detail.includes(p) && !already.includes(p) && !(tag !== null && p.toLowerCase() === tag),
   );
   return kept.length > 0 ? kept.join(" · ") : null;
 }

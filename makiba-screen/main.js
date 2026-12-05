@@ -1869,9 +1869,13 @@ export default class MakibaScreen extends View {
           .flex_wrap()
           .children(
             tiles.map((x) => {
-              if (!x.ok) return card(v_flex(), t).min_w(160).child(this.line(x.mark, t.blocked));
+              // Issue #85: each tile starts at its own width (at least 160 px),
+              // so the row wraps where it did, and the tiles of a row share
+              // the width left over equally (flex_auto), filling the row.
+              if (!x.ok) return card(v_flex(), t).flex_auto().min_w(160).child(this.line(x.mark, t.blocked));
               const look = tagLook(x.key);
               return card(v_flex(), t)
+                .flex_auto()
                 .min_w(160)
                 .gap(4)
                 .child(

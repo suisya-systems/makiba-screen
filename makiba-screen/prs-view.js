@@ -13,9 +13,13 @@
 // said lines (merge state, merge order, "also under"; Issue #44) muted, and
 // its marks of what the model does not word, in the blocked colour. With no
 // row, the sentence for an empty list. The heading and that sentence are in
-// the blocked colour only while they are marks. No control: the band adds
-// no key stop.
+// the blocked colour only while they are marks. Each row's one control is
+// "Open on GitHub" (Issue #109, pr-open.js), drawn through screen.control
+// when the screen has one (the stand-in screens of the band's tests do
+// not); a row whose repo or pr cannot be used has no control and draws its
+// "Not opened: ..." lines in the blocked colour.
 import { NOT_IN } from "./prs.js";
+import { PR_OPEN_WORDS } from "./pr-open.js";
 import { prRowsBoxed } from "./boxes.js";
 
 // Issue #65: the state's mark before the words, when the screen
@@ -36,6 +40,9 @@ export function renderPullRequests(screen, prs, ui) {
     const error = prs && typeof prs.error === "string" ? prs.error : "no reading";
     return screen.line(`${NOT_IN}pull_requests · ${error}`, t.blocked);
   }
+  const controls = typeof screen.control === "function";
+  const open = (r) => (controls && r.open && r.open.ok === true ? [screen.control(r.open.id, PR_OPEN_WORDS.open, false)] : []);
+  const notOpened = (r) => (controls && r.open && r.open.ok === false ? r.open.why : []);
   const row = (r) =>
     v_flex()
       .gap(2)
@@ -45,10 +52,12 @@ export function renderPullRequests(screen, prs, ui) {
           .justify_between()
           .items_center()
           .child(screen.line(r.left, t.foreground))
-          .child(marked(screen, r.look, screen.line(r.words, r.blocked ? t.blocked : t.muted), h_flex)),
+          .child(marked(screen, r.look, screen.line(r.words, r.blocked ? t.blocked : t.muted), h_flex))
+          .children(open(r)),
       )
       .children((r.said || []).map((s) => screen.line(s, t.muted)))
-      .children(r.marks.map((m) => screen.line(m, t.blocked)));
+      .children(r.marks.map((m) => screen.line(m, t.blocked)))
+      .children(notOpened(r).map((m) => screen.line(m, t.blocked)));
   return v_flex()
     .gap(4)
     .child(

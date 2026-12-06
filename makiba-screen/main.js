@@ -154,7 +154,7 @@ import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries,
 import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
 import { ROW_PIECES, unsaid } from "./row-words.js";
-import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint } from "./look.js";
+import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint, fieldPaint } from "./look.js";
 import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
 import {
   FILTER_START,
@@ -361,11 +361,13 @@ export default class MakibaScreen extends View {
     // the root takes the keyboard back only from it, never from a settings
     // field the person is typing in.
     this.rangeHasKeys = false;
-    this.rangeInput.on("focus", () => {
+    this.rangeInput.on("focus", (_e, cx) => {
       this.rangeHasKeys = true;
+      cx.notify();
     });
-    this.rangeInput.on("blur", () => {
+    this.rangeInput.on("blur", (_e, cx) => {
       this.rangeHasKeys = false;
+      cx.notify();
     });
     // The one merge approver (Issue #103, merge-approve.js): `makiba screen
     // confirm`, then `makiba merge approve <id> --yes`, run only from
@@ -374,11 +376,13 @@ export default class MakibaScreen extends View {
     this.mergeApprover = createMergeApprover({ exec });
     this.mergeInput = InputState.new({ placeholder: "" });
     this.mergeHasKeys = false;
-    this.mergeInput.on("focus", () => {
+    this.mergeInput.on("focus", (_e, cx) => {
       this.mergeHasKeys = true;
+      cx.notify();
     });
-    this.mergeInput.on("blur", () => {
+    this.mergeInput.on("blur", (_e, cx) => {
       this.mergeHasKeys = false;
+      cx.notify();
     });
     // The answer's optional note (Issue #100, answer-note.js): its field, the
     // text in it, whether it holds the keyboard, and the note kept of an
@@ -391,11 +395,13 @@ export default class MakibaScreen extends View {
       this.noteText = String(this.noteInput.value() ?? "");
       cx.notify();
     });
-    this.noteInput.on("focus", () => {
+    this.noteInput.on("focus", (_e, cx) => {
       this.noteHasKeys = true;
+      cx.notify();
     });
-    this.noteInput.on("blur", () => {
+    this.noteInput.on("blur", (_e, cx) => {
       this.noteHasKeys = false;
+      cx.notify();
     });
     // The Task history view (Issue #70): the read of one task's history, run
     // only from historyEvent, and the view's own state (history.js).
@@ -1403,6 +1409,29 @@ export default class MakibaScreen extends View {
       .on_click((_e, cx) => onClick(cx));
   }
 
+  // A text field of a confirmation (look.js fieldPaint): herdr-app's Input
+  // is unstyled, so the box around it is drawn here, across the whole width;
+  // a click anywhere in the box gives the field the keyboard.
+  field(id, state, focused) {
+    const paint = fieldPaint(theme(), focused);
+    return div()
+      .id(id)
+      .w_full()
+      .min_w(0)
+      .min_h(32)
+      .px(paint.px)
+      .py(paint.py)
+      .rounded(6)
+      .border(paint.border)
+      .border_color(paint.borderColor)
+      .bg(paint.bg)
+      .cursor_text()
+      .child(Input.new(state))
+      .on_click(() => {
+        if (!focused) state.focus();
+      });
+  }
+
   label(text) {
     return div().text_color(theme().muted).text_size(12).child(text);
   }
@@ -2047,7 +2076,7 @@ export default class MakibaScreen extends View {
         .child(field(d.warnings))
         .children(approval)
         .child(this.line(d.typeWords, t.foreground))
-        .child(Input.new(this.mergeInput))
+        .child(this.field("field-merge", this.mergeInput, this.mergeHasKeys))
         .when(d.note !== null, (el) => el.child(this.line(d.note.text, d.note.tone === "blocked" ? t.blocked : t.muted)))
         .child(h_flex().gap(4).items_center().flex_wrap().children(d.controls.map((c) => this.control(c.id, c.words, false)))),
     ];
@@ -2135,7 +2164,7 @@ export default class MakibaScreen extends View {
     const l = noteLine(readNote(this.noteText));
     return [
       this.line(NOTE_WORDS.label, t.foreground),
-      Input.new(this.noteInput),
+      this.field("field-note", this.noteInput, this.noteHasKeys),
       ...(l === null ? [] : [this.line(l.text, l.refused ? t.blocked : t.muted)]),
     ];
   }
@@ -2242,7 +2271,7 @@ export default class MakibaScreen extends View {
           .when(!d.boxed, (el) => el.children(starts))
           .children(d.after.map((l) => this.line(l.text, tone(l.tone))))
           .child(this.line(d.typeWords, t.foreground))
-          .child(Input.new(this.rangeInput))
+          .child(this.field("field-range", this.rangeInput, this.rangeHasKeys))
           .when(d.note !== null, (el) => el.child(this.line(d.note.text, tone(d.note.tone))))
           .child(h_flex().gap(4).items_center().flex_wrap().children(d.controls.map((c) => this.control(c.id, c.words, false)))),
       );

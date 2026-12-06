@@ -131,6 +131,19 @@ export function buttonPaint(t, look, selected = false, cursor = false) {
   return { px: 8, border: cursor ? 2 : 1, borderColor: cursor ? t.foreground : t.border, bg: selected ? t.selected ?? t.hover : ground, text: t.foreground, hover: "bg" };
 }
 
+/**
+ * A text field's look in a theme (screenTheme), Issue #100's host check:
+ * herdr-app's Input draws no frame of its own, so an empty field showed
+ * nothing. A grey border, on a ground a step off the card's; while the field
+ * holds the keyboard, the border is the ink and bolder, as a button's under
+ * the keys' cursor. The padding gives up what the border takes, so the box
+ * keeps its size.
+ */
+export function fieldPaint(t, focused = false) {
+  const border = focused ? 2 : 1;
+  return { px: 9 - border, py: 6 - border, border, borderColor: focused ? t.foreground : t.muted, bg: t.hover };
+}
+
 // The screen's ground (Issue #65, the owner's review of the
 // first screenshots): one clear step darker than the cards (theme
 // `background`) in both themes. herdr-app's `canvas` in paper is nearly

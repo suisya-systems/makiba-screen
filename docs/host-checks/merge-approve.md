@@ -208,3 +208,9 @@ column.
     through a Refresh and a re-read. After check 7, "Approve failed: …"
     stays through a Refresh and a re-read; a press of **Approve exactly
     this** removes it.
+14. The id field looks like a field (Issue #100). Click a merge card's
+    **Approve exactly this**: under the line that says what to type is a
+    box across the confirmation with rounded corners and a bold border in
+    the text's colour, since the keyboard is in it. Press **Tab**: the
+    border is thin and grey. Click anywhere in the box: it is bold again.
+    Click **Cancel**. Look in a dark and in a light theme.

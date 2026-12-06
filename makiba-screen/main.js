@@ -1975,7 +1975,8 @@ export default class MakibaScreen extends View {
   // The selected range's card below its open-tasks line (Issue #106,
   // range-card.js): its open tasks (ranges[].active), then one control per
   // group of the model's other Issues, "<words> · <count>", whose Issues are
-  // drawn in place, indented, while it is open; then the card's marks.
+  // drawn in place, indented, while it is open; then any Issue in no
+  // readable group, one line each; then the card's marks.
   // There is no "N more": every Issue is in a group. `entry(it, pad)` draws
   // one task or Issue at a left padding. Built in drawn order.
   rangeCardLines(card, entry) {
@@ -1987,6 +1988,8 @@ export default class MakibaScreen extends View {
       out.push(div().pl(12).child(h_flex().child(this.control(g.id, g.text, open))));
       if (open) for (const it of g.items) out.push(entry(it, 28));
     }
+    // Issues in no readable group: one line each, never hidden.
+    for (const it of Array.isArray(card.loose) ? card.loose : []) out.push(entry(it, 12));
     for (const m of card.marks) out.push(this.line(m, t.blocked));
     return out;
   }

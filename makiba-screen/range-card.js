@@ -79,8 +79,10 @@ function readGroup(x, where) {
  *   groups: {id: string, key: string, words: string, count: number, text: string,
  *            items: {ref: string|null, title: string|null, words: string|null, text: string, unreadable: boolean,
  *                    place: string|null, issue: number, itemIndex: number}[]}[],
+ *   loose: (the same shape as a group's items)[],
  *   marks: string[]}}
  *   itemIndex: the entry's index in g.items (its row in the rows layout), or -1.
+ *   loose: the Issues of g.items in no readable group and not open tasks.
  */
 export function readRangeCard(g) {
   const r = isPlainObject(g) ? g : {};
@@ -171,12 +173,14 @@ export function readRangeCard(g) {
   if (openSum !== null && Array.isArray(r.active) && r.active.length !== openSum) {
     mark(`active lists ${r.active.length}, groups.open counts ${openSum}`);
   }
-  if (read.length > 0 || isPlainObject(r.groups)) {
-    const loose = items
-      .map((e, k) => ({ n: issueOf(e), k }))
-      .filter(({ n }) => n === null || (!grouped.has(n) && !listed.has(n)))
-      .map(({ k }) => readItem(items[k], k).ref ?? `item ${k + 1}`);
-    if (loose.length > 0) mark(`in no group: ${loose.join(", ")}`);
-  }
-  return { active, groups, marks };
+  // The Issues in no readable group and not an open task (a group the
+  // screen cannot read, no groups at all, an Issue the model put nowhere):
+  // drawn one line each under the groups, and named in a mark, so that no
+  // Issue read is hidden.
+  const loose = items
+    .map((e, k) => ({ n: issueOf(e), k }))
+    .filter(({ n }) => n === null || (!grouped.has(n) && !listed.has(n)))
+    .map(({ n, k }) => ({ ...readItem(items[k], k), issue: n, itemIndex: k }));
+  if (loose.length > 0) mark(`in no group: ${loose.map((it) => it.ref ?? `item ${it.itemIndex + 1}`).join(", ")}`);
+  return { active, groups, loose, marks };
 }

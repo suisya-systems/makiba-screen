@@ -31,7 +31,7 @@ export function isNoteText(text) {
 export function readNote(raw) {
   // Only spaces are taken off the ends: a line break is refused, not dropped.
   const text = typeof raw === "string" ? raw.replace(/^\p{Zs}+|\p{Zs}+$/gu, "") : "";
-  if (text.trim() === "") return { kind: "none" };
+  if (text === "") return { kind: "none" };
   return isNoteText(text) ? { kind: "note", text } : { kind: "refused" };
 }
 

@@ -32,6 +32,8 @@ const TEXT = new Set([
 const TIME = new Set(["since", "approved_at", "scanned_at", "occurred_at"]);
 const FIXED = { name: "secretary" };
 const PLACEHOLDER_TIME = "2026-01-01T00:00:00.000Z";
+// Issue #97: a merge entry's head (a commit id of the person's repository).
+const PLACEHOLDER_HEAD = "0000000000000000000000000000000000000000";
 const REF = /^(?:([^/#\s]+)\/)?([^/#\s]+)#([0-9]+)$/;
 
 // The rule for the string at `path` (object keys from the root; array
@@ -49,6 +51,16 @@ function rule(path) {
   // Issue #65: a sidebar line's name (makiba#1262) names a project or a
   // range in the person's words: replaced as free text.
   if (key === "name" && path[path.length - 2] === "line") return "text";
+  // Issue #97: a pending merge (model.merges, makiba#1414): its head is a
+  // commit id (one placeholder), its method, verdict and confirm act are
+  // enums, its warnings and approval text are free text, and the approve
+  // control's confirm id is the entry's number as a string.
+  if (path.includes("merges")) {
+    if (key === "head") return "head";
+    if (key === "method" || key === "verdict" || key === "act") return "enum";
+    if (key === "warnings" || key === "approval") return "text";
+    if (key === "id" && path[path.length - 2] === "confirm") return "digits";
+  }
   if (ENUM.has(key)) return "enum";
   if (Object.hasOwn(FIXED, key)) return "fixed";
   if (NAME.has(key)) return "name";
@@ -121,6 +133,10 @@ export function scrub(answer) {
       case "name": case "person": case "task": case "title": case "text":
         return put(r, value);
       case "time": return PLACEHOLDER_TIME;
+      case "head": return PLACEHOLDER_HEAD;
+      case "digits":
+        if (!/^[0-9]+$/.test(value)) throw new Error(`scrub: ${where(path)}: not a number`);
+        return value;
       case "repo": {
         const i = value.indexOf("/");
         if (i <= 0 || i !== value.lastIndexOf("/")) throw new Error(`scrub: ${where(path)}: not OWNER/NAME`);

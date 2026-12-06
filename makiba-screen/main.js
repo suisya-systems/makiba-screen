@@ -828,6 +828,8 @@ export default class MakibaScreen extends View {
     s.oneOff = parts.oneOff;
     s.prs = parts.prs;
     s.others = parts.others;
+    // The pending merges (Issue #97, merges.js), filtered as the answers.
+    s.merges = parts.merges;
     s.unfiltered = parts.unfiltered;
     s.shownModel = parts.model;
     s.slug = parts.slug;
@@ -1007,6 +1009,8 @@ export default class MakibaScreen extends View {
         OWN_BOXES,
       )
       .child(this.renderAnswers(s.cards.answers, s.cards.words), OWN_BOXES)
+      // Issue #97: the pending merges' cards, after the answer cards.
+      .when(this.mergeCards().length > 0, (el) => el.child(v_flex().gap(6).children(this.mergeCards()), OWN_BOXES))
       .child(this.renderRanges(s.others))
       .child(this.renderReady(s.ready))
       .child(renderOneOff(s.oneOff))
@@ -1037,7 +1041,10 @@ export default class MakibaScreen extends View {
     const ui = { div, v_flex, h_flex, theme: t };
     // Issue #65 (widened): a part whose entries carry the proposed row
     // fields is drawn in the three-layer structure; otherwise as before.
-    return this.drawn(name, () => this.todayPart(name));
+    const el = this.drawn(name, () => this.todayPart(name));
+    // Issue #97: the pending merges' cards, after the answer cards.
+    const merges = name === "answers" ? this.mergeCards() : [];
+    return merges.length === 0 ? el : v_flex().gap(6).child(el).children(merges);
   }
 
   // A part in rows when the model sends them for every entry
@@ -1461,6 +1468,37 @@ export default class MakibaScreen extends View {
     const line = this.renderSendLine(words);
     if (!sendBoxed([sendShownText(shown, words), sendDetailText(shown)])) return line;
     return v_flex().id("send-box").h(96).overflow_y_scrollbar().child(line);
+  }
+
+  // The pending merges' cards (Issue #97, merges.js readMerges), drawn after
+  // the answer cards: the model's row (or the pull request as the heading),
+  // OWNER/NAME#N · method (what the row does not say), the gate's reason,
+  // each warning in the blocked colour, each mark, and the model's
+  // "Approve exactly this" as a label that presses nothing (the act is
+  // Issue #103). An unreadable list is one line.
+  mergeCards() {
+    const t = theme();
+    const s = this.state;
+    const m = s.phase === "ok" ? s.merges : null;
+    if (!m) return [];
+    if (!m.ok) return [this.line(m.error, t.blocked)];
+    return m.cards.map((c) => {
+      const label =
+        c.approve === null ? null : div().flex_none().px(8).py(2).rounded_full().border(1).border_color(t.border).text_xs().text_color(t.muted).child(c.approve);
+      const lines = [
+        ...(c.rowMark !== null ? [this.line(c.rowMark, t.blocked)] : []),
+        ...(c.line !== null ? [this.line(c.line, t.foreground)] : []),
+        ...(c.reason !== null ? [this.line(c.reason, t.muted)] : []),
+        ...c.warnings.map((w) => this.line(w, t.blocked)),
+        ...c.marks.map((x) => this.line(x, t.blocked)),
+      ];
+      if (c.row !== null) return card(v_flex(), t).child(this.row3(c.row, label, lines));
+      return card(v_flex(), t)
+        .gap(4)
+        .when(c.heading !== null, (el) => el.child(this.marked("needs_you", div().font_semibold().child(c.heading))))
+        .children(lines)
+        .when(label !== null, (el) => el.child(h_flex().gap(4).child(label)));
+    });
   }
 
   // The answer cards: heading, question (a long one scrolls in its box), the

@@ -1,0 +1,105 @@
+{
+  "interface": 2,
+  "model": {
+    "merges": [
+      {
+        "row": {
+          "title": "example-org/loom-3#1217",
+          "detail": "loom-3 · t3",
+          "state": "needs_you",
+          "state_words": "Needs you",
+          "age_words": "3 min",
+          "bar": null
+        },
+        "id": 512,
+        "task_id": "t3",
+        "project": "loom-3",
+        "repo": "example-org/loom-3",
+        "pr": 1217,
+        "head": "0000000000000000000000000000000000000000",
+        "method": "squash",
+        "verdict": "warn",
+        "reason": "Gate: Text 21",
+        "warnings": ["Text 22", "Text 23"],
+        "approval": null,
+        "age_s": 180,
+        "approve": {
+          "key": "range.approve",
+          "words": "Approve exactly this",
+          "line": null,
+          "confirm": { "act": "merge_approve", "id": "512", "type_words": "Type 512 to confirm" }
+        }
+      },
+      {
+        "row": {
+          "title": "example-org/loom-2#1219",
+          "detail": "loom-2 · t4",
+          "state": "needs_you",
+          "state_words": "Needs you",
+          "age_words": "2 min",
+          "bar": null
+        },
+        "id": 513,
+        "task_id": "t4",
+        "project": "loom-2",
+        "repo": "example-org/loom-2",
+        "pr": 1219,
+        "head": "0000000000000000000000000000000000000000",
+        "method": "merge",
+        "verdict": "pass",
+        "reason": "Gate: Text 24",
+        "warnings": [],
+        "approval": "Approval to sign: Text 25",
+        "age_s": 120,
+        "approve": {
+          "key": "range.approve",
+          "words": "Approve exactly this",
+          "line": null,
+          "confirm": { "act": "merge_approve", "id": "513", "type_words": "Type 513 to confirm" }
+        }
+      },
+      {
+        "id": 514,
+        "task_id": "t5",
+        "project": "loom-3",
+        "repo": "example-org/loom-3",
+        "pr": 1220,
+        "head": "0000000000000000000000000000000000000000",
+        "method": "rebase",
+        "verdict": null,
+        "reason": null,
+        "warnings": [],
+        "approval": null,
+        "age_s": 60,
+        "approve": {
+          "key": "act.other",
+          "words": "Approve exactly this",
+          "line": null,
+          "confirm": { "act": "merge_approve", "id": "514", "type_words": "Type 514 to confirm" }
+        }
+      },
+      {
+        "row": {
+          "title": null,
+          "detail": null,
+          "state": "needs_you",
+          "state_words": "Needs you",
+          "age_words": "1 min",
+          "bar": null
+        },
+        "id": 515,
+        "task_id": null,
+        "project": null,
+        "repo": null,
+        "pr": 0,
+        "head": null,
+        "method": null,
+        "verdict": null,
+        "reason": "Gate: Text 26",
+        "warnings": ["Text 27", 7],
+        "approval": null,
+        "age_s": 30
+      }
+    ]
+  }
+}

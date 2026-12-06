@@ -33,6 +33,7 @@ import { readPullRequests } from "./prs.js";
 import { readRangeBand } from "./others.js";
 import { pickedModel } from "./range-pick.js";
 import { readProjects, projectsLines, sendsTotalWords } from "./projects.js";
+import { readMerges } from "./merges.js";
 
 /** No filter: every repository. */
 export const FILTER_START = Object.freeze({ slug: null });
@@ -254,6 +255,8 @@ export function filterModel(model, slug) {
   }
   if (Array.isArray(model.pull_requests)) m.pull_requests = model.pull_requests.filter(keepMany(slug, "projects"));
   if (Array.isArray(model.one_off)) m.one_off = model.one_off.filter(one);
+  // The pending merges (Issue #97): one project each, rule K.
+  if (Array.isArray(model.merges)) m.merges = model.merges.filter(one);
   return { model: m, unfiltered };
 }
 
@@ -274,7 +277,7 @@ export function wholeOrgLabel(model) {
  * model's own selected range), then the filter, then every reader on the
  * copy. Under a filter, ready's not-listed words carry the whole-org label.
  * @returns {{cards: object, ready: object, oneOff: object, prs: object, others: object,
- *   unfiltered: string[], model: object, slug: string|null}}
+ *   merges: object, unfiltered: string[], model: object, slug: string|null}}
  */
 export function shownParts(model, { slug = null, pickId = null, pickPrev = null } = {}) {
   const picked = pickedModel(model, pickId, pickPrev);
@@ -292,6 +295,7 @@ export function shownParts(model, { slug = null, pickId = null, pickPrev = null 
     oneOff: readOneOff(shown),
     prs: readPullRequests(shown),
     others: readRangeBand(shown, cards.ranges),
+    merges: readMerges(shown),
     unfiltered,
     model: shown,
     slug: active,

@@ -16,6 +16,7 @@
 // Where the model carries no word for these controls, each is shown by its
 // record name, as the panel shows conv.open (makiba screen.md 11).
 import { readFailures } from "./failures.js";
+import { readItem, readRangeCard } from "./range-card.js";
 
 /** The model parts this module draws (frame.js draws band and conv). */
 export const DRAWN_PARTS = Object.freeze(["answers", "ranges"]);
@@ -72,24 +73,12 @@ export function readAnswers(model) {
   return { ok: true, cards, withSecretary: isCount(a.with_secretary) ? a.with_secretary : null };
 }
 
-/** How many Issues a range row shows before "N more" (Issue #16). */
+/**
+ * How many Issues readRanges keeps in a row's `items` before `more` (Issue
+ * #16). Since Issue #106 the card draws neither: it draws the open tasks and
+ * the model's groups (range-card.js, the row's `card`).
+ */
 export const RANGE_ITEMS_SHOWN = 5;
-
-// One Issue of a range: ref · title · words as the model gives them, or,
-// when one of the three is not text, a mark that names what is missing
-// (its ref when that is readable, else its place in the list), so one
-// unreadable Issue never hides the range or the other Issues.
-function readItem(it, k) {
-  const fields = isPlainObject(it) ? it : {};
-  const missing = ["ref", "title", "words"].filter((f) => typeof fields[f] !== "string");
-  if (missing.length === 0) {
-    const place = typeof it.place === "string" ? it.place : null;
-    return { ref: it.ref, title: it.title, words: it.words, text: [it.ref, it.title, it.words].join(" · "), unreadable: false, place };
-  }
-  const ref = typeof fields.ref === "string" ? fields.ref : null;
-  const name = ref ?? `item ${k + 1}`;
-  return { ref, title: null, words: null, text: `${name} · unreadable: no ${missing.join(", ")}`, unreadable: true, place: null };
-}
 
 // The Issues of one range (g.items, in the model's order): the first few,
 // and how many are left.
@@ -121,7 +110,7 @@ export function totalWordsOf(g) {
  *     changeWords: string,
  *     project: string, items: {ref: string|null, title: string|null, words: string|null, text: string,
  *     unreadable: boolean}[], more: number,
- *     moreWords: string|null}[]}
+ *     moreWords: string|null, card: object}[]}  (card: range-card.js readRangeCard)
  *   | {ok: false, error: string}}
  */
 export function readRanges(model) {
@@ -165,6 +154,8 @@ export function readRanges(model) {
       items: issues.items,
       more: issues.more,
       moreWords: issues.moreWords,
+      // Issue #106: what the card draws below its open-tasks line.
+      card: readRangeCard(g),
     });
   }
   return { ok: true, rows };

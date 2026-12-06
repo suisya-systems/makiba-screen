@@ -147,6 +147,7 @@ import {
   mergeOffer,
   mergeShownPlace,
   mergeShownText,
+  mergeTypedWords,
   readMergeApprovals,
 } from "./merge-approve.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
@@ -249,6 +250,10 @@ function machineList() {
 
 // Issue #65: herdr-app ships Geist Mono (AGENTS.md, fonts).
 const MONO = "Geist Mono";
+// A monospace line drawn character by character (Issue #136): the least width of a
+// character's cell, and the gap between two words, two cells.
+const CELL_PX = 9;
+const GAP_WORDS = 2 * CELL_PX;
 
 // Round 3 spacing: between cards and columns, and between the items
 // inside a card (the left column's entries among them).
@@ -379,6 +384,8 @@ export default class MakibaScreen extends View {
     this.mergeInput.on("blur", () => {
       this.mergeHasKeys = false;
     });
+    // Issue #136: typing redraws, so the line the id runs comes and goes; it runs nothing.
+    this.mergeInput.on("change", (_e, cx) => cx.notify());
     // The Task history view (Issue #70): the read of one task's history, run
     // only from historyEvent, and the view's own state (history.js).
     this.historyReader = createHistoryReader({ exec, settings: () => this.runSettings });
@@ -1966,8 +1973,9 @@ export default class MakibaScreen extends View {
   // mergeApproveDraw): the line while the check or the run is out, or the
   // confirmation (its first line, the pull request, the full head, the
   // method, the gate's verdict and reason, every warning, the approval text
-  // in a box that scrolls when long, the type words, the id field, a
-  // refused check's line, Cancel and Send approval).
+  // in a box that scrolls when long, the type words, the id field, the line
+  // it runs while the field holds exactly the id (Issue #136), a refused
+  // check's line, Cancel and Send approval).
   mergeActLines(id, d) {
     const t = theme();
     if (d === null || d.kind === "button") return [];
@@ -1982,6 +1990,7 @@ export default class MakibaScreen extends View {
       d.approval === null
         ? []
         : [questionBoxed(d.approval) ? div().id(`merge-approval-${id}`).h(96).overflow_y_scrollbar().child(this.line(d.approval, t.foreground)) : this.line(d.approval, t.foreground)];
+    const runs = mergeTypedWords(id, this.mergeInput.value());
     return [
       v_flex()
         .gap(2)
@@ -1995,6 +2004,7 @@ export default class MakibaScreen extends View {
         .children(approval)
         .child(this.line(d.typeWords, t.foreground))
         .child(Input.new(this.mergeInput))
+        .when(runs !== null, (el) => el.child(this.monoWords(runs, t.foreground)))
         .when(d.note !== null, (el) => el.child(this.line(d.note.text, d.note.tone === "blocked" ? t.blocked : t.muted)))
         .child(h_flex().gap(4).items_center().flex_wrap().children(d.controls.map((c) => this.control(c.id, c.words, false)))),
     ];
@@ -2504,6 +2514,14 @@ export default class MakibaScreen extends View {
           .children(line.controls.map((c) => this.control(c.id, c.label, c.selected))),
       )
       .when(this.panelState.error !== null, (el) => el.child(this.line(this.panelState.error, t.blocked)));
+  }
+
+  // Words in monospace, every character an element of its own, so that no
+  // two are shaped together: herdr-app drew "512 --yes" as "512--yes", as one
+  // string and as one element per word (Issue #136).
+  monoWords(words, color) {
+    const cell = (ch) => div().flex_none().min_w(CELL_PX).font_family(MONO).text_color(color).child(ch);
+    return h_flex().min_w(0).gap(GAP_WORDS).flex_wrap().children(words.map((w) => h_flex().flex_none().children([...w].map(cell))));
   }
 
   // Model text as plain text (never markdown), wrapping in the panel's width.

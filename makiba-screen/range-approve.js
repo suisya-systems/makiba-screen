@@ -3,8 +3,7 @@
 //
 // Plain JavaScript with no herdr-app import, so it runs under node (see
 // tests/range-approve.test.js). main.js draws what rangeApproveDraw gives
-// under a range's row (the selected one and each other range's line, in the
-// rows form and in today's form), feeds rangeApproveReduce its events and
+// in the card of a range that waits (range-waiting.js, Issue #131), feeds rangeApproveReduce its events and
 // runs the commands it gives through createRangeApprover, with herdr's exec.
 //
 // The owner widened the press-to-send exception (#95, Q1 (a)) to two more

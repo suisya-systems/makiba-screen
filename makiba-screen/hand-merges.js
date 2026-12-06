@@ -14,10 +14,10 @@
 import { prOpenAction, prPage } from "./pr-open.js";
 import { readRow } from "./structure.js";
 
-/** The screen's own words (the model sends none for these), approved with #129's design. */
+/** The screen's own words (the model sends none for these), approved with #129's and #143's designs. */
 export const HAND_MERGE_WORDS = Object.freeze({
-  en: Object.freeze({ ask: "Please merge on GitHub", next: "Once merged, work goes on by itself." }),
-  ja: Object.freeze({ ask: "GitHub でマージしてください", next: "マージすれば自動で次に進みます" }),
+  en: Object.freeze({ ask: "Please merge by hand on GitHub", next: "Once merged, work goes on by itself." }),
+  ja: Object.freeze({ ask: "GitHub で手動マージしてください", next: "マージすれば自動で次に進みます" }),
 });
 
 const ID = /^hand-merge-(open:.+#[0-9]+)(?::[1-9][0-9]*)?$/;

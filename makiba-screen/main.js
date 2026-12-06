@@ -3,7 +3,8 @@
 //
 // A read-only herdr-app view. On open and on Refresh it runs
 // `makiba screen model` once (no overlap, no retry) with the program, machine
-// and prefix the person set, checks the interface, and draws the band of the
+// and prefix the person set (and, while open, once every 90 s in place:
+// Issue #101, reread.js), checks the interface, and draws the band of the
 // whole organization, the secretary's line, the top line under the header
 // (Issue #26, top.js: the model's words, never raw `key: value` lines) and
 // the other model parts as placeholders. Its one exception to read-only (Issue #17,
@@ -147,6 +148,7 @@ import {
 } from "./project-filter.js";
 import { columnChildren, readyBoxed, readyReveal } from "./reveal.js";
 import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed, prRowsBoxed } from "./boxes.js";
+import { REREAD_MS, SETTLE_MS, tickWants, actsBusy, readKey, inPlaceApply, keepCursor, settleAim } from "./reread.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -348,6 +350,22 @@ export default class MakibaScreen extends View {
     // herdr-app mods have no setTimeout: an open is followed on one
     // cx.timer.every, which reads nothing while no open waits.
     if (!checking()) cx.timer.every(OPEN_LOOK_MS, (cx) => this.followOpen(cx));
+    // Issue #101 (reread.js): while open, the screen re-reads the model in
+    // place once every REREAD_MS, when tickWants allows; a tick only reads.
+    // The readKey of the answer drawn: an in-place read of the same answer
+    // redraws nothing.
+    this.shownKey = null;
+    if (!checking()) cx.timer.every(REREAD_MS, (cx) => this.tick(cx));
+    // After a changed in-place redraw whose cursor control went (settleAim),
+    // one more render paints the cursor's border; this timer does nothing
+    // otherwise (a mod has no setTimeout).
+    this.cursorSettle = false;
+    if (!checking())
+      cx.timer.every(SETTLE_MS, (cx) => {
+        if (!this.cursorSettle) return;
+        this.cursorSettle = false;
+        cx.notify();
+      });
     // Counts settings changes: a run started before a change is not drawn after it.
     this.revision = 0;
     // The panel's words from the last readable conversation: an open panel
@@ -448,6 +466,7 @@ export default class MakibaScreen extends View {
     saveSettings(storage(), this.settings);
     this.revision += 1;
     this.state = { phase: "changed" };
+    this.shownKey = null;
     // The memories belong to what the old settings read.
     this.sendState = sendReduce(this.sendState, { type: "settings_changed" }).state;
     this.restartState = restartReduce(this.restartState, { type: "settings_changed" }).state;
@@ -479,6 +498,7 @@ export default class MakibaScreen extends View {
     const prefix = parsePrefix(String(this.prefixInput.value() ?? ""));
     if (!prefix.ok) {
       this.state = { phase: "error", message: prefix.error, ran: null };
+      this.shownKey = null;
       this.dispatch({ type: "refresh_failed" }, cx);
       cx.notify();
       return;
@@ -515,72 +535,150 @@ export default class MakibaScreen extends View {
       if (revision !== this.revision) this.rangeRun(rangeEnded.commands, cx);
       if (revision !== this.revision) this.actRun(actEnded.commands, cx);
       if (revision !== this.revision) return this.restartRun(ended.commands, cx);
-      this.state = out.answer.ok
-        ? {
-            phase: "ok",
-            view: frameView(out.answer),
-            // The answer cards of the whole model, for the screen's memories
-            // (a card the filter hides keeps its Discussing mark).
-            allAnswers: readAnswers(out.answer.model),
-            // Which answers each entry offers to the act (Issue #95, acts.js).
-            acts: readAnswerActs(out.answer.model),
-            // Which ranges offer Approve, and the marks (Issue #96, range-approve.js).
-            rangeApprovals: readRangeApprovals(out.answer.model),
-            views: readViews(out.answer.model),
-            projects: readProjects(out.answer.model),
-            model: out.answer.model,
-            ran: out.ran,
-          }
-        : { phase: "error", message: out.answer.message, ran: out.ran };
-      // The person's pick (Issue #57) holds while its range is in the model,
-      // the filter (Issue #69) while its project is; then the parts are read
-      // for both (derive): the cards, the range band (Issue #28) from the
-      // same range rows the change control's send reads, ready, one-off and
-      // pull requests.
-      if (out.answer.ok) {
-        this.pick = pickReduce(this.pick, { type: "read", model: out.answer.model });
-        this.filter = filterReduce(this.filter, { type: "read", model: out.answer.model });
-        this.derive();
-      }
-      // On a new read, an open under way whose secretary is no longer the
-      // one it opens stops, and an open panel whose pane is no longer listed
-      // (closed or moved with herdr-app's own controls) is closed.
-      if (out.answer.ok) {
-        const conv = this.state.view.conversation;
-        if (conv && conv.ok === true) this.panelWords = conv.words;
-        const event = { type: "refresh_ok", panes: listPanes() };
-        if (panelAvailable()) {
-          event.conversation = {
-            name: conv && conv.ok === true ? conv.name : null,
-            on: this.runSettings.on,
-            terminals: listTerminals(),
-          };
-        }
-        this.dispatch(event, cx);
-        // Sent follows the secretary's terminal; a card no longer listed
-        // (no longer escalated) loses its Discussing mark.
-        const cards = this.state.cards;
-        this.sent = sentAfterRead(this.sent, cards.conv);
-        this.discussing = discussingAfter(this.discussing, {
-          entryIds: this.state.allAnswers.ok ? this.state.allAnswers.cards.map((c) => c.id) : null,
-          panelHeld: panelHeld(this.panelState),
-        });
-      } else {
-        this.dispatch({ type: "refresh_failed" }, cx);
-      }
-      // A confirmation closes once no binary_replaced row is drawn (#75).
-      const hasRow = out.answer.ok && bandHasRestartRow(this.state.view.band);
-      this.restartState = restartReduce(this.restartState, { type: "read", hasRow }).state;
-      // A confirmation whose answer the model no longer offers closes (#95).
-      this.actState = actReduce(this.actState, { type: "read", acts: out.answer.ok ? this.state.acts : [] }).state;
-      // A range confirmation whose range no longer offers the same closes (#96).
-      const rangeRead = rangeApproveReduce(this.rangeState, { type: "read", read: out.answer.ok ? this.state.rangeApprovals : null });
-      this.rangeState = rangeRead.state;
+      const rangeRead = this.applyRead(out, cx);
       cx.notify();
       this.restartRun(ended.commands, cx);
       this.actRun(actEnded.commands, cx);
-      this.rangeRun([...rangeEnded.commands, ...rangeRead.commands], cx);
+      this.rangeRun([...rangeEnded.commands, ...rangeRead], cx);
     });
+  }
+
+  // Issue #101: one tick of the re-read timer. It only reads (readInPlace),
+  // and only when tickWants allows: never while the settings changed, a read
+  // is out, or an act is open, running or owed its read.
+  tick(cx) {
+    if (!tickWants(this.rereadSnapshot()).read) return;
+    this.readInPlace(cx);
+  }
+
+  // What tickWants and inPlaceApply read: the phase, the read out, and every
+  // act memory (a later act adds its memory to `others`).
+  rereadSnapshot() {
+    return {
+      checking: checking(),
+      phase: this.state.phase,
+      reading: this.refresher.running,
+      restart: this.restartState,
+      act: this.actState,
+      sendsOut: Array.isArray(this.sendState.out) ? this.sendState.out.length : 0,
+      // The range approval (Issue #96): confirming, checking, running or owed its read.
+      others: [this.rangeState],
+    };
+  }
+
+  // Issues #101 and #104: read the model once, in place. The last drawing
+  // stays while the read is out (no "Loading…", no history read); the answer
+  // is drawn only when it differs from the one drawn and no act became busy
+  // meanwhile (reread.js inPlaceApply), with the keys' cursor kept on its
+  // control. A read already out is not doubled. Run by a tick and by the
+  // read an act owes (actRun, restartRun).
+  readInPlace(cx) {
+    if (checking()) return;
+    if (this.refresher.running) return;
+    const program = String(this.programInput.value() ?? "").trim();
+    const prefix = parsePrefix(String(this.prefixInput.value() ?? ""));
+    // A prefix that cannot be read is shown by Refresh; nothing is run here.
+    if (!prefix.ok) return;
+    this.runSettings = { program, on: this.settings.on, prefix: prefix.prefix };
+    const revision = this.revision;
+    this.restartState = restartReduce(this.restartState, { type: "read_start" }).state;
+    this.actState = actReduce(this.actState, { type: "read_start" }).state;
+    this.rangeState = rangeApproveReduce(this.rangeState, { type: "read_start" }).state;
+    cx.spawn(async (cx) => {
+      const out = await this.refresher.refresh();
+      // Taken before the read's end is counted: a read owed by an act that
+      // ended while this one was out still counts as busy.
+      const busy = actsBusy(this.rereadSnapshot());
+      const ended = restartReduce(this.restartState, { type: "read_end" });
+      this.restartState = ended.state;
+      const actEnded = actReduce(this.actState, { type: "read_end" });
+      this.actState = actEnded.state;
+      const rangeEnded = rangeApproveReduce(this.rangeState, { type: "read_end" });
+      this.rangeState = rangeEnded.state;
+      if (revision !== this.revision) this.rangeRun(rangeEnded.commands, cx);
+      if (revision !== this.revision) this.actRun(actEnded.commands, cx);
+      if (revision !== this.revision) return this.restartRun(ended.commands, cx);
+      let rangeRead = [];
+      if (inPlaceApply(this.shownKey, out, busy).apply) {
+        if (this.cursorAim === null) this.cursorAim = keepCursor(this.lineControls, this.keyCursor);
+        rangeRead = this.applyRead(out, cx);
+        cx.notify();
+      }
+      this.restartRun(ended.commands, cx);
+      this.actRun(actEnded.commands, cx);
+      this.rangeRun([...rangeEnded.commands, ...rangeRead], cx);
+    });
+  }
+
+  // Draw what one read of the model gave (Refresh and readInPlace): the
+  // state, the pick and filter, the panel's refresh event, the memories, and
+  // the restart and act confirmations' read events.
+  applyRead(out, cx) {
+    this.shownKey = readKey(out);
+    this.state = out.answer.ok
+      ? {
+          phase: "ok",
+          view: frameView(out.answer),
+          // The answer cards of the whole model, for the screen's memories
+          // (a card the filter hides keeps its Discussing mark).
+          allAnswers: readAnswers(out.answer.model),
+          // Which answers each entry offers to the act (Issue #95, acts.js).
+          acts: readAnswerActs(out.answer.model),
+          // Which ranges offer Approve, and the marks (Issue #96, range-approve.js).
+          rangeApprovals: readRangeApprovals(out.answer.model),
+          views: readViews(out.answer.model),
+          projects: readProjects(out.answer.model),
+          model: out.answer.model,
+          ran: out.ran,
+        }
+      : { phase: "error", message: out.answer.message, ran: out.ran };
+    // The person's pick (Issue #57) holds while its range is in the model,
+    // the filter (Issue #69) while its project is; then the parts are read
+    // for both (derive): the cards, the range band (Issue #28) from the
+    // same range rows the change control's send reads, ready, one-off and
+    // pull requests.
+    if (out.answer.ok) {
+      this.pick = pickReduce(this.pick, { type: "read", model: out.answer.model });
+      this.filter = filterReduce(this.filter, { type: "read", model: out.answer.model });
+      this.derive();
+    }
+    // On a new read, an open under way whose secretary is no longer the
+    // one it opens stops, and an open panel whose pane is no longer listed
+    // (closed or moved with herdr-app's own controls) is closed.
+    if (out.answer.ok) {
+      const conv = this.state.view.conversation;
+      if (conv && conv.ok === true) this.panelWords = conv.words;
+      const event = { type: "refresh_ok", panes: listPanes() };
+      if (panelAvailable()) {
+        event.conversation = {
+          name: conv && conv.ok === true ? conv.name : null,
+          on: this.runSettings.on,
+          terminals: listTerminals(),
+        };
+      }
+      this.dispatch(event, cx);
+      // Sent follows the secretary's terminal; a card no longer listed
+      // (no longer escalated) loses its Discussing mark.
+      const cards = this.state.cards;
+      this.sent = sentAfterRead(this.sent, cards.conv);
+      this.discussing = discussingAfter(this.discussing, {
+        entryIds: this.state.allAnswers.ok ? this.state.allAnswers.cards.map((c) => c.id) : null,
+        panelHeld: panelHeld(this.panelState),
+      });
+    } else {
+      this.dispatch({ type: "refresh_failed" }, cx);
+    }
+    // A confirmation closes once no binary_replaced row is drawn (#75).
+    const hasRow = out.answer.ok && bandHasRestartRow(this.state.view.band);
+    this.restartState = restartReduce(this.restartState, { type: "read", hasRow }).state;
+    // A confirmation whose answer the model no longer offers closes (#95).
+    this.actState = actReduce(this.actState, { type: "read", acts: out.answer.ok ? this.state.acts : [] }).state;
+    // A range confirmation whose range no longer offers the same closes
+    // (#96); its commands (the keyboard back to the root) are the caller's
+    // to run, after its own read_end commands.
+    const rangeRead = rangeApproveReduce(this.rangeState, { type: "read", read: out.answer.ok ? this.state.rangeApprovals : null });
+    this.rangeState = rangeRead.state;
+    return rangeRead.commands;
   }
 
   // A press of an answer act's control (Issue #95, acts.js): the event into
@@ -603,11 +701,11 @@ export default class MakibaScreen extends View {
   // The only place the screen runs `makiba answer` (Issue #95): a command of
   // actReduce, which gives one only after the person's press of Answer yes
   // or no, then of Send; never during herdr-app's check. Its end shows the
-  // outcome and reads the model once (the `read` command).
+  // outcome and reads the model once, in place (the `read` command, #104).
   actRun(commands, cx) {
     if (checking()) return;
     for (const command of commands) {
-      if (command.type === "read") this.refresh(cx);
+      if (command.type === "read") this.readInPlace(cx);
       else if (command.type === "run") {
         cx.spawn(async (cx) => {
           const result = await this.actor.run(command.args);
@@ -654,7 +752,8 @@ export default class MakibaScreen extends View {
       } else if (checking()) {
         continue;
       } else if (command.type === "read") {
-        this.refresh(cx);
+        // In place (Issue #104), as after an answer or a restart.
+        this.readInPlace(cx);
       } else if (command.type === "check") {
         cx.spawn(async (cx) => {
           const got = await this.rangeApprover.check(command.settings, command.args);
@@ -681,11 +780,12 @@ export default class MakibaScreen extends View {
   // The only place the screen runs `makiba restart` (Issue #75): a command
   // of restartReduce, which gives one only after the person's press of
   // Restart, then of Restart now; never during herdr-app's check. Its end
-  // shows the outcome and reads the model once (the `read` command).
+  // shows the outcome and reads the model once, in place (the `read`
+  // command, #104).
   restartRun(commands, cx) {
     if (checking()) return;
     for (const command of commands) {
-      if (command.type === "read") this.refresh(cx);
+      if (command.type === "read") this.readInPlace(cx);
       else if (command.type === "run") {
         cx.spawn(async (cx) => {
           const result = await this.restarter.run();
@@ -2601,10 +2701,14 @@ export default class MakibaScreen extends View {
     // The keys act on the controls drawn now: a cursor past them (the list
     // shrank, e.g. "Loading…") goes back to the first, so the border and
     // Enter never point at different controls.
-    // An aim whose control was not drawn (Issue #57) goes no further.
+    // An aim whose control was not drawn (Issue #57) goes no further. One
+    // kept across an in-place redraw (#101, reread.js settleAim) stays at
+    // its index, and the settle timer paints its border with one more render.
     if (this.cursorAim !== null) {
+      const settled = settleAim(this.cursorAim, this.lineControls.length);
       this.cursorAim = null;
-      this.keyCursor = 0;
+      this.keyCursor = settled.cursor;
+      if (settled.settle) this.cursorSettle = true;
     }
     if (!(this.keyCursor < this.lineControls.length)) this.keyCursor = 0;
     return root;

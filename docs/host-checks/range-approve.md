@@ -115,7 +115,7 @@ column.
    Approve exactly this, type `118`, Send approval. For a moment the range
    reads "Checking range 118…", then "Approving range 118…", with no
    Approve, Answer or Send button anywhere; then the screen reads the
-   model once ("Loading…", then the screen again). Range 118 now reads in
+   model once, in place (no "Loading…": Issue #104, reread.md). Range 118 now reads in
    progress, has no Approve button, and right under it a line reads
    "Approved range 118." in the quiet colour; the foot, under the
    secretary's line, reads the same. Pressing **Refresh** keeps both lines

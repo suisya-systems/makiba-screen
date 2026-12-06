@@ -132,7 +132,7 @@ for (const [path, make] of [
     for (const [look, theme] of Object.entries(THEMES)) {
       test(`${path}, width ${width}, ${look}: a success stays in the card under its buttons, and in the foot`, async () => {
         const c = make();
-        const line = `Answer: answered ${c.id} yes`;
+        const line = `Answered entry ${c.id}: yes.`;
         const sc = await answerOnce(c, theme, width, { code: 0, stdout: `answered ${c.id} yes\n`, stderr: "" });
         assert.ok(cardOf(sc.root(), c.question).texts.includes(line), "the outcome in the answered card");
         const card = cardOf(sc.root(), c.question).texts;
@@ -152,7 +152,7 @@ for (const [path, make] of [
 
       test(`${path}, width ${width}, ${look}: when the answered entry leaves the model, the line stands once at the top of the answers part`, async () => {
         const c = make();
-        const line = `Answer: answered ${c.id} yes`;
+        const line = `Answered entry ${c.id}: yes.`;
         const sc = await answerOnce(c, theme, width, { code: 0, stdout: `answered ${c.id} yes\n`, stderr: "" }, without(c.doc, c.id));
         const texts = host.placedTexts(sc.root());
         assert.ok(!texts.includes("Answer yes"), "the card is gone");
@@ -166,7 +166,7 @@ for (const [path, make] of [
 
 test("the card's line lives as the foot's: kept through Refresh, gone at the next Answer press", async () => {
   const c = today();
-  const line = "Answer: answered 307 yes";
+  const line = "Answered entry 307: yes.";
   const sc = await answerOnce(c, THEMES.light, null, { code: 0, stdout: "answered 307 yes\n", stderr: "" });
   sc.click("refresh");
   await sc.settle();

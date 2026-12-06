@@ -116,7 +116,7 @@ import {
   bandHasRestartRow,
   RESTART_START,
 } from "./restart.js";
-import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerOffer, answerVector, createActor, readAnswerActs } from "./acts.js";
+import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerOffer, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import {
   RANGE_APPROVE_START,
   createRangeApprover,
@@ -747,9 +747,11 @@ export default class MakibaScreen extends View {
   outcomeSeen(out, cx) {
     const ok = out.answer.ok === true;
     const before = [this.actState.shown, this.restartState.shown, this.mergeState.shown];
-    this.actState = actReduce(this.actState, { type: "seen", acts: ok ? readAnswerActs(out.answer.model) : null }).state;
-    const hasRow = ok && bandHasRestartRow(frameView(out.answer).band);
-    this.restartState = restartReduce(this.restartState, { type: "seen", ok, hasRow }).state;
+    // An unreadable answers list or band says nothing about what is gone.
+    this.actState = actReduce(this.actState, { type: "seen", acts: ok ? readAnswerList(out.answer.model) : null }).state;
+    const band = ok ? frameView(out.answer).band : null;
+    const bandRead = band !== null && band.ok === true;
+    this.restartState = restartReduce(this.restartState, { type: "seen", ok: bandRead, hasRow: bandRead && bandHasRestartRow(band) }).state;
     this.mergeState = mergeApproveReduce(this.mergeState, { type: "seen", ids: ok ? mergeEntryIds(out.answer.model) : null }).state;
     const after = [this.actState.shown, this.restartState.shown, this.mergeState.shown];
     if (before.some((x, i) => x !== after[i])) cx.notify();

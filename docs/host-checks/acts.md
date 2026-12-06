@@ -12,8 +12,11 @@ the entry and the answer sent and never from makiba's stdout, Issue #118;
 colour) in the answered card, under its buttons, and in the foot under the
 secretary's line. When the card is no longer drawn after that read (a real
 answer removes the entry), the line stands once at the top of the answers
-part instead. It stays through Refresh and goes at the next Answer press
-(unless the settings changed while it ran: then nothing is shown or read;
+part instead. A success line ends at the first readable read after the
+one its run owes in which the entry is no longer listed (the next Refresh
+or the 90 s re-read, Issue #121), and stays while the entry is listed; a
+failure line stays through Refresh and re-reads. Either goes at the next
+Answer press (unless the settings changed while it ran: then nothing is shown or read;
 Refresh reads the model with the new settings, and the dropped outcome is
 not shown again).
 

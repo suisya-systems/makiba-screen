@@ -85,6 +85,18 @@ export function readAnswerActs(model) {
   return out;
 }
 
+/**
+ * readAnswerActs of a model whose answers list can be read, or null when
+ * it cannot (no answers.entries array): an unreadable list says nothing
+ * about which entries are gone (#121, the `seen` event).
+ * @returns {{id: number, yes: boolean, no: boolean}[]|null}
+ */
+export function readAnswerList(model) {
+  const a = isPlainObject(model) ? model.answers : undefined;
+  if (!isPlainObject(a) || !Array.isArray(a.entries)) return null;
+  return readAnswerActs(model);
+}
+
 /** The offer of one entry ({yes, no}), or null when the model lists no such entry. */
 export function answerOffer(acts, id) {
   if (!Array.isArray(acts)) return null;

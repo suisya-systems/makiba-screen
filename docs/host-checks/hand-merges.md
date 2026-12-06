@@ -2,8 +2,9 @@
 
 A pull request the person has to merge on GitHub (Issue #129): each one
 makiba lists has a card of its own, after the answer cards. Its first line
-has the filled yellow-green tag and the age; under it, in bold, "Please merge on GitHub: OWNER/NAME#N title" (in Japanese
-"GitHub でマージしてください: …"), why makiba cannot merge it, then "Once
+has the filled yellow-green tag and the age; under it, in bold, "Please
+merge by hand on GitHub: OWNER/NAME#N title" (in Japanese
+"GitHub で手動マージしてください: …"), why makiba cannot merge it, then "Once
 merged, work goes on by itself." (マージすれば自動で次に進みます); at its
 foot, at the right, **Open on GitHub**. The button only opens the pull request's
 page; it runs no makiba command. The card leaves by itself after the merge.
@@ -37,9 +38,9 @@ see what was opened.
 
 1. Press **Refresh** with the window wide (three columns). In the centre,
    under the one answer card and above the ranges, two cards read "Please
-   merge on GitHub: example-org/loom#1205 Title 3" and "Please merge on
-   GitHub: example-org/loom#1211 A long title …", the second wrapped and
-   not cut. The first has "It edits existing tests." and the second "One
+   merge by hand on GitHub: example-org/loom#1205 Title 3" and "Please
+   merge by hand on GitHub: example-org/loom#1211 A long title …", the
+   second wrapped and not cut. The first has "It edits existing tests." and the second "One
    review finding is left."; under each, in grey, "Once merged, work goes
    on by itself." Neither has Answer yes, Answer no or Discuss it first.
 2. Click **Open on GitHub** on the first card: the system browser opens
@@ -51,7 +52,7 @@ see what was opened.
    answer card. Switch herdr-app between a light and a dark theme: every
    line is readable, and the tag is yellow-green with black letters in both.
 4. With the Japanese recording, press **Refresh**: the titles begin
-   with "GitHub でマージしてください: " and the last lines read
+   with "GitHub で手動マージしてください: " and the last lines read
    マージすれば自動で次に進みます. The button stays in English.
 5. Point the stand-in at `tests/fixtures/model-interface-2-rows-en.json`
    and press **Refresh**: both cards are gone.

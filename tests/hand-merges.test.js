@@ -20,8 +20,8 @@ const THEME = { foreground: "#000000", muted: "#666666", blocked: "#aa0000", bor
 const OPEN = "Open on GitHub";
 const WIDTHS = [null, 1440];
 const LANGS = {
-  en: { ask: "Please merge on GitHub", next: "Once merged, work goes on by itself.", tag: "Needs you", age: "12 min", detail: "Merge on GitHub", why: "It edits existing tests.", told: "One review finding is left." },
-  ja: { ask: "GitHub でマージしてください", next: "マージすれば自動で次に進みます", tag: "判断待ち", age: "12 分前", detail: "GitHub でマージ", why: "既存のテストを変更しています。", told: "レビューの指摘が 1 件残っています。" },
+  en: { ask: "Please merge by hand on GitHub", next: "Once merged, work goes on by itself.", tag: "Needs you", age: "12 min", detail: "Merge on GitHub", why: "It edits existing tests.", told: "One review finding is left." },
+  ja: { ask: "GitHub で手動マージしてください", next: "マージすれば自動で次に進みます", tag: "判断待ち", age: "12 分前", detail: "GitHub でマージ", why: "既存のテストを変更しています。", told: "レビューの指摘が 1 件残っています。" },
 };
 
 const recorded = (lang) => JSON.parse(readFileSync(new URL(`./fixtures/model-interface-2-rows-${lang}.json`, import.meta.url), "utf8"));

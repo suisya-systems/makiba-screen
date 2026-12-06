@@ -14,8 +14,6 @@
 
 /** More range lines than this stand in the full list's box (h(240)). */
 export const RANGE_LIST_BOX_LINES = 6;
-/** More pull request rows than this stand in their box (h(320)). */
-export const PR_BOX_ROWS = 4;
 /** A question longer than this many characters stands in its box (h(96)). */
 export const QUESTION_BOX_CHARS = 160;
 /** The send foot's texts longer than this many characters together stand in its box (h(96)). */
@@ -29,11 +27,6 @@ const chars = (text) => [...text].length;
 /** Whether the open full range list stands in its box. @param {unknown[]} list (range-pick.js rangeList) */
 export function rangeListBoxed(list) {
   return Array.isArray(list) && list.length > RANGE_LIST_BOX_LINES;
-}
-
-/** Whether the pull request rows stand in their box. @param {{ok: boolean, rows?: unknown[]}} prs (prs.js readPullRequests) */
-export function prRowsBoxed(prs) {
-  return !!prs && prs.ok === true && Array.isArray(prs.rows) && prs.rows.length > PR_BOX_ROWS;
 }
 
 /** Whether a card's question stands in its box. @param {unknown} text */

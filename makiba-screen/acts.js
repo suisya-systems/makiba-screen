@@ -1,0 +1,294 @@
+// Answering a pending entry from the screen, on the person's press (Issue #95).
+//
+// Plain JavaScript with no herdr-app import, so it runs under node (see
+// tests/acts.test.js). main.js draws what actControls gives in each answer
+// card, feeds actReduce its events and runs the commands it gives through
+// createActor, with herdr's exec.
+//
+// The owner widened the press-to-send exception (#95, slice 1) to one more
+// constant argument vector: on the person's press of "Answer yes" or
+// "Answer no" on an answer card, then of "Send yes" or "Send no" in the
+// confirmation that opens in the card, the screen runs `makiba answer <id>
+// yes|no` once: the makiba program through the prefix and on the machine of
+// `makiba screen model` (answer.js planVerb), then the constant `answer`,
+// the entry's id and the constant answer. Only an entry whose model line
+// (answers.entries[].lines.yes or .no) is exactly that command is offered.
+// No other argument, no shell line, no text from the model. One run at a
+// time, never retried; nothing runs on render, refresh, timer or focus.
+// After it ends, the outcome is shown and the model is read once (after a
+// read already out, if there is one).
+import { planVerb } from "./answer.js";
+import { exitDetail, rejectionDetail } from "./send.js";
+
+/** The two answers, in the order their buttons are drawn. */
+export const ANSWERS = Object.freeze(["yes", "no"]);
+
+/** The run's cap in ms. */
+export const ACT_TIMEOUT_MS = 60000;
+
+/** The words of the controls (the model sends none for them), approved with #95's design. */
+export const ACT_WORDS = Object.freeze({
+  yes: "Answer yes",
+  no: "Answer no",
+  cancel: "Cancel",
+  send: Object.freeze({ yes: "Send yes", no: "Send no" }),
+  ok: "Answer: ",
+  failed: "Answer failed: ",
+});
+
+/** "Answer entry <id>: yes|no", the confirmation's line. */
+export function confirmText(id, answer) {
+  return `Answer entry ${id}: ${answer}`;
+}
+
+/** "Answering entry <id>…", the line while the run is out. */
+export function runningText(id) {
+  return `Answering entry ${id}…`;
+}
+
+const ID = /^[1-9][0-9]{0,9}$/;
+
+function isEntryId(v) {
+  return Number.isInteger(v) && v > 0 && ID.test(String(v));
+}
+
+function isAnswer(v) {
+  return v === "yes" || v === "no";
+}
+
+function isPlainObject(v) {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+
+/** The model's line an offered answer must carry, word for word. */
+export function answerLine(id, answer) {
+  return `makiba answer ${id} ${answer}`;
+}
+
+/**
+ * Which answers each entry of the model offers (model.answers.entries): an
+ * answer is offered only when the entry's id is a number and its line is
+ * exactly `makiba answer <id> <answer>`. An unreadable entry offers nothing.
+ * @returns {{id: number, yes: boolean, no: boolean}[]}
+ */
+export function readAnswerActs(model) {
+  const a = isPlainObject(model) ? model.answers : undefined;
+  const entries = isPlainObject(a) && Array.isArray(a.entries) ? a.entries : [];
+  const out = [];
+  for (const e of entries) {
+    if (!isPlainObject(e) || !isEntryId(e.id)) continue;
+    if (out.some((x) => x.id === e.id)) continue;
+    const lines = isPlainObject(e.lines) ? e.lines : {};
+    out.push({ id: e.id, yes: lines.yes === answerLine(e.id, "yes"), no: lines.no === answerLine(e.id, "no") });
+  }
+  return out;
+}
+
+/** The offer of one entry ({yes, no}), or null when the model lists no such entry. */
+export function answerOffer(acts, id) {
+  if (!Array.isArray(acts)) return null;
+  const o = acts.find((x) => isPlainObject(x) && x.id === id);
+  return o ? { yes: o.yes === true, no: o.no === true } : null;
+}
+
+/** Whether args is exactly ["answer", "<id>", "yes"|"no"]: the only vector the screen runs here. */
+export function isAnswerVector(args) {
+  return Array.isArray(args) && args.length === 3 && args[0] === "answer" && typeof args[1] === "string" && ID.test(args[1]) && isAnswer(args[2]);
+}
+
+/**
+ * The verb's arguments after the makiba program for an offered answer, or
+ * null: built from constants and the checked id only.
+ * @returns {string[]|null}
+ */
+export function answerVector(acts, id, answer) {
+  if (!isEntryId(id) || !isAnswer(answer)) return null;
+  const offer = answerOffer(acts, id);
+  if (offer === null || offer[answer] !== true) return null;
+  const args = ["answer", String(id), answer];
+  return isAnswerVector(args) ? args : null;
+}
+
+/**
+ * Plan `makiba answer <id> yes|no` from the settings of `makiba screen model`.
+ * @returns {{ok: true, run: {program: string, args: string[], on: string|null}} | {ok: false, error: string}}
+ */
+export function planAnswer(settings, args) {
+  if (!isAnswerVector(args)) return { ok: false, error: "not an answer the screen runs" };
+  return planVerb(settings, [...args]);
+}
+
+/**
+ * One run of `makiba answer` per call, never a retry.
+ * @param {{exec: Function, settings: () => object, timeout?: number}} deps
+ */
+export function createActor({ exec, settings, timeout = ACT_TIMEOUT_MS }) {
+  return {
+    /** @returns {Promise<{ok: boolean, detail: string}>} */
+    async run(args) {
+      const plan = planAnswer(settings(), args);
+      if (!plan.ok) return { ok: false, detail: plan.error };
+      const { run } = plan;
+      const opts = { timeout };
+      if (run.on !== null) opts.on = run.on;
+      try {
+        const result = await exec(run.program, run.args, opts);
+        if (!!result && result.code === 0) {
+          // What makiba printed, stdout first (exitDetail reads stderr first).
+          return { ok: true, detail: exitDetail({ code: 0, stderr: result.stdout, stdout: result.stderr }) };
+        }
+        return { ok: false, detail: exitDetail(result) };
+      } catch (err) {
+        return { ok: false, detail: rejectionDetail(err && typeof err.message === "string" ? err.message : String(err)) };
+      }
+    },
+  };
+}
+
+const PRESS = /^answer-(yes|no):([1-9][0-9]{0,9})$/;
+
+/** The reducer event of a drawn act control's id, or null. */
+export function actAction(id) {
+  if (typeof id !== "string") return null;
+  if (id === "act-cancel") return { type: "cancel" };
+  if (id === "act-yes") return { type: "yes" };
+  const m = PRESS.exec(id);
+  return m ? { type: "press", id: Number(m[2]), answer: m[1] } : null;
+}
+
+/** The act memory before any press (screen memory, lost on restart). */
+export const ACT_START = Object.freeze({
+  phase: "idle",
+  id: null,
+  answer: null,
+  args: null,
+  nextId: 1,
+  runId: null,
+  revision: 0,
+  runRevision: null,
+  shown: null,
+  readOut: false,
+  readQueued: false,
+});
+
+/**
+ * The act memory. Events:
+ * - press {id, answer, args}: idle or confirming -> confirming that answer
+ *   (the last outcome is dropped), only with the vector answerVector gave;
+ * - cancel: confirming -> idle;
+ * - yes: confirming -> running, with the one command {type: "run", id, args};
+ * - done {id, ok, detail}: the run ended: idle; from the same settings, the
+ *   outcome ({ok, detail, id}: id is the answered entry's) is shown and the
+ *   model is read once: {type: "read"} now, or when the read already out
+ *   ends;
+ * - read_start / read_end: a read of the model went out / came back;
+ * - read {acts}: a read was drawn; a confirmation whose answer the model no
+ *   longer offers closes;
+ * - settings_changed: the confirmation, the outcome and a read still owed
+ *   are dropped; a run out shows nothing when it ends.
+ * @returns {{state: object, commands: ({type: "run", id: number, args: string[]}|{type: "read"})[]}}
+ */
+export function actReduce(state, event) {
+  const s = state || ACT_START;
+  const none = { state: s, commands: [] };
+  if (!event || typeof event !== "object") return none;
+  switch (event.type) {
+    case "press":
+      if (s.phase === "running" || !isEntryId(event.id) || !isAnswer(event.answer) || !isAnswerVector(event.args)) return none;
+      if (event.args[1] !== String(event.id) || event.args[2] !== event.answer) return none;
+      return { state: { ...s, phase: "confirming", id: event.id, answer: event.answer, args: [...event.args], shown: null }, commands: [] };
+    case "cancel":
+      return s.phase === "confirming" ? { state: { ...s, phase: "idle", id: null, answer: null, args: null }, commands: [] } : none;
+    case "yes": {
+      if (s.phase !== "confirming" || !isAnswerVector(s.args)) return none;
+      const runId = s.nextId;
+      return {
+        state: { ...s, phase: "running", nextId: runId + 1, runId, runRevision: s.revision },
+        commands: [{ type: "run", id: runId, args: [...s.args] }],
+      };
+    }
+    case "done": {
+      if (s.phase !== "running" || event.id !== s.runId) return none;
+      const ended = { ...s, phase: "idle", id: null, answer: null, args: null, runId: null, runRevision: null };
+      if (s.runRevision !== s.revision) return { state: ended, commands: [] };
+      // The answered entry's id too: the outcome is drawn in its card (#95).
+      const shown = { ok: event.ok === true, detail: typeof event.detail === "string" ? event.detail : "", id: s.id };
+      if (s.readOut) return { state: { ...ended, shown, readQueued: true }, commands: [] };
+      return { state: { ...ended, shown }, commands: [{ type: "read" }] };
+    }
+    case "read_start":
+      return { state: { ...s, readOut: true }, commands: [] };
+    case "read_end":
+      if (s.readQueued) return { state: { ...s, readOut: false, readQueued: false }, commands: [{ type: "read" }] };
+      return { state: { ...s, readOut: false }, commands: [] };
+    case "read":
+      if (s.phase !== "confirming") return none;
+      if (answerVector(event.acts, s.id, s.answer) !== null) return none;
+      return { state: { ...s, phase: "idle", id: null, answer: null, args: null }, commands: [] };
+    case "settings_changed":
+      return {
+        state: {
+          ...s,
+          phase: s.phase === "confirming" ? "idle" : s.phase,
+          id: s.phase === "confirming" ? null : s.id,
+          answer: s.phase === "confirming" ? null : s.answer,
+          args: s.phase === "confirming" ? null : s.args,
+          revision: s.revision + 1,
+          shown: null,
+          readQueued: false,
+        },
+        commands: [],
+      };
+    default:
+      return none;
+  }
+}
+
+/**
+ * What one answer card draws for its entry, under the question: the
+ * confirmation (its line and Cancel, then Send), the running line, or the
+ * offered buttons; nothing for an entry that offers no answer.
+ * @param {object} state the act memory
+ * @param {number} id the card's entry id
+ * @param {{yes: boolean, no: boolean}|null} offer answerOffer's
+ * @returns {{text: string|null, controls: {id: string, words: string}[]}}
+ */
+export function actControls(state, id, offer) {
+  const s = state && typeof state === "object" ? state : ACT_START;
+  if (s.phase === "confirming" && s.id === id) {
+    return {
+      text: confirmText(id, s.answer),
+      controls: [
+        { id: "act-cancel", words: ACT_WORDS.cancel },
+        { id: "act-yes", words: ACT_WORDS.send[s.answer] },
+      ],
+    };
+  }
+  if (s.phase === "running" && s.id === id) return { text: runningText(id), controls: [] };
+  if (s.phase === "running" || !offer || !isEntryId(id)) return { text: null, controls: [] };
+  return {
+    text: null,
+    controls: ANSWERS.filter((a) => offer[a] === true).map((a) => ({ id: `answer-${a}:${id}`, words: ACT_WORDS[a] })),
+  };
+}
+
+/**
+ * Where the answers part draws the last outcome, besides the foot: "card"
+ * in the card of the entry answered, when that card is drawn; "top" once
+ * at the top of the part when it is not (a real answer removes the entry at
+ * the one read after, or the filter hides its card); null with no outcome.
+ * @param {object|null} shown the act memory's outcome
+ * @param {number[]} drawnIds the ids of the answer cards drawn
+ * @returns {"card"|"top"|null}
+ */
+export function actShownPlace(shown, drawnIds) {
+  if (!shown || typeof shown !== "object") return null;
+  return Array.isArray(drawnIds) && drawnIds.includes(shown.id) ? "card" : "top";
+}
+
+/** The outcome line of the last run, or null. */
+export function actShownText(shown) {
+  if (!shown || typeof shown !== "object") return null;
+  const detail = typeof shown.detail === "string" ? shown.detail : "";
+  return `${shown.ok === true ? ACT_WORDS.ok : ACT_WORDS.failed}${detail}`;
+}

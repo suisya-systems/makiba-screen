@@ -21,10 +21,20 @@ organization, a "Restart" control opens a confirmation; only the person's
 press of its "Restart now" runs `makiba restart` (the makiba program through
 the same prefix and machine, then `restart`, nothing else) once, one run at
 a time and never retried; when it ends, the screen shows makiba's first line
-and reads `makiba screen model` once. It runs no other makiba verb that
-changes state, never sends or restarts anything without a press (not on
-Refresh, the timer, focus or another key), never builds a shell line, and
-never types into a terminal.
+and reads `makiba screen model` once. On an answer card whose model line
+for an answer is exactly `makiba answer <id> yes` (or `no`), an "Answer yes"
+(or "Answer no") control opens a confirmation in the card; only the
+person's press of its "Send yes" (or "Send no") runs `makiba answer <id>
+yes|no` (the makiba program through the same prefix and machine, then
+`answer`, the entry's checked id and the constant answer, nothing else)
+once, one run at a time and never retried; when it ends, the screen reads
+`makiba screen model` once and shows makiba's first line in the answered
+card under its buttons (at the top of the answers part once the card is no
+longer drawn) and in the foot (unless the settings changed while it ran:
+then nothing is shown or read). It runs no other
+makiba verb that changes state, never sends, restarts or answers anything
+without a press (not on Refresh, the timer, focus or another key), never
+builds a shell line, and never types into a terminal.
 
 The conversation panel shows the secretary's terminal right below the
 screen's pane. The secretary has no tab of its own: when the panel opens,
@@ -71,6 +81,12 @@ types keys.
     the argument vector of `makiba restart`, one run per confirmed press,
     the control's state (confirmation, run, outcome, the one read after) and
     what it draws. Plain JavaScript tested under node.
+  - `acts.js` — answering a pending entry on the person's press (Issue
+    #95): which answers each entry offers (its model line exactly `makiba
+    answer <id> yes|no`), the argument vector of `makiba answer`, one run
+    per confirmed press, the act's state (confirmation, run, outcome, the
+    one read after) and what an answer card draws for it. Plain JavaScript
+    tested under node.
   - `views.js` — the views band (`model.views`): each view's count and its
     failed or needs-you mark (failed in the theme's blocked colour,
     needs-you in its accent), its heading, names, issues lines and Task

@@ -19,10 +19,13 @@
 // record value where it has one; one the frame cannot read keeps that mark
 // and is marked with its value as well, never dropped.
 //
-// The band is read-only: it has no control and sends nothing.
+// The band sends nothing. Each row carries `open` (pr-open.js prPage,
+// Issue #109): the page its "Open on GitHub" control opens, or the lines
+// that say why it has none.
 
 /** The model part this module draws. */
 import { prLook } from "./look.js";
+import { prPage } from "./pr-open.js";
 
 export const PR_PARTS = Object.freeze(["pull_requests"]);
 
@@ -104,6 +107,7 @@ function readRow(row, n, newer) {
       blocked: false,
       said: [],
       marks: [gap("row", row)],
+      open: prPage(row),
     };
   }
   const said = [];
@@ -159,7 +163,7 @@ function readRow(row, n, newer) {
     marks.push(gap("also_words", undefined));
   }
 
-  return { left: `${ref} · ${title}`, words, blocked: row.ci === "failed" && row.state === "open", said, marks, look: prLook(row.state, row.ci) };
+  return { left: `${ref} · ${title}`, words, blocked: row.ci === "failed" && row.state === "open", said, marks, look: prLook(row.state, row.ci), open: prPage(row) };
 }
 
 /**

@@ -101,6 +101,7 @@ import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, 
 import { toneColor, BODY_SCROLL_INDEX } from "./top.js";
 import { PR_PARTS } from "./prs.js";
 import { renderPullRequests } from "./prs-view.js";
+import { prOpenAction, openPress, PR_OPEN_WORDS } from "./pr-open.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
 import { PICK_START, pickReduce, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
@@ -1007,6 +1008,16 @@ export default class MakibaScreen extends View {
   // when the panel is open or opening after the press. Then ask, start,
   // discuss and change send their fixed message (send.js pressMessage) once.
   pressControl(id, cx) {
+    // Open on GitHub on a pull request row (Issue #109): the row is found
+    // again in the shown model and its page opened by gpui-kit's open_url;
+    // nothing is sent and no verb is run.
+    const opened = prOpenAction(id);
+    if (opened !== null) {
+      const s = this.state;
+      const rows = s.phase === "ok" && s.shownModel && Array.isArray(s.shownModel.pull_requests) ? s.shownModel.pull_requests : [];
+      openPress(opened, rows, (url) => cx.open_url(url));
+      return;
+    }
     // A project entry (Issue #69): the screen's own state only.
     const project = projectAction(id);
     if (project !== null) {
@@ -2631,11 +2642,14 @@ export default class MakibaScreen extends View {
         if (got.rows === null || !prs || prs.ok !== true || prs.rows.length !== got.rows.length) return fallback(got);
         const prRows = got.rows.map((row, i) => {
           const r = prs.rows[i];
-          return this.row3(row, null, [
+          // Issue #109: Open on GitHub, or why the row has no such control.
+          const open = r.open && r.open.ok === true ? this.control(r.open.id, PR_OPEN_WORDS.open, false) : null;
+          return this.row3(row, open, [
             ...this.keptWords(row, "pull_requests", m.pull_requests[i], diagnostics(r.left, r.words)),
             ...diagnostics(r.left, r.words).map((x) => this.line(x, t.blocked)),
             ...(r.said || []).map((x) => this.line(x, t.muted)),
             ...r.marks.map((x) => this.line(x, t.blocked)),
+            ...(r.open && r.open.ok === false ? r.open.why : []).map((x) => this.line(x, t.blocked)),
           ]);
         });
         return {

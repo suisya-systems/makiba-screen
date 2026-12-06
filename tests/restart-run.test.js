@@ -67,7 +67,7 @@ test("one run calls exec once with the vector and the 120 s cap", async () => {
   const r = createRestarter({ exec, settings: () => ({ program: PROGRAM, on: "wsl", prefix: [] }) });
   const out = await r.run();
   assert.deepEqual(calls, [{ program: PROGRAM, args: ["restart"], opts: { timeout: 120000, on: "wsl" } }]);
-  assert.deepEqual(out, { ok: true, detail: "makibad: restarting onto /x" });
+  assert.deepEqual(out, { ok: true, detail: "" });
 });
 
 test("on this computer no machine is named; a failure is not retried", async () => {
@@ -150,7 +150,7 @@ test("what is drawn under the row, and the outcome line", () => {
   );
   assert.deepEqual(confirming.controls.map((c) => c.words), ["Cancel", "Restart now"]);
   assert.deepEqual(restartControls({ phase: "running" }), { text: "Restarting makibad…", controls: [] });
-  assert.equal(restartShownText({ ok: true, detail: "makibad: restarted onto /x" }), "Restart: makibad: restarted onto /x");
+  assert.equal(restartShownText({ ok: true, detail: "makibad: restarted onto /x" }), "Restarted makibad onto the installed binary.");
   assert.equal(restartShownText({ ok: false, detail: "exit 1" }), "Restart failed: exit 1");
   assert.equal(restartShownText(null), null);
   assert.equal(RESTART_WORDS.restart, "Restart");

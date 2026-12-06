@@ -43,7 +43,21 @@ then, only when its line is exactly `makiba range approve <id> --read <r>
 once, one run at a time and never retried; when it ends, the screen reads
 `makiba screen model` once and shows "Approved range <id>." or makiba's
 first error line under the range (at the top of the ranges part once the
-range is no longer drawn) and in the foot. It runs no other
+range is no longer drawn) and in the foot. On a pending merge card whose
+model `approve` control and fields are readable (Issue #103), an "Approve
+exactly this" control opens a confirmation in the card (the pull request,
+the full head, the method, the gate's verdict and reason, every warning,
+the approval text to sign, a field for the id); only the person's press of
+its "Send approval" runs, through the same prefix and machine with the
+settings copied at the press, first the read-only `makiba screen confirm
+--control <C> --typed <text>` (C built by the screen from the entry's id),
+then, only when its line is exactly `makiba merge approve <id>` for that
+entry, those words with the one constant `--yes`, once, one run at a time
+(with the answer and the range approval too) and never retried; when it
+ends, the screen reads `makiba screen model` once and shows "Approved
+merge entry <id>." or makiba's first error line in the card (at the head of
+the merge cards once the card is no longer drawn) and in the foot. It
+never shows what `makiba merge approve` prints on stdout. It runs no other
 makiba verb that changes state, never sends, restarts, answers or approves anything
 without a press (not on Refresh, the timer, focus or another key), never
 builds a shell line, and never types into a terminal.
@@ -124,9 +138,18 @@ types keys.
   - `merges.js` — the pending merges (`model.merges`, Issue #97): each
     open merge entry read into a card drawn after the answer cards (the
     model's row, OWNER/NAME#N · method, the gate's reason, each warning,
-    and the model's "Approve exactly this" as a label that presses
-    nothing), with a visible mark for each field that cannot be read, plain
-    JavaScript tested under node.
+    and the model's "Approve exactly this", a control where the entry
+    offers the approval, else a label that presses nothing), with a visible
+    mark for each field that cannot be read, plain JavaScript tested under
+    node.
+  - `merge-approve.js` — approving a pending merge on the person's press
+    (Issue #103): which entries offer it (every field the confirmation
+    shows readable, one card per id, else a visible mark), the argument
+    vectors of `makiba screen confirm` and `makiba merge approve <id>
+    --yes`, one check and one run per confirmed press, the act's state
+    (snapshot, settings revision, stale check results dropped, outcome, the
+    one read after) and what a merge card draws for it. Plain JavaScript
+    tested under node.
   - `layout.js` — the screen's columns at its width (three columns from
     1200 px, two from 1024 px, one below), which part goes in which column
     and the order they are built in, plain JavaScript tested under node.

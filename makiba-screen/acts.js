@@ -32,7 +32,8 @@ export const ACT_WORDS = Object.freeze({
   no: "Answer no",
   cancel: "Cancel",
   send: Object.freeze({ yes: "Send yes", no: "Send no" }),
-  ok: "Answer: ",
+  // The success, in words from what the screen sent, never makiba's stdout (#118).
+  ok: (id, answer) => `Answered entry ${id}: ${answer}.`,
   failed: "Answer failed: ",
 });
 
@@ -133,11 +134,10 @@ export function createActor({ exec, settings, timeout = ACT_TIMEOUT_MS }) {
       if (run.on !== null) opts.on = run.on;
       try {
         const result = await exec(run.program, run.args, opts);
-        if (!!result && result.code === 0) {
-          // What makiba printed, stdout first (exitDetail reads stderr first).
-          return { ok: true, detail: exitDetail({ code: 0, stderr: result.stdout, stdout: result.stderr }) };
-        }
-        return { ok: false, detail: exitDetail(result) };
+        // makiba's stdout is never shown (#118): a success is said in
+        // words (actShownText), a failure by stderr's first line or the code.
+        if (!!result && result.code === 0) return { ok: true, detail: "" };
+        return { ok: false, detail: exitDetail({ code: result && result.code, stderr: result && result.stderr, stdout: "" }) };
       } catch (err) {
         return { ok: false, detail: rejectionDetail(err && typeof err.message === "string" ? err.message : String(err)) };
       }
@@ -178,7 +178,8 @@ export const ACT_START = Object.freeze({
  * - cancel: confirming -> idle;
  * - yes: confirming -> running, with the one command {type: "run", id, args};
  * - done {id, ok, detail}: the run ended: idle; from the same settings, the
- *   outcome ({ok, detail, id}: id is the answered entry's) is shown and the
+ *   outcome ({ok, detail, id, answer}: the answered entry's id and the
+ *   answer sent) is shown and the
  *   model is read once: {type: "read"} now, or when the read already out
  *   ends;
  * - read_start / read_end: a read of the model went out / came back;
@@ -211,8 +212,9 @@ export function actReduce(state, event) {
       if (s.phase !== "running" || event.id !== s.runId) return none;
       const ended = { ...s, phase: "idle", id: null, answer: null, args: null, runId: null, runRevision: null };
       if (s.runRevision !== s.revision) return { state: ended, commands: [] };
-      // The answered entry's id too: the outcome is drawn in its card (#95).
-      const shown = { ok: event.ok === true, detail: typeof event.detail === "string" ? event.detail : "", id: s.id };
+      // The answered entry's id too: the outcome is drawn in its card (#95);
+      // and the answer sent, which a success line says (#118).
+      const shown = { ok: event.ok === true, detail: typeof event.detail === "string" ? event.detail : "", id: s.id, answer: s.answer };
       if (s.readOut) return { state: { ...ended, shown, readQueued: true }, commands: [] };
       return { state: { ...ended, shown }, commands: [{ type: "read" }] };
     }
@@ -286,9 +288,9 @@ export function actShownPlace(shown, drawnIds) {
   return Array.isArray(drawnIds) && drawnIds.includes(shown.id) ? "card" : "top";
 }
 
-/** The outcome line of the last run, or null. */
+/** The outcome line of the last run, or null: a success in words, a failure with its detail. */
 export function actShownText(shown) {
   if (!shown || typeof shown !== "object") return null;
-  const detail = typeof shown.detail === "string" ? shown.detail : "";
-  return `${shown.ok === true ? ACT_WORDS.ok : ACT_WORDS.failed}${detail}`;
+  if (shown.ok === true) return ACT_WORDS.ok(shown.id, shown.answer);
+  return `${ACT_WORDS.failed}${typeof shown.detail === "string" ? shown.detail : ""}`;
 }

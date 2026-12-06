@@ -137,7 +137,7 @@ test("createActor runs exactly one exec per call with the planned vector, and sh
     },
     settings: () => settings,
   });
-  assert.deepEqual(await ok.run(["answer", "307", "yes"]), { ok: true, detail: "answered 307 yes" });
+  assert.deepEqual(await ok.run(["answer", "307", "yes"]), { ok: true, detail: "" });
   assert.equal(seen.length, 1);
   assert.deepEqual(seen[0].args, ["-e", "/abs/makiba", "answer", "307", "yes"]);
   assert.equal(seen[0].opts.on, "wsl");
@@ -265,7 +265,7 @@ for (const c of CASES) {
         assert.deepEqual(verbs(), ["screen model", `answer ${c.id} ${answer}`, "screen model"], "one answer, then one read");
         screen.screenWidth = width;
         texts = drawnTexts(screen, cx);
-        assert.ok(texts.includes(`Answer: answered ${c.id} ${answer}`), `width ${width}: the outcome in the foot`);
+        assert.ok(texts.includes(`Answered entry ${c.id}: ${answer}.`), `width ${width}: the outcome in the foot`);
       }
     }
   });

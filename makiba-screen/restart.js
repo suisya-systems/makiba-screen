@@ -56,7 +56,8 @@ export const RESTART_WORDS = Object.freeze({
   // makiba's own help line for `makiba restart`.
   confirm: "Restart makibad onto the installed binary; the runs and terminals are kept.",
   running: "Restarting makibad…",
-  ok: "Restart: ",
+  // The success in words, never makiba's stdout (#118).
+  ok: "Restarted makibad onto the installed binary.",
   failed: "Restart failed: ",
 });
 
@@ -83,12 +84,10 @@ export function createRestarter({ exec, settings, timeout = RESTART_TIMEOUT_MS }
       if (run.on !== null) opts.on = run.on;
       try {
         const result = await exec(run.program, run.args, opts);
-        if (!!result && result.code === 0) {
-          // What makiba printed, stdout first (exitDetail reads stderr
-          // first, so the two are given the other way round).
-          return { ok: true, detail: exitDetail({ code: 0, stderr: result.stdout, stdout: result.stderr }) };
-        }
-        return { ok: false, detail: exitDetail(result) };
+        // makiba's stdout is never shown (#118): a success is said in
+        // words (restartShownText), a failure by stderr's first line or the code.
+        if (!!result && result.code === 0) return { ok: true, detail: "" };
+        return { ok: false, detail: exitDetail({ code: result && result.code, stderr: result && result.stderr, stdout: "" }) };
       } catch (err) {
         return { ok: false, detail: rejectionDetail(err && typeof err.message === "string" ? err.message : String(err)) };
       }
@@ -193,11 +192,11 @@ export function restartControls(state) {
   return { text: null, controls: [{ id: "restart", words: RESTART_WORDS.restart }] };
 }
 
-/** The outcome line of the last run, or null. */
+/** The outcome line of the last run, or null: a success in words, a failure with its detail. */
 export function restartShownText(shown) {
   if (!shown || typeof shown !== "object") return null;
-  const detail = typeof shown.detail === "string" ? shown.detail : "";
-  return `${shown.ok === true ? RESTART_WORDS.ok : RESTART_WORDS.failed}${detail}`;
+  if (shown.ok === true) return RESTART_WORDS.ok;
+  return `${RESTART_WORDS.failed}${typeof shown.detail === "string" ? shown.detail : ""}`;
 }
 
 /** Whether a band (frame.js readBand) draws a binary_replaced row. */

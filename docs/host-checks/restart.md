@@ -58,9 +58,9 @@ screen runs.
    Restart button goes away; under the hint a new line reads "Restart
    makibad onto the installed binary; the runs and terminals are kept.",
    followed by **Cancel**, then **Restart now**. Nothing has run yet: the
-   centre's foot shows no "Restart:" line.
+   centre's foot shows no "Restarted makibad" line.
 5. Click **Cancel**. The confirmation line goes away and the Restart button
-   is back. Nothing ran: no "Restart:" line in the foot.
+   is back. Nothing ran: no "Restarted makibad" line in the foot.
 6. Press **Tab** until the bold border is on **Restart**, press **Enter**:
    the confirmation opens and the border is on **Cancel**. Press **Enter**
    again: the confirmation closes and nothing runs (a doubled Enter
@@ -68,10 +68,11 @@ screen runs.
 7. Click **Restart**, then **Restart now**. For a moment the line under the
    hint reads "Restarting makibad…" with no button; then the screen reads
    the model once, in place (no "Loading…": Issue #104, reread.md) and the centre's
-   foot, under the secretary's line, reads "Restart:
-   makibad: restarted onto /stand-in" in the quiet colour. The band and its
+   foot, under the secretary's line, reads "Restarted makibad onto the
+   installed binary." in the quiet colour (the stand-in's own line
+   "makibad: restarted onto /stand-in" is not shown, Issue #118). The band and its
    Restart button are still there (the stand-in still prints the fault).
-   Pressing **Refresh** keeps the "Restart:" line and runs nothing; only
+   Pressing **Refresh** keeps the "Restarted makibad" line and runs nothing; only
    a new Restart, Restart now runs it again.
 8. With `stand-in-restart-fails`: Restart, then Restart now. The foot reads
    "Restart failed: makibad cannot restart: the path it was started from is
@@ -86,11 +87,11 @@ screen runs.
 10. With the real `makiba` program on the **wsl** machine, after installing a
     newer makiba than the running makibad (so the band shows the
     binary_replaced row): Restart, then Restart now. Within a minute the
-    foot reads "Restart: makibad: …" (makiba's own first line, for example
-    "makibad: restarting onto <path>"), not a refusal naming HC_SCOPE, and
+    foot reads "Restarted makibad onto the installed binary." (none of
+    makiba's own output), not a refusal naming HC_SCOPE, and
     the screen reads the model once: the binary_replaced row and the hint
     are gone. If makibad is still starting, the screen shows its usual read
-    error with the "Restart:" line under it; press Refresh.
+    error with the "Restarted makibad" line under it; press Refresh.
 11. With the real `makiba` program and the **makiba** machine picked (where
     the person key cannot be read): Restart, then Restart now. The foot
     reads "Restart failed: " followed by makiba's refusal (starting with

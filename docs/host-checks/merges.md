@@ -5,10 +5,9 @@ The pending merges (Issue #97): each open merge entry that makiba lists in
 model's row (the pull request as its title, the "Needs you" tag and the
 age), the method (and OWNER/NAME#N where the row does not say it), the
 gate's reason ("Gate: …"), each warning in the blocked colour, and
-"Approve exactly this" as a quiet label. The label presses nothing and the
-cards run nothing: approve a merge in your login shell
-(`makiba merge approve <id>`) as before; approving from the screen is
-Issue #103.
+"Approve exactly this": a control on a card whose entry the screen can
+approve (Issue #103; what its press does is checked in merge-approve.md),
+else a quiet label that presses nothing. Drawing the cards runs nothing.
 
 For checks 1 to 5, use the stand-in (stand-in.md) with a recording that
 holds merges. No recording of makiba with merges exists yet, so make one
@@ -35,11 +34,12 @@ read). Check 6 uses the real `makiba` program.
 1. With the window narrow (one column): under the answer card "Approve the
    design?", four more cards follow, before the ranges. The first has the
    title "example-org/loom-3#1217" over the small line "loom-3 · t3", the
-   "Needs you" tag and "3 min" at the right with a quiet "Approve exactly
-   this" label; under it "squash",
+   "Needs you" tag and "3 min" at the right with an "Approve exactly
+   this" control; under it "squash",
    "Gate: Text 21" in the quiet colour, and "Text 22" and "Text 23" in the
    blocked (red) colour. The second, "example-org/loom-2#1219", reads
-   "merge" and "Gate: Text 24", with no red line. The third has the bold
+   "merge" and "Gate: Text 24", with no red line, and its own "Approve
+   exactly this" control. The third has the bold
    heading "example-org/loom-3#1220" with the ◆ mark, the line
    "example-org/loom-3#1220 · rebase", the red line "not readable:
    merges[2].approve" and no label. The fourth has the bold heading "#515"
@@ -48,14 +48,14 @@ read). Check 6 uses the real `makiba` program.
    warning), and the red lines "not readable: merges[3].pr", "not
    readable: merges[3].warnings[1]" and "not in the model:
    merges[3].approve"; no label.
-2. Click "Approve exactly this" on the first card, and press **Tab** until
-   the bold border has gone round all the controls: the label keeps its
-   thin quiet outline and shows no press (no bold border, no hover,
-   nothing changes), and Tab never stops on it.
-   Nothing runs: the foot (the card with the secretary's line) shows no new
-   line.
+2. Press **Tab** until the bold border has gone round all the controls: it
+   stops once on "Approve exactly this" of the first card and once on that
+   of the second, never on the third or fourth card. Click "Approve exactly
+   this" on the first card: a confirmation opens in that card (checked in
+   merge-approve.md, check 2), and nothing runs: the foot (the card with
+   the secretary's line) shows no new line. Press its **Cancel**.
 3. Switch herdr-app between a light and a dark theme: the cards read the
-   same in both, the warnings stay red and the label quiet.
+   same in both and the warnings stay red.
 4. Widen the window to three columns: the four cards are in the centre
    column, right under the answer card, in the same order, with the same
    lines.
@@ -68,7 +68,8 @@ read). Check 6 uses the real `makiba` program.
    for your merge approval (`makiba pending` lists a merge entry): press
    **Refresh**. A card for it stands after the answer cards, titled
    OWNER/NAME#N of that pull request, with its method, the gate's reason
-   and each warning `makiba merge approve <id>` would print, and the quiet
-   "Approve exactly this". Approve it in your login shell with
-   `makiba merge approve <id>`, then press **Refresh**: the card is gone.
+   and each warning `makiba merge approve <id>` would print, and "Approve
+   exactly this". Approve it in your login shell with
+   `makiba merge approve <id>` (or from the screen: merge-approve.md, check
+   12), then press **Refresh**: the card is gone.
    With no merge entry waiting, no merge card is drawn.

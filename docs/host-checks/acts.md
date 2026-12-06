@@ -5,8 +5,10 @@ only the person's press of "Send yes" or "Send no" in the confirmation that
 opens in the card runs `makiba answer <id> yes|no` (the makiba program
 through the same prefix and machine as `makiba screen model`, then
 `answer`, the entry's id and the answer, nothing else), once, never
-retried; the screen then reads the model once and shows makiba's first
-line ("Answer: …" in the quiet colour, "Answer failed: …" in the blocked
+retried; the screen then reads the model once and shows the outcome
+("Answered entry <id>: yes." or "…: no." in the quiet colour, built from
+the entry and the answer sent and never from makiba's stdout, Issue #118;
+"Answer failed: " and the first line makiba wrote to stderr in the blocked
 colour) in the answered card, under its buttons, and in the foot under the
 secretary's line. When the card is no longer drawn after that read (a real
 answer removes the entry), the line stands once at the top of the answers
@@ -34,7 +36,7 @@ question 5."), whose lines are `makiba answer 307 yes` and `makiba answer
 ```
 #!/bin/sh
 case "$1" in
-  answer) echo "answered $2 $3"; exit 0 ;;
+  answer) echo "{\"id\":$2,\"message\":1,\"status\":\"answered\"}"; exit 0 ;;
   *) cat /abs/path/makiba-screen/tests/fixtures/model-interface-2-answers-ranges.json ;;
 esac
 ```
@@ -62,7 +64,7 @@ then make the stand-in hold
 ```
 #!/bin/sh
 case "$1" in
-  answer) echo "answered $2 $3"; touch /abs/path/answered; exit 0 ;;
+  answer) echo "{\"id\":$2,\"message\":1,\"status\":\"answered\"}"; touch /abs/path/answered; exit 0 ;;
   *) if [ -e /abs/path/answered ]; then cat /abs/path/answers-none.json; else cat /abs/path/makiba-screen/tests/fixtures/model-interface-2-answers-ranges.json; fi ;;
 esac
 ```
@@ -80,16 +82,16 @@ column.
    column). On the card "A question · Stand-in title 2.", under "Stand-in
    question 5." and the "Discuss it first" button, two buttons read
    **Answer yes** and **Answer no**. The foot (the card with the
-   secretary's line) has no "Answer:" line. Switch herdr-app between a
+   secretary's line) has no "Answered entry" line. Switch herdr-app between a
    light and a dark theme: the buttons read the same in both. Widen the
    window to three columns: the card is in the centre column, with the same
    two buttons.
 2. Click **Answer yes**. The two buttons go away; under a thin line in the
    card, a new line reads "Answer entry 307: yes", then "Stand-in question
    5." in the quiet colour, then **Cancel** and **Send yes**. Nothing has
-   run yet: the foot shows no "Answer:" line.
+   run yet: the foot shows no "Answered entry" line.
 3. Click **Cancel**. The confirmation goes away and **Answer yes** and
-   **Answer no** are back. Nothing ran: no "Answer:" line in the foot.
+   **Answer no** are back. Nothing ran: no "Answered entry" line in the foot.
 4. Press **Tab** until the bold border is on **Answer no**, press **Enter**:
    the confirmation opens reading "Answer entry 307: no" with **Cancel**
    and **Send no**, and the bold border is on **Cancel**. Press **Enter**
@@ -101,10 +103,11 @@ column.
    Answer buttons; then the screen reads the model once, in place (no
    "Loading…": Issue #104, reread.md). The card is still there (the stand-in still prints
    it) with its two buttons, and right under them, in the card, a line
-   reads "Answer: answered 307 yes" in the quiet colour. The foot, under
+   reads "Answered entry 307: yes." in the quiet colour (the stand-in's
+   JSON is not shown: no "{" anywhere). The foot, under
    the secretary's line, reads the same. Pressing **Refresh** keeps both
    lines and runs nothing else. Click **Answer no**: the confirmation
-   opens and the "Answer:" lines are gone; click **Cancel**. Only a new
+   opens and the "Answered entry" lines are gone; click **Cancel**. Only a new
    Answer, then Send, runs it again.
 6. With `stand-in-answer-fails`: Answer no, then Send no. The two buttons
    are back on the card, and under them, in the card, a line reads
@@ -122,7 +125,7 @@ column.
    column and in three columns: Answer yes, then Send yes. After the one
    read the card "A question · Stand-in title 2." is gone, and at the top of
    the answers part (in columns: the top of the centre column), where the
-   card stood, one line reads "Answer: answered 307 yes" in the quiet
+   card stood, one line reads "Answered entry 307: yes." in the quiet
    colour; the foot reads the same. Pressing **Refresh** keeps it. Remove
    `/abs/path/answered` before the next check.
 9. Make a copy of the fixture whose yes line is not the command alone, from
@@ -135,8 +138,8 @@ column.
     an answer card): Answer yes (or no), read the confirmation's line and
     question, then Send. Within a few seconds the card is gone (the entry
     is answered) and, where it stood at the top of the answers part, a
-    line reads "Answer: " followed by makiba's own first line, not a
-    refusal naming HC_SCOPE or "denied: no valid key"; the foot reads the
-    same. If it reads "Answer failed: " with a refusal, the card stays with
+    line reads "Answered entry <id>: yes." (or "no."), with no "{" and no
+    JSON of makiba's, not a refusal naming HC_SCOPE or "denied: no valid
+    key"; the foot reads the same. If it reads "Answer failed: " with a refusal, the card stays with
     that line under its buttons and nothing was answered: answer it in your
     login shell instead and report the line.

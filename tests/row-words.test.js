@@ -177,16 +177,22 @@ test("the other ranges: each row keeps its own range's words, looked up by id", 
     return { expected: ids.map((id) => ({ line: line(id), own: `row-range-${id}` })), titles };
   }, "other ranges", "after"));
 
-test("a range's Issues: each row keeps its words", () =>
-  checkPart((m) => {
-    const g = m.ranges.find((x) => x.selected === true);
-    const expected = g.items.map((e, j) => {
-      title(e, `row-item-${j}`);
-      e.words = `kept-item-words-${j}`;
-      return { line: `kept-item-words-${j}`, own: `row-item-${j}` };
-    });
-    return { expected, titles: expected.map((x) => x.own) };
-  }, "range Issues"));
+// Issue #106: the card draws the range's open tasks and folds the other
+// Issues by group; loom#75 (not started) is drawn once its group is opened.
+test("a range's Issues: each row keeps its words", async () => {
+  const doc = JSON.parse(FIXTURE);
+  const g = doc.model.ranges.find((x) => x.selected === true);
+  const expected = g.items.map((e, j) => {
+    title(e, `row-item-${j}`);
+    e.words = `kept-item-words-${j}`;
+    return { line: `kept-item-words-${j}`, own: `row-item-${j}` };
+  });
+  const titles = expected.map((x) => x.own);
+  assert.ok(expected.length > 0, "range Issues: the fixture has entries");
+  const { screen, cx } = await readScreen(doc);
+  screen.pressControl(`fold:${g.id}:place.not_started`, cx);
+  for (const width of WIDTHS) assertOwnLines(texts(screen, cx, width), expected, titles, "before", `range Issues, width ${width}`);
+});
 
 test("the secretary: its row keeps the label, the state and the place", () =>
   checkPart((m) => {

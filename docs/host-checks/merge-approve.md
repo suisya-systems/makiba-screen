@@ -208,3 +208,18 @@ column.
     through a Refresh and a re-read. After check 7, "Approve failed: …"
     stays through a Refresh and a re-read; a press of **Approve exactly
     this** removes it.
+14. The line a typed id runs (Issue #136). With the `stand-in-merges` of
+    merges.md (it only prints the model), press **Refresh**, then click
+    **Approve exactly this** on 512's card. Under the empty field there is
+    no line starting with "makiba". Type `5`, `1`: still none. Type `2`
+    (the field holds `512`): at once, right under the field and above
+    **Cancel**, the five words `makiba`, `merge`, `approve`, `512` and
+    `--yes` are drawn in monospace, with a clear gap of about one character
+    between each pair: `512` and `--yes` above all must not touch.
+    Type `0` (`5120`): they go. Press Backspace: they are back, gaps
+    included. Click **Cancel**: the confirmation and the line are gone. Click **Approve
+    exactly this** on 512 again: the field is empty and there is no line.
+    The text cursor stays in the field while typing, and no "Checking",
+    "Approving", "Approved" or "Approve failed" line appeared: nothing ran.
+    Look at it with the window narrow (one column) and wide (three
+    columns), in a light and a dark theme, at the usual zoom.

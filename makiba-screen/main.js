@@ -133,6 +133,7 @@ import {
   readRangeApprovals,
 } from "./range-approve.js";
 import { readWaitingRanges } from "./range-waiting.js";
+import { handMergeAction, readHandMerges } from "./hand-merges.js";
 import {
   MERGE_APPROVE_START,
   createMergeApprover,
@@ -1045,6 +1046,14 @@ export default class MakibaScreen extends View {
       openPress(opened, rows, (url) => cx.open_url(url));
       return;
     }
+    // Open on GitHub on a hand-merge card (Issue #129): the same, from the
+    // shown model's hand_merges.
+    const byHand = handMergeAction(id);
+    if (byHand !== null) {
+      const s = this.state;
+      openPress(byHand, s.phase === "ok" && s.shownModel ? s.shownModel.hand_merges : null, (url) => cx.open_url(url));
+      return;
+    }
     // A project entry (Issue #69): the screen's own state only.
     const project = projectAction(id);
     if (project !== null) {
@@ -1227,6 +1236,8 @@ export default class MakibaScreen extends View {
     s.mergeShown = readMergeApprovals(parts.model);
     // The ranges that wait for the person's approval (Issue #131), filtered as the ranges.
     s.waiting = readWaitingRanges(parts.model);
+    // The pull requests to merge by hand (Issue #129), filtered as the answers.
+    s.handMerges = readHandMerges(parts.model);
     s.unfiltered = parts.unfiltered;
     s.shownModel = parts.model;
     s.slug = parts.slug;
@@ -1396,7 +1407,7 @@ export default class MakibaScreen extends View {
     // after the answer cards: each control built is a keyboard stop
     // (control()), in the order built.
     const withMerges = (el) => {
-      const merges = [...this.mergeCards(), ...this.waitingCards()];
+      const merges = [...this.handMergeCards(), ...this.mergeCards(), ...this.waitingCards()];
       return merges.length > 0 ? el.child(v_flex().gap(6).children(merges), OWN_BOXES) : el;
     };
     // Issue #65: in one column too, each part is drawn in rows when the
@@ -1457,7 +1468,7 @@ export default class MakibaScreen extends View {
     // fields is drawn in the three-layer structure; otherwise as before.
     const el = this.drawn(name, () => this.todayPart(name));
     // Issue #97: the pending merges' cards, after the answer cards.
-    const merges = name === "answers" ? [...this.mergeCards(), ...this.waitingCards()] : [];
+    const merges = name === "answers" ? [...this.handMergeCards(), ...this.mergeCards(), ...this.waitingCards()] : [];
     return merges.length === 0 ? el : v_flex().gap(6).child(el).children(merges);
   }
 
@@ -2065,6 +2076,29 @@ export default class MakibaScreen extends View {
     return s.waiting.map((w) =>
       card(v_flex(), t).child(
         this.row3({ title: w.title, detail: w.detail, state: "needs_you", stateWords: w.ask, age: null, bar: null }, this.rangeApproveButton(w.id), this.rangeActLines(w.id)),
+      ),
+    );
+  }
+
+  // The cards of the pull requests the person merges by hand on GitHub
+  // (Issue #129, hand-merges.js), after the answer cards: what to merge, the
+  // tag, the age and Open on GitHub, then why, what follows, and the marks.
+  handMergeCards() {
+    const s = this.state;
+    if (s.phase !== "ok") return [];
+    const t = theme();
+    if (!s.handMerges.ok) return [this.line(s.handMerges.error, t.blocked)];
+    return s.handMerges.cards.map((c) =>
+      card(v_flex(), t).child(
+        this.row3(
+          { title: c.title, detail: null, state: c.state, stateWords: c.tag, age: c.age, bar: null },
+          c.open === null ? null : this.control(c.open, PR_OPEN_WORDS.open, false),
+          [
+            ...(c.reason === null ? [] : [this.line(c.reason, t.foreground)]),
+            this.line(c.next, t.muted),
+            ...c.marks.map((x) => this.line(x, t.blocked)),
+          ],
+        ),
       ),
     );
   }

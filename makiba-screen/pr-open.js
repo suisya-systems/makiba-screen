@@ -12,6 +12,12 @@
 // again in the shown model by its repo and number, and the URL is built
 // again from it: a URL kept from the draw is never opened. The press sends
 // nothing to makiba and runs no verb.
+//
+// An open task of the range card (Issue #122, range-card.js) opens its pull
+// request the same way: taskPage() ties it to the first pull_requests row
+// whose task_id is the task's own (makiba lists the open ones first). Its
+// control id names the range and the Issue (range-card.js `key`) too, so that it is never the id
+// of the pull request row's own control, drawn on the same screen.
 
 /** The screen's own words (the model sends none for this), approved with #109's design. */
 export const PR_OPEN_WORDS = Object.freeze({
@@ -20,7 +26,7 @@ export const PR_OPEN_WORDS = Object.freeze({
 });
 
 const REPO = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
-const ID = /^pr-open:(.+)#([1-9][0-9]{0,15})$/;
+const ID = /^(?:task:[0-9]+:x?[0-9]+:)?pr-open:(.+)#([1-9][0-9]{0,15})$/;
 
 function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -67,7 +73,25 @@ export function prPage(row) {
   return { ok: true, url: `https://github.com/${repo}/pull/${pr}`, id: `pr-open:${repo}#${pr}` };
 }
 
-/** The press of a control id `pr-open:<repo>#<pr>`: {repo, pr}, or null for any other id. */
+/**
+ * The page of an open task of a range (its task_id), from the pull_requests
+ * rows: null when no row is the task's, else prPage()'s result of its first
+ * row, the id being the task control's own.
+ * @returns {{ok: true, url: string, id: string} | {ok: false, why: string[]} | null}
+ */
+export function taskPage(rangeId, task, rows) {
+  if (!isPlainObject(task) || typeof task.taskId !== "string" || task.taskId === "" || !Array.isArray(rows)) return null;
+  const row = rows.find((r) => isPlainObject(r) && Object.hasOwn(r, "task_id") && r.task_id === task.taskId);
+  if (row === undefined) return null;
+  const page = prPage(row);
+  return page.ok ? { ...page, id: `task:${rangeId}:${task.key}:${page.id}` } : page;
+}
+
+/**
+ * The press of a control id `pr-open:<repo>#<pr>`, or of a range task's
+ * `task:<range>:<key>:pr-open:<repo>#<pr>`: {repo, pr}, or null for any
+ * other id.
+ */
 export function prOpenAction(id) {
   if (typeof id !== "string") return null;
   const m = ID.exec(id);

@@ -104,6 +104,7 @@ import { renderPullRequests } from "./prs-view.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
 import { PICK_START, pickReduce, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
+import { foldAction, foldToggle } from "./range-card.js";
 import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
 import {
   restartHint,
@@ -403,6 +404,9 @@ export default class MakibaScreen extends View {
     this.pick = PICK_START;
     // The range shown as selected at the last pick: it stays among the lines.
     this.pickPrev = null;
+    // The groups of a range card opened in place (Issue #106, range-card.js
+    // foldToggle): the screen's own state; it sends nothing.
+    this.rangeFolds = [];
     // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
     this.cursorAim = null;
     this.rangeListScroll = ScrollHandle.new();
@@ -942,6 +946,14 @@ export default class MakibaScreen extends View {
       } else if (ranged.type === "send") {
         this.rangeEvent({ type: "send", typed: String(this.rangeInput.value() ?? "") }, cx);
       } else this.rangeEvent(ranged, cx);
+      return;
+    }
+    // A group of the range card (Issue #106): opens or folds its Issues in
+    // place; the screen's own state only, nothing is sent.
+    const fold = foldAction(id);
+    if (fold !== null) {
+      this.rangeFolds = foldToggle(this.rangeFolds, fold.id);
+      cx.notify();
       return;
     }
     const action = controlAction(id);
@@ -1920,8 +1932,8 @@ export default class MakibaScreen extends View {
             .child(this.line(r.project, t.muted))
             .when(this.cellBar(r.cells) !== null, (el) => el.child(this.cellBar(r.cells)))
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
-            .children(r.items.map((it) => div().pl(12).child(this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground)))))
-            .when(r.moreWords !== null, (el) => el.child(div().pl(12).child(this.line(r.moreWords, t.muted))));
+            // Issue #106: the open tasks, then the model's groups, folded.
+            .children(this.rangeCardLines(r.card, (it, pad) => div().pl(pad).child(this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground)))));
         }),
       )
       // Issue #74: more than RANGE_LIST_BOX_LINES lines stand in a box of
@@ -1958,6 +1970,28 @@ export default class MakibaScreen extends View {
       .when(ranges.more !== null && !listOpen, (el) =>
         el.child(fold ? this.control("ranges-more", ranges.more.text, false) : this.line(ranges.more.text, t.muted)),
       );
+  }
+
+  // The selected range's card below its open-tasks line (Issue #106,
+  // range-card.js): its open tasks (ranges[].active), then one control per
+  // group of the model's other Issues, "<words> · <count>", whose Issues are
+  // drawn in place, indented, while it is open; then any Issue in no
+  // readable group, one line each; then the card's marks.
+  // There is no "N more": every Issue is in a group. `entry(it, pad)` draws
+  // one task or Issue at a left padding. Built in drawn order.
+  rangeCardLines(card, entry) {
+    const t = theme();
+    if (!card || typeof card !== "object") return [];
+    const out = card.active.map((it) => entry(it, 12));
+    for (const g of card.groups) {
+      const open = this.rangeFolds.includes(g.id);
+      out.push(div().pl(12).child(h_flex().child(this.control(g.id, g.text, open))));
+      if (open) for (const it of g.items) out.push(entry(it, 28));
+    }
+    // Issues in no readable group: one line each, never hidden.
+    for (const it of Array.isArray(card.loose) ? card.loose : []) out.push(entry(it, 12));
+    for (const m of card.marks) out.push(this.line(m, t.blocked));
+    return out;
   }
 
   // The ready part (Issue #15): the model's heading words, then each row of
@@ -2506,20 +2540,23 @@ export default class MakibaScreen extends View {
         const at = (id) => m.ranges.findIndex((g) => g !== null && typeof g === "object" && g.id === id);
         const sel = o.selected.map((r) => {
           const k = at(r.id);
-          const items = itemRows(m.ranges[k]).slice(0, r.items.length);
-          const itemEls = r.items.map((it, j) => {
-            const e = items[j] || { row: null, mark: null };
+          // Issue #106: a task or an Issue of the card is drawn with the row
+          // of its entry in ranges[].items (the one itemRows read).
+          const items = itemRows(m.ranges[k]);
+          const itemEl = (it, pad) => {
+            const j = it.itemIndex;
+            const e = (j >= 0 && items[j]) || { row: null, mark: null };
             // The reader's mark of an Issue it cannot read stays under the row.
             if (e.row !== null) {
               return div()
-                .pl(16)
+                .pl(pad + 4)
                 .child(this.row3(e.row, null, [...this.keptWords(e.row, "range_item", m.ranges[k].items[j], it.unreadable ? [it.text] : []), ...(it.unreadable ? [this.line(it.text, t.blocked)] : [])]));
             }
             return div()
-              .pl(16)
+              .pl(pad + 4)
               .child(this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground)))
               .when(e.mark !== null, (el) => el.child(this.line(e.mark, t.blocked)));
-          });
+          };
           return v_flex()
             .gap(10)
             .child(
@@ -2537,8 +2574,8 @@ export default class MakibaScreen extends View {
               ),
             )
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
-            .children(itemEls)
-            .when(r.moreWords !== null, (el) => el.child(div().pl(16).child(this.line(r.moreWords, t.muted))));
+            // Issue #106: the open tasks, then the model's groups, folded.
+            .children(this.rangeCardLines(r.card, itemEl));
         });
         const others = o.others.map((x) => {
           const k = x.id !== null && !x.mark ? at(x.id) : -1;

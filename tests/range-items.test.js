@@ -84,13 +84,21 @@ test("English titles are shown as they are", () => {
   assert.equal(row.items[0].text, `${m.ranges[0].items[0].ref} · ${title} · ${m.ranges[0].items[0].words}`);
 });
 
-test("main.js draws the project, the Issues and N more on each range row", () => {
+// Issue #106: the card draws its open tasks and the model's groups
+// (rangeCardLines over the row's card), and no "N more".
+test("main.js draws the project, the open tasks and the groups on the selected range's card", () => {
   const src = readFileSync(new URL("../makiba-screen/main.js", import.meta.url), "utf8");
-  const start = src.indexOf("  renderRanges(ranges) {");
-  assert.ok(start >= 0);
-  const body = src.slice(start, src.indexOf("\n  }\n", start));
+  const bodyOf = (head) => {
+    const start = src.indexOf(head);
+    assert.ok(start >= 0, head);
+    return src.slice(start, src.indexOf("\n  }\n", start));
+  };
+  const body = bodyOf("  renderRanges(ranges) {");
   assert.match(body, /r\.project/);
-  assert.match(body, /r\.items\.map\(/);
+  assert.match(body, /this\.rangeCardLines\(r\.card\b/);
   assert.match(body, /\.text\b/);
-  assert.match(body, /r\.moreWords/);
+  assert.doesNotMatch(body, /r\.moreWords/);
+  const card = bodyOf("  rangeCardLines(card, entry) {");
+  assert.match(card, /card\.active\b/);
+  assert.match(card, /card\.groups\b/);
 });

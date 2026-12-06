@@ -111,7 +111,9 @@ function readCard(e, i) {
   const line = row !== null ? unsaid(row, pieces) : pieces.filter((p) => p !== null).join(" · ") || null;
   // The heading where no row is drawn: the pull request, else the entry's number.
   const heading = ref ?? (id !== null ? `#${id}` : null);
-  const project = own(e, "project") && isText(e.project) ? e.project : null;
+  // The project the filter reads (project-filter.js, rule K keeps a card
+  // whose project cannot be read): a missing or unreadable one is a mark.
+  const project = textOrNull(e, "project", at, marks);
   return { id, project, row, rowMark, heading, ref, line, reason, warnings, approve, marks };
 }
 

@@ -49,8 +49,9 @@ read). Check 6 uses the real `makiba` program.
    readable: merges[3].warnings[1]" and "not in the model:
    merges[3].approve"; no label.
 2. Click "Approve exactly this" on the first card, and press **Tab** until
-   the bold border has gone round all the controls: the label shows no
-   press (no border, no hover, nothing changes) and Tab never stops on it.
+   the bold border has gone round all the controls: the label keeps its
+   thin quiet outline and shows no press (no bold border, no hover,
+   nothing changes), and Tab never stops on it.
    Nothing runs: the foot (the card with the secretary's line) shows no new
    line.
 3. Switch herdr-app between a light and a dark theme: the cards read the

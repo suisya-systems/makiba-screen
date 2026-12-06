@@ -85,6 +85,12 @@ types keys.
     screen's own state that sends nothing; the parts drawn and pressed are
     read through one derivation (`shownParts`), plain JavaScript tested
     under node.
+  - `merges.js` — the pending merges (`model.merges`, Issue #97): each
+    open merge entry read into a card drawn after the answer cards (the
+    model's row, OWNER/NAME#N · method, the gate's reason, each warning,
+    and the model's "Approve exactly this" as a label that presses
+    nothing), with a visible mark for each field that cannot be read, plain
+    JavaScript tested under node.
   - `layout.js` — the screen's columns at its width (three columns from
     1200 px, two from 1024 px, one below), which part goes in which column
     and the order they are built in, plain JavaScript tested under node.

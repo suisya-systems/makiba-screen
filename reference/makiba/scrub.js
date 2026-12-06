@@ -61,6 +61,17 @@ function rule(path) {
     if (key === "warnings" || key === "approval") return "text";
     if (key === "id" && path[path.length - 2] === "confirm") return "digits";
   }
+  // Issue #96: a proposed range's approve control (makiba screen.rs, Issue
+  // 570) and its proposal: the confirm act and mode and the mode the range
+  // approves under are enums, the confirm id is the range's number as a
+  // string (type_words is kept as a words key), and the read's time is a
+  // time.
+  if (path.includes("ranges")) {
+    if (path[path.length - 2] === "confirm" && (key === "act" || key === "mode")) return "enum";
+    if (path[path.length - 2] === "confirm" && key === "id") return "digits";
+    if (path[path.length - 2] === "proposal" && key === "approves_under") return "enum";
+    if (path[path.length - 2] === "proposal" && key === "read_at") return "time";
+  }
   if (ENUM.has(key)) return "enum";
   if (Object.hasOwn(FIXED, key)) return "fixed";
   if (NAME.has(key)) return "name";

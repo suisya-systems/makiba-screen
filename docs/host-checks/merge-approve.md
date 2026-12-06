@@ -199,3 +199,12 @@ column.
     failed: " with a refusal naming HC_SCOPE, "no valid key" or "stale",
     nothing was approved: approve it in your login shell (`makiba merge
     approve N`) instead and report the line.
+13. When the outcome line ends (Issue #121). After check 6 (512 gone after
+    the read the approval owes), press **Refresh** once more: "Approved
+    merge entry 512." is gone from the head of the merge cards and from
+    the foot, and nothing ran. Repeat check 6 and press nothing: within
+    two minutes (the 90 s re-read) both lines are gone by themselves.
+    After check 5 (`stand-in-merge-kept`, 512 still listed), the lines stay
+    through a Refresh and a re-read. After check 7, "Approve failed: …"
+    stays through a Refresh and a re-read; a press of **Approve exactly
+    this** removes it.

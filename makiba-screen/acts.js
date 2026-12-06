@@ -85,6 +85,18 @@ export function readAnswerActs(model) {
   return out;
 }
 
+/**
+ * readAnswerActs of a model whose answers list can be read, or null when
+ * it cannot (no answers.entries array): an unreadable list says nothing
+ * about which entries are gone (#121, the `seen` event).
+ * @returns {{id: number, yes: boolean, no: boolean}[]|null}
+ */
+export function readAnswerList(model) {
+  const a = isPlainObject(model) ? model.answers : undefined;
+  if (!isPlainObject(a) || !Array.isArray(a.entries)) return null;
+  return readAnswerActs(model);
+}
+
 /** The offer of one entry ({yes, no}), or null when the model lists no such entry. */
 export function answerOffer(acts, id) {
   if (!Array.isArray(acts)) return null;
@@ -167,9 +179,16 @@ export const ACT_START = Object.freeze({
   revision: 0,
   runRevision: null,
   shown: null,
+  // Issue #121: read ends still owed before the read the run owes is over,
+  // and whether a read started after it (see the `seen` event).
+  shownWait: 0,
+  shownLater: false,
   readOut: false,
   readQueued: false,
 });
+
+// No outcome shown, and nothing counted toward its end.
+const NO_SHOWN = Object.freeze({ shown: null, shownWait: 0, shownLater: false });
 
 /**
  * The act memory. Events:
@@ -185,6 +204,10 @@ export const ACT_START = Object.freeze({
  * - read_start / read_end: a read of the model went out / came back;
  * - read {acts}: a read was drawn; a confirmation whose answer the model no
  *   longer offers closes;
+ * - seen {acts}: a read of the same settings came back and is drawn or
+ *   unchanged from the drawing (acts null when unreadable): a success
+ *   outcome ends once a read that started after the read the run owes
+ *   lists no entry with the answered id (#121); a failure stays;
  * - settings_changed: the confirmation, the outcome and a read still owed
  *   are dropped; a run out shows nothing when it ends.
  * @returns {{state: object, commands: ({type: "run", id: number, args: string[]}|{type: "read"})[]}}
@@ -197,7 +220,7 @@ export function actReduce(state, event) {
     case "press":
       if (s.phase === "running" || !isEntryId(event.id) || !isAnswer(event.answer) || !isAnswerVector(event.args)) return none;
       if (event.args[1] !== String(event.id) || event.args[2] !== event.answer) return none;
-      return { state: { ...s, phase: "confirming", id: event.id, answer: event.answer, args: [...event.args], shown: null }, commands: [] };
+      return { state: { ...s, phase: "confirming", id: event.id, answer: event.answer, args: [...event.args], ...NO_SHOWN }, commands: [] };
     case "cancel":
       return s.phase === "confirming" ? { state: { ...s, phase: "idle", id: null, answer: null, args: null }, commands: [] } : none;
     case "yes": {
@@ -215,14 +238,23 @@ export function actReduce(state, event) {
       // The answered entry's id too: the outcome is drawn in its card (#95);
       // and the answer sent, which a success line says (#118).
       const shown = { ok: event.ok === true, detail: typeof event.detail === "string" ? event.detail : "", id: s.id, answer: s.answer };
-      if (s.readOut) return { state: { ...ended, shown, readQueued: true }, commands: [] };
-      return { state: { ...ended, shown }, commands: [{ type: "read" }] };
+      // #121: with a read out, that read ends first, then the owed one.
+      if (s.readOut) return { state: { ...ended, shown, shownWait: 2, shownLater: false, readQueued: true }, commands: [] };
+      return { state: { ...ended, shown, shownWait: 1, shownLater: false }, commands: [{ type: "read" }] };
     }
     case "read_start":
-      return { state: { ...s, readOut: true }, commands: [] };
-    case "read_end":
-      if (s.readQueued) return { state: { ...s, readOut: false, readQueued: false }, commands: [{ type: "read" }] };
-      return { state: { ...s, readOut: false }, commands: [] };
+      return { state: { ...s, readOut: true, shownLater: s.shownLater || (s.shown !== null && s.shownWait === 0) }, commands: [] };
+    case "read_end": {
+      const shownWait = Math.max(0, s.shownWait - 1);
+      if (s.readQueued) return { state: { ...s, readOut: false, readQueued: false, shownWait }, commands: [{ type: "read" }] };
+      return { state: { ...s, readOut: false, shownWait }, commands: [] };
+    }
+    case "seen": {
+      const sh = s.shown;
+      if (!sh || sh.ok !== true || s.shownLater !== true || !Array.isArray(event.acts)) return none;
+      if (event.acts.some((x) => isPlainObject(x) && x.id === sh.id)) return none;
+      return { state: { ...s, ...NO_SHOWN }, commands: [] };
+    }
     case "read":
       if (s.phase !== "confirming") return none;
       if (answerVector(event.acts, s.id, s.answer) !== null) return none;
@@ -236,7 +268,7 @@ export function actReduce(state, event) {
           answer: s.phase === "confirming" ? null : s.answer,
           args: s.phase === "confirming" ? null : s.args,
           revision: s.revision + 1,
-          shown: null,
+          ...NO_SHOWN,
           readQueued: false,
         },
         commands: [],

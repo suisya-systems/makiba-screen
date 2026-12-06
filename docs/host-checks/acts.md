@@ -12,8 +12,11 @@ the entry and the answer sent and never from makiba's stdout, Issue #118;
 colour) in the answered card, under its buttons, and in the foot under the
 secretary's line. When the card is no longer drawn after that read (a real
 answer removes the entry), the line stands once at the top of the answers
-part instead. It stays through Refresh and goes at the next Answer press
-(unless the settings changed while it ran: then nothing is shown or read;
+part instead. A success line ends at the first readable read after the
+one its run owes in which the entry is no longer listed (the next Refresh
+or the 90 s re-read, Issue #121), and stays while the entry is listed; a
+failure line stays through Refresh and re-reads. Either goes at the next
+Answer press (unless the settings changed while it ran: then nothing is shown or read;
 Refresh reads the model with the new settings, and the dropped outcome is
 not shown again).
 
@@ -126,8 +129,10 @@ column.
    read the card "A question · Stand-in title 2." is gone, and at the top of
    the answers part (in columns: the top of the centre column), where the
    card stood, one line reads "Answered entry 307: yes." in the quiet
-   colour; the foot reads the same. Pressing **Refresh** keeps it. Remove
-   `/abs/path/answered` before the next check.
+   colour; the foot reads the same. Pressing **Refresh** once more removes
+   both lines and runs nothing else (Issue #121: a success line ends at the
+   first read after the one its run owes in which the entry is gone).
+   Remove `/abs/path/answered` before the next check.
 9. Make a copy of the fixture whose yes line is not the command alone, from
    the top of the repository:
    `sed 's/makiba answer 307 yes/makiba answer 307 yes --note x/' tests/fixtures/model-interface-2-answers-ranges.json > /abs/path/answers-bad-line.json`,
@@ -143,3 +148,13 @@ column.
     key"; the foot reads the same. If it reads "Answer failed: " with a refusal, the card stays with
     that line under its buttons and nothing was answered: answer it in your
     login shell instead and report the line.
+11. When the outcome line ends (Issue #121), with `stand-in-answer-leaves`
+    (and no `/abs/path/answered` file), in one column and in three
+    columns: Answer yes, then Send yes, and press nothing more. "Answered
+    entry 307: yes." stands at the top of the answers part and in the foot
+    after the one read; within two minutes (the 90 s re-read) both lines
+    are gone by themselves, and nothing ran (no new "Answering entry
+    307…"). Remove `/abs/path/answered`. Then with `stand-in-answer-fails`:
+    Answer no, then Send no; wait two minutes and press **Refresh**: the
+    "Answer failed: …" lines in the card and the foot are still there; a
+    press of **Answer yes** or **Answer no** removes them.

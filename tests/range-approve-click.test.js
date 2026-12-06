@@ -77,6 +77,7 @@ async function readScreen(first, after = null) {
       spawned.push(f(cx));
     },
   };
+  host.setCx(cx);
   const screen = new MakibaScreen();
   screen.init({}, cx);
   // The first task spawned waits on herdr-app's next command forever (as in tests/acts-click.test.js).
@@ -89,7 +90,7 @@ async function readScreen(first, after = null) {
     }
   };
   await settle();
-  host.keyboard.holder = "root";
+  host.focusHandle().focus();
   let root = null;
   const render = () => {
     host.drawn.byId.clear();
@@ -110,7 +111,7 @@ async function readScreen(first, after = null) {
   const tab = () => host.drawn.actions.get(TAB_NEXT)({}, cx);
   // The typed id's field: the InputState made after the program and prefix fields.
   const field = host.inputs[2];
-  return { screen, cx, settle, render, click, key, tab, field };
+  return { screen, cx, settle, render, click, key, tab, field, prefix: host.inputs[1] };
 }
 
 const verbs = () => host.calls.filter((c) => !(c.args[0] === "screen" && c.args[1] === "model")).map((c) => [c.program, ...c.args]);
@@ -301,3 +302,51 @@ test("one act at a time: no Answer button while the range's check is out, and Ap
   assert.ok(!screen.lineControls.some((c) => /^answer-/.test(c.id)), "no Answer button while the check is out");
   assert.ok(!screen.lineControls.some((c) => /^range-approve:/.test(c.id)));
 });
+
+test("a click on Send approval gives the root the keyboard back, while the check is out and after", async () => {
+  const { settle, render, click, field } = await readScreen(model());
+  render();
+  click(`range-approve:${ID}`);
+  render();
+  assert.equal(host.keyboard.holder, field);
+  field.type(String(ID));
+  click("range-send");
+  assert.equal(host.keyboard.holder, "root", "the id field is no longer drawn: the root holds the keyboard");
+  await settle();
+  render();
+  assert.equal(host.keyboard.holder, "root");
+});
+
+test("a wrong id sent by click gives the id field the keyboard again", async () => {
+  const { settle, render, click, field } = await readScreen(model());
+  render();
+  click(`range-approve:${ID}`);
+  render();
+  field.type("1");
+  click("range-send");
+  await settle();
+  render();
+  assert.equal(host.keyboard.holder, field);
+});
+
+for (const at of ["confirming", "checking"]) {
+  test(`typing in the prefix field while ${at} keeps the keyboard there; nothing is approved`, async () => {
+    const { screen, settle, render, click, field, prefix } = await readScreen(model());
+    render();
+    click(`range-approve:${ID}`);
+    render();
+    field.type(String(ID));
+    if (at === "checking") click("range-send");
+    prefix.focus();
+    prefix.edit(" ");
+    render();
+    assert.equal(screen.rangeState.phase, "idle", "the settings change closed it");
+    assert.equal(host.keyboard.holder, prefix, "the prefix field keeps the keyboard");
+    prefix.edit("");
+    render();
+    assert.equal(host.keyboard.holder, prefix, "and keeps it for the next character");
+    await settle();
+    render();
+    assert.equal(verbs().filter((v) => v[1] === "range").length, 0);
+  });
+}

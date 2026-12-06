@@ -319,6 +319,16 @@ export default class MakibaScreen extends View {
     // rangeRun, with the settings copied at the press. The typed id's field.
     this.rangeApprover = createRangeApprover({ exec });
     this.rangeInput = InputState.new({ placeholder: "" });
+    // Whether the id field holds the keyboard, from its own focus and blur:
+    // the root takes the keyboard back only from it, never from a settings
+    // field the person is typing in.
+    this.rangeHasKeys = false;
+    this.rangeInput.on("focus", () => {
+      this.rangeHasKeys = true;
+    });
+    this.rangeInput.on("blur", () => {
+      this.rangeHasKeys = false;
+    });
     // The Task history view (Issue #70): the read of one task's history, run
     // only from historyEvent, and the view's own state (history.js).
     this.historyReader = createHistoryReader({ exec, settings: () => this.runSettings });
@@ -626,16 +636,21 @@ export default class MakibaScreen extends View {
   // run only after that check gave the snapshot's line; never during
   // herdr-app's check. Each runs with the settings copied at the press.
   // The keyboard: the id field gets it at the press and after a refused
-  // check (its text cleared only at the press); the root gets it back when
-  // the confirmation closes. The keys' cursor waits on Cancel.
+  // check (its text cleared only at the press); the root gets it back from
+  // the id field (only while the field holds it) when the confirmation
+  // closes or the check goes out. The keys' cursor waits on Cancel.
   rangeRun(commands, cx) {
     for (const command of commands) {
       if (command.type === "focus_input") {
         if (command.clear) this.rangeInput.set_value("");
         this.rangeInput.focus();
+        this.rangeHasKeys = true;
         this.cursorAim = { id: "range-cancel", inList: false };
       } else if (command.type === "focus_root") {
-        this.focus.focus();
+        if (this.rangeHasKeys) {
+          this.rangeHasKeys = false;
+          this.focus.focus();
+        }
       } else if (checking()) {
         continue;
       } else if (command.type === "read") {

@@ -9,7 +9,10 @@
 // Added for #96: the keyboard. One flag says who holds it: the screen's
 // root (its focus handle) or one InputState (focus()); the root's
 // is_focused() is true only while the root holds it, as gpui-kit.d.ts says.
-// An InputState keeps its text (value, set_value) and records its calls.
+// An InputState keeps its text (value, set_value), records its calls and
+// keeps its `on` handlers: as the keyboard moves, the input that loses it
+// hears `blur` and the one that takes it hears `focus`; `edit` is the
+// person typing (the text changes and `change` is heard).
 // `exec` records every call and answers `screen model`, `screen confirm`
 // (as makiba 0.1.0's screen::confirmed does for act "approve": the line
 // only when the typed text equals confirm.id) and `range approve` (as the
@@ -20,6 +23,15 @@ export const TREE = Symbol("tree");
 
 /** Who holds the keyboard: "root", an InputState, or null. */
 export const keyboard = { holder: null };
+
+/** Moves the keyboard to `next` ("root" or an InputState), firing blur and focus. */
+function moveKeys(next) {
+  const was = keyboard.holder;
+  if (was === next) return;
+  keyboard.holder = next;
+  if (was && typeof was === "object") was.fire("blur");
+  if (next && typeof next === "object") next.fire("focus");
+}
 
 function element(value = "") {
   const own = { id: null, kids: [], color: null };
@@ -88,6 +100,7 @@ export const inputs = [];
 
 function inputState(o) {
   let text = o && typeof o.value === "string" ? o.value : "";
+  const handlers = new Map();
   const st = {
     calls: [],
     value: () => text,
@@ -99,15 +112,24 @@ function inputState(o) {
     type(v) {
       text = String(v);
     },
+    /** The person types into this field: the text becomes `v` and `change` is heard. */
+    edit(v) {
+      text = String(v);
+      st.fire("change");
+    },
     focus() {
       st.calls.push(["focus"]);
-      keyboard.holder = st;
+      moveKeys(st);
     },
     blur() {
-      if (keyboard.holder === st) keyboard.holder = null;
+      if (keyboard.holder === st) moveKeys(null);
     },
-    on() {
+    on(event, f) {
+      handlers.set(event, [...(handlers.get(event) || []), f]);
       return true;
+    },
+    fire(event) {
+      for (const f of handlers.get(event) || []) f({}, host.cx);
     },
   };
   inputs.push(st);
@@ -128,14 +150,18 @@ export function focusHandle() {
   return {
     is_focused: () => keyboard.holder === "root",
     focus() {
-      keyboard.holder = "root";
+      moveKeys("root");
     },
   };
 }
 
 /** Every exec call, in order: {program, args, opts}. */
 export const calls = [];
-const host = { models: [""], approve: () => ({ code: 0, stdout: "", stderr: "" }), theme: {} };
+const host = { models: [""], approve: () => ({ code: 0, stdout: "", stderr: "" }), theme: {}, cx: null };
+/** The context an input's handlers are called with. */
+export function setCx(cx) {
+  host.cx = cx;
+}
 /** The model printed by `screen model`: the first one now, the next after each `range approve`. */
 export function setModels(...stdouts) {
   host.models = stdouts;

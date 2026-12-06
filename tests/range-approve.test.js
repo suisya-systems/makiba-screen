@@ -264,7 +264,7 @@ test("send gives one check; the snapshot's line gives one run; done gives one re
   const a = press(RANGE_APPROVE_START).state;
   const b = rangeApproveReduce(a, { type: "send", typed: String(ID) });
   assert.equal(b.state.phase, "checking");
-  assert.deepEqual(b.commands, [{ type: "check", n: b.state.n, settings: SETTINGS, args: checkVector(offerOf(), String(ID)) }]);
+  assert.deepEqual(b.commands, [{ type: "focus_root" }, { type: "check", n: b.state.n, settings: SETTINGS, args: checkVector(offerOf(), String(ID)) }]);
   assert.ok(rangeApproveBusy(b.state));
   assert.deepEqual(rangeApproveReduce(b.state, { type: "send", typed: String(ID) }).commands, [], "no second check while one is out");
   const c = rangeApproveReduce(b.state, { type: "checked", n: b.state.n, ok: true, line: LINE });

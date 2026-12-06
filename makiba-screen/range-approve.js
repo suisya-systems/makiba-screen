@@ -423,8 +423,11 @@ function closed(s) {
  *   that range, with the snapshot (offer, settings copy, revision); the
  *   last outcome is dropped; commands: focus_input (cleared);
  * - cancel: confirming -> idle; command focus_root;
- * - send {typed, otherBusy}: confirming -> checking, command {type:
- *   "check", n, settings, args}; an empty text stays confirming with the
+ * (focus_root: the root takes the keyboard back from the id field, and
+ * only when the id field holds it: a settings field being typed in keeps it.)
+ * - send {typed, otherBusy}: confirming -> checking, commands focus_root
+ *   (the id field is no longer drawn) and {type: "check", n, settings,
+ *   args}; an empty text stays confirming with the
  *   "not the id" note and runs nothing;
  * - checked {n, ok, line | detail, otherBusy}: only for the check out
  *   under the snapshot's revision; the snapshot's line -> running, command
@@ -462,7 +465,7 @@ export function rangeApproveReduce(state, event) {
       const args = checkVector(s.snap, event.typed);
       if (args === null) return { state: { ...s, note: { kind: "not_id" } }, commands: [{ type: "focus_input", clear: false }] };
       const n = s.nextN;
-      return { state: { ...s, phase: "checking", n, nextN: n + 1, note: null }, commands: [{ type: "check", n, settings: s.settings, args }] };
+      return { state: { ...s, phase: "checking", n, nextN: n + 1, note: null }, commands: [{ type: "focus_root" }, { type: "check", n, settings: s.settings, args }] };
     }
     case "checked": {
       if (s.phase !== "checking" || event.n !== s.n || s.snapRevision !== s.revision) return none;

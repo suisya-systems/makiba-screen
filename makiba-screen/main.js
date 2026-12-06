@@ -119,6 +119,7 @@ import {
   bandHasRestartRow,
   RESTART_START,
 } from "./restart.js";
+import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote, NOTE_WORDS } from "./answer-note.js";
 import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerOffer, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import {
   RANGE_APPROVE_START,
@@ -350,7 +351,7 @@ export default class MakibaScreen extends View {
     // The one restarter (Issue #75, restart.js): run only from restartRun.
     this.restarter = createRestarter({ exec, settings: () => this.runSettings });
     // The one actor (Issue #95, acts.js): `makiba answer`, run only from actRun.
-    this.actor = createActor({ exec, settings: () => this.runSettings });
+    this.actor = createActor({ exec, settings: () => this.runSettings, plan: planNotedAnswer });
     // The one range approver (Issue #96, range-approve.js): `makiba screen
     // confirm`, then `makiba range approve … --yes`, run only from
     // rangeRun, with the settings copied at the press. The typed id's field.
@@ -378,6 +379,23 @@ export default class MakibaScreen extends View {
     });
     this.mergeInput.on("blur", () => {
       this.mergeHasKeys = false;
+    });
+    // The answer's optional note (Issue #100, answer-note.js): its field, the
+    // text in it, whether it holds the keyboard, and the note kept of an
+    // answer that failed.
+    this.noteInput = InputState.new({ placeholder: "" });
+    this.noteText = "";
+    this.noteHasKeys = false;
+    this.noteKept = null;
+    this.noteInput.on("change", (_e, cx) => {
+      this.noteText = String(this.noteInput.value() ?? "");
+      cx.notify();
+    });
+    this.noteInput.on("focus", () => {
+      this.noteHasKeys = true;
+    });
+    this.noteInput.on("blur", () => {
+      this.noteHasKeys = false;
     });
     // The Task history view (Issue #70): the read of one task's history, run
     // only from historyEvent, and the view's own state (history.js).
@@ -524,6 +542,8 @@ export default class MakibaScreen extends View {
     this.sendState = sendReduce(this.sendState, { type: "settings_changed" }).state;
     this.restartState = restartReduce(this.restartState, { type: "settings_changed" }).state;
     this.actState = actReduce(this.actState, { type: "settings_changed" }).state;
+    this.noteKept = null;
+    this.noteKeysBack();
     const rangeChanged = rangeApproveReduce(this.rangeState, { type: "settings_changed" });
     this.rangeState = rangeChanged.state;
     this.rangeRun(rangeChanged.commands, cx);
@@ -750,6 +770,7 @@ export default class MakibaScreen extends View {
     this.restartState = restartReduce(this.restartState, { type: "read", hasRow }).state;
     // A confirmation whose answer the model no longer offers closes (#95).
     this.actState = actReduce(this.actState, { type: "read", acts: out.answer.ok ? this.state.acts : [] }).state;
+    this.noteKeysBack();
     // A range confirmation whose range no longer offers the same closes
     // (#96); its commands (the keyboard back to the root) are the caller's
     // to run, after its own read_end commands.
@@ -769,6 +790,7 @@ export default class MakibaScreen extends View {
     const before = [this.actState.shown, this.restartState.shown, this.mergeState.shown];
     // An unreadable answers list or band says nothing about what is gone.
     this.actState = actReduce(this.actState, { type: "seen", acts: ok ? readAnswerList(out.answer.model) : null }).state;
+    this.noteKept = keptSeen(this.noteKept, ok ? readAnswerList(out.answer.model) : null);
     const band = ok ? frameView(out.answer).band : null;
     const bandRead = band !== null && band.ok === true;
     this.restartState = restartReduce(this.restartState, { type: "seen", ok: bandRead, hasRow: bandRead && bandHasRestartRow(band) }).state;
@@ -800,9 +822,25 @@ export default class MakibaScreen extends View {
     const out = actReduce(this.actState, event);
     const opened = out.state.phase === "confirming" && (this.actState.phase !== "confirming" || this.actState.id !== out.state.id || this.actState.answer !== out.state.answer);
     this.actState = out.state;
-    if (opened) this.cursorAim = { id: "act-cancel", inList: false };
+    if (opened) {
+      this.cursorAim = { id: "act-cancel", inList: false };
+      // Issue #100: a confirmation opens with no note, or with the one kept
+      // when this very answer failed.
+      this.noteText = keptFor(this.noteKept, out.state.id, out.state.answer);
+      this.noteInput.set_value(this.noteText);
+    }
+    this.noteKeysBack();
     this.actRun(out.commands, cx);
     cx.notify();
+  }
+
+  // Issue #100: the root takes the keyboard back from the note's field (only
+  // while that field holds it) once no answer confirmation draws it, and
+  // never from a range's or a merge's id field that was just given it.
+  noteKeysBack() {
+    if (!this.noteHasKeys || this.actState.phase === "confirming") return;
+    this.noteHasKeys = false;
+    if (!this.rangeHasKeys && !this.mergeHasKeys) this.focus.focus();
   }
 
   // The only place the screen runs `makiba answer` (Issue #95): a command of
@@ -815,7 +853,13 @@ export default class MakibaScreen extends View {
       if (command.type === "read") this.readInPlace(cx);
       else if (command.type === "run") {
         cx.spawn(async (cx) => {
-          const result = await this.actor.run(command.args);
+          const revision = this.revision;
+          const result = await this.actor.run(notedVector(command.args, command.note));
+          // Issue #100: the note of a failed answer is kept, unless the settings changed meanwhile.
+          if (revision === this.revision) {
+            const { id, answer } = this.actState;
+            this.noteKept = keptAfter(this.noteKept, { id, answer, note: command.note, ok: result.ok === true });
+          }
           this.actEvent({ type: "done", id: command.id, ok: result.ok === true, detail: result.detail }, cx);
         });
       }
@@ -835,6 +879,7 @@ export default class MakibaScreen extends View {
     const out = rangeApproveReduce(this.rangeState, { ...event, otherBusy });
     this.rangeState = out.state;
     this.rangeRun(out.commands, cx);
+    this.noteKeysBack();
     cx.notify();
   }
 
@@ -849,6 +894,7 @@ export default class MakibaScreen extends View {
     const out = mergeApproveReduce(this.mergeState, { ...event, otherBusy });
     this.mergeState = out.state;
     this.mergeRun(out.commands, cx);
+    this.noteKeysBack();
     cx.notify();
   }
 
@@ -1105,6 +1151,13 @@ export default class MakibaScreen extends View {
         const args = s.phase === "ok" ? answerVector(s.acts, act.id, act.answer) : null;
         if (args === null) return;
         this.actEvent({ ...act, args }, cx);
+      } else if (act.type === "yes") {
+        // Issue #100: the note as the field holds it now; one that cannot be
+        // sent runs nothing (the confirmation says why).
+        this.noteText = String(this.noteInput.value() ?? "");
+        const note = readNote(this.noteText);
+        if (note.kind === "refused") cx.notify();
+        else this.actEvent(note.kind === "note" ? { ...act, note: note.text } : act, cx);
       } else this.actEvent(act, cx);
       return;
     }
@@ -2071,7 +2124,20 @@ export default class MakibaScreen extends View {
       typeof question === "string"
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
         : [];
-    return [v_flex().gap(2).pt(6).border_t(1).border_color(t.border).child(this.line(drawn.text, t.foreground)).children(q).children(buttons)];
+    return [v_flex().gap(2).pt(6).border_t(1).border_color(t.border).child(this.line(drawn.text, t.foreground)).children(q).children(this.noteLines()).children(buttons)];
+  }
+
+  // The optional note in an answer's confirmation (Issue #100): its label,
+  // the one-line field and, with a text in it, the whole note Send sends or
+  // why it cannot be sent.
+  noteLines() {
+    const t = theme();
+    const l = noteLine(readNote(this.noteText));
+    return [
+      this.line(NOTE_WORDS.label, t.foreground),
+      Input.new(this.noteInput),
+      ...(l === null ? [] : [this.line(l.text, l.refused ? t.blocked : t.muted)]),
+    ];
   }
 
   // The last answer's outcome on top of the answers part, once, when the

@@ -1,0 +1,81 @@
+// The optional note of an answer (Issue #100): what the person typed in the
+// confirmation's one-line field, and the one addition it makes to the
+// arguments of `makiba answer <id> yes|no` (acts.js): exactly `--note` and
+// the text, as one argument, never through a shell and never split.
+//
+// Plain JavaScript with no herdr-app import, so it runs under node (see
+// tests/answer-note.test.js).
+import { isAnswerVector } from "./acts.js";
+import { planVerb } from "./answer.js";
+
+/** The words of the field and its line, approved with #100's design. */
+export const NOTE_WORDS = Object.freeze({
+  label: "Note (optional)",
+  sent: "Sent with the note: ",
+  refused: "This note cannot be sent. Use one line that does not start with “-”.",
+});
+
+// Line breaks and every other control character.
+const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+
+/** Whether text is a note the screen sends: not blank, one line, not read as an option by makiba. */
+export function isNoteText(text) {
+  return typeof text === "string" && text.trim() !== "" && !text.startsWith("-") && !CONTROL.test(text);
+}
+
+/**
+ * What the field's text means: no note (empty or only spaces), the note sent
+ * (the text without the spaces around it), or a text that is not sent.
+ * @returns {{kind: "none"} | {kind: "note", text: string} | {kind: "refused"}}
+ */
+export function readNote(raw) {
+  // Only spaces are taken off the ends: a line break is refused, not dropped.
+  const text = typeof raw === "string" ? raw.replace(/^\p{Zs}+|\p{Zs}+$/gu, "") : "";
+  if (text.trim() === "") return { kind: "none" };
+  return isNoteText(text) ? { kind: "note", text } : { kind: "refused" };
+}
+
+/** The line under the field: what Send sends with the answer, or why it does not; null with no note. */
+export function noteLine(note) {
+  if (note.kind === "note") return { text: `${NOTE_WORDS.sent}${note.text}`, refused: false };
+  return note.kind === "refused" ? { text: NOTE_WORDS.refused, refused: true } : null;
+}
+
+/** #95's vector, with the note as its one addition; a run with no note is #95's, unchanged. */
+export function notedVector(args, text) {
+  return text === undefined ? [...args] : [...args, "--note", text];
+}
+
+/** Whether args is #95's vector, or it and exactly `--note` and one note text. */
+export function isNotedVector(args) {
+  if (isAnswerVector(args)) return true;
+  return Array.isArray(args) && args.length === 5 && isAnswerVector(args.slice(0, 3)) && args[3] === "--note" && isNoteText(args[4]);
+}
+
+/** acts.js planAnswer, for an answer with or without a note. */
+export function planNotedAnswer(settings, args) {
+  if (!isNotedVector(args)) return { ok: false, error: "not an answer the screen runs" };
+  return planVerb(settings, [...args]);
+}
+
+// The note kept when sending its answer failed (the owner's change of #100's
+// design): {id, answer, text} or null, screen memory only. It comes back
+// into the field only for the same answer of the same entry; a settings
+// change drops it.
+
+/** The kept note after a run ended: of a failure, the note it carried; a run of its entry otherwise drops it. */
+export function keptAfter(kept, { id, answer, note, ok }) {
+  if (ok !== true && typeof note === "string") return { id, answer, text: note };
+  return kept !== null && kept.id === id ? null : kept;
+}
+
+/** The text a confirmation opens with: the kept note of that entry and answer, or none. */
+export function keptFor(kept, id, answer) {
+  return kept !== null && kept.id === id && kept.answer === answer ? kept.text : "";
+}
+
+/** The kept note after a read: dropped once its entry is not listed (acts.js readAnswerList; null, unreadable, keeps it). */
+export function keptSeen(kept, acts) {
+  if (kept === null || !Array.isArray(acts)) return kept;
+  return acts.some((x) => x.id === kept.id) ? kept : null;
+}

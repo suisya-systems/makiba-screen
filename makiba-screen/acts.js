@@ -13,7 +13,8 @@
 // `makiba screen model` (answer.js planVerb), then the constant `answer`,
 // the entry's id and the constant answer. Only an entry whose model line
 // (answers.entries[].lines.yes or .no) is exactly that command is offered.
-// No other argument, no shell line, no text from the model. One run at a
+// No other argument (but the person's own note, answer-note.js, Issue #100),
+// no shell line, no text from the model. One run at a
 // time, never retried; nothing runs on render, refresh, timer or focus.
 // After it ends, the outcome is shown and the model is read once (after a
 // read already out, if there is one).
@@ -133,13 +134,14 @@ export function planAnswer(settings, args) {
 
 /**
  * One run of `makiba answer` per call, never a retry.
- * @param {{exec: Function, settings: () => object, timeout?: number}} deps
+ * @param {{exec: Function, settings: () => object, timeout?: number, plan?: Function}} deps
+ *   plan: the gate and plan of one vector (planAnswer, or answer-note.js's).
  */
-export function createActor({ exec, settings, timeout = ACT_TIMEOUT_MS }) {
+export function createActor({ exec, settings, timeout = ACT_TIMEOUT_MS, plan: planOf = planAnswer }) {
   return {
     /** @returns {Promise<{ok: boolean, detail: string}>} */
     async run(args) {
-      const plan = planAnswer(settings(), args);
+      const plan = planOf(settings(), args);
       if (!plan.ok) return { ok: false, detail: plan.error };
       const { run } = plan;
       const opts = { timeout };
@@ -195,7 +197,8 @@ const NO_SHOWN = Object.freeze({ shown: null, shownWait: 0, shownLater: false })
  * - press {id, answer, args}: idle or confirming -> confirming that answer
  *   (the last outcome is dropped), only with the vector answerVector gave;
  * - cancel: confirming -> idle;
- * - yes: confirming -> running, with the one command {type: "run", id, args};
+ * - yes {note}: confirming -> running, with the one command {type: "run", id,
+ *   args}, and the note (#100) when there is one;
  * - done {id, ok, detail}: the run ended: idle; from the same settings, the
  *   outcome ({ok, detail, id, answer}: the answered entry's id and the
  *   answer sent) is shown and the
@@ -228,7 +231,7 @@ export function actReduce(state, event) {
       const runId = s.nextId;
       return {
         state: { ...s, phase: "running", nextId: runId + 1, runId, runRevision: s.revision },
-        commands: [{ type: "run", id: runId, args: [...s.args] }],
+        commands: [{ type: "run", id: runId, args: [...s.args], ...(typeof event.note === "string" ? { note: event.note } : {}) }],
       };
     }
     case "done": {

@@ -102,6 +102,35 @@ export function failureLook(unattended) {
   return unattended === true ? "unattended" : "failed";
 }
 
+// A control's look by its id (Issue #65, #86): the controls that send (#17)
+// are solid, except "Ask to start" (start:), drawn outlined so the ready
+// rows read lighter; every other control is plain (null). What a control
+// sends and its keys do not depend on its look.
+export function controlLook(id) {
+  if (typeof id !== "string") return null;
+  if (/^start:/.test(id)) return "outlined";
+  if (/^(ask|fail|discuss|change):/.test(id)) return "solid";
+  return null;
+}
+
+/**
+ * A button's colours for a look (controlLook) in a theme (screenTheme):
+ * padding, border width and colour, ground, text colour, and its hover
+ * ("bg": the theme's hover ground; "opacity": dimmed). A solid or outlined
+ * look in a theme without solid colours is drawn plain.
+ */
+export function buttonPaint(t, look, selected = false, cursor = false) {
+  const inked = typeof t.solid === "string" && typeof t.solid_foreground === "string";
+  const ground = t.background ?? t.surface;
+  if (look === "solid" && inked) {
+    return { px: 12, border: cursor ? 2 : 1, borderColor: cursor ? t.accent_ground : t.solid, bg: t.solid, text: t.solid_foreground, hover: "opacity" };
+  }
+  if (look === "outlined" && inked) {
+    return { px: 12, border: cursor ? 2 : 1, borderColor: cursor ? t.accent : t.solid, bg: selected ? t.selected ?? t.hover : ground, text: t.foreground, hover: "bg" };
+  }
+  return { px: 8, border: cursor ? 2 : 1, borderColor: cursor ? t.foreground : t.border, bg: selected ? t.selected ?? t.hover : ground, text: t.foreground, hover: "bg" };
+}
+
 // The screen's ground (Issue #65, the owner's review of the
 // first screenshots): one clear step darker than the cards (theme
 // `background`) in both themes. herdr-app's `canvas` in paper is nearly

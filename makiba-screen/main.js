@@ -119,7 +119,7 @@ import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries,
 import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
 import { ROW_PIECES, unsaid } from "./row-words.js";
-import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook } from "./look.js";
+import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint } from "./look.js";
 import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
 import {
   FILTER_START,
@@ -870,9 +870,9 @@ export default class MakibaScreen extends View {
     // control keeps its label's width (#58 host check).
     // A sidebar entry (#63) wraps too, in the sidebar's narrow column.
     const wrap = id.startsWith("pick:") || id.startsWith("side-");
-    // Issue #65: the controls that send (#17) are primary buttons.
-    const primary = /^(ask|fail|discuss|change|start):/.test(id);
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, primary);
+    // Issue #65, #86: the controls that send (#17) are solid buttons,
+    // "Ask to start" an outlined one (look.js controlLook).
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, controlLook(id));
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's
@@ -899,26 +899,27 @@ export default class MakibaScreen extends View {
   // characters. With wrap (a range's line, #57) it gets min_w(0), as
   // line() does, and shrinks and wraps beside its neighbour in a narrow
   // column.
-  button(id, label, onClick, selected, cursor = false, wrap = false, primary = false) {
+  button(id, label, onClick, selected, cursor = false, wrap = false, look = null) {
     const t = theme();
-    // Issue #65: a primary button in the theme's solid colours
-    // (ink on paper, paper on ink); the others plain, rounded.
-    const solid = primary && typeof t.solid === "string" && typeof t.solid_foreground === "string";
+    // Issue #65, #86: a solid button in the theme's solid colours (ink on
+    // paper, paper on ink), an outlined one with an ink border on the
+    // card's ground; the others plain, rounded (look.js buttonPaint).
+    const paint = buttonPaint(t, look, selected, cursor);
     return div()
       .id(id)
       .when(wrap, (el) => el.min_w(0))
-      .px(solid ? 12 : 8)
+      .px(paint.px)
       .py(4)
       // A label that may wrap (a range's line, a sidebar entry) is a card
       // with slightly rounded corners; a one-line button keeps the pill.
       .when(wrap, (el) => el.rounded(6))
       .when(!wrap, (el) => el.rounded_full())
-      .border(cursor ? 2 : 1)
-      .border_color(cursor ? (solid ? t.accent_ground : t.foreground) : solid ? t.solid : t.border)
-      .bg(solid ? t.solid : selected ? t.selected ?? t.hover : t.background ?? t.surface)
-      .text_color(solid ? t.solid_foreground : t.foreground)
-      .when(!solid, (el) => el.hover((s) => s.bg(t.hover)))
-      .when(solid, (el) => el.hover((s) => s.opacity(0.85)))
+      .border(paint.border)
+      .border_color(paint.borderColor)
+      .bg(paint.bg)
+      .text_color(paint.text)
+      .when(paint.hover === "bg", (el) => el.hover((s) => s.bg(t.hover)))
+      .when(paint.hover === "opacity", (el) => el.hover((s) => s.opacity(0.85)))
       .child(label)
       .on_click((_e, cx) => onClick(cx));
   }
@@ -1986,9 +1987,13 @@ export default class MakibaScreen extends View {
           .flex_wrap()
           .children(
             tiles.map((x) => {
-              if (!x.ok) return card(v_flex(), t).min_w(160).child(this.line(x.mark, t.blocked));
+              // Issue #85: each tile starts at its own width (at least 160 px),
+              // so the row wraps where it did, and the tiles of a row share
+              // the width left over equally (flex_auto), filling the row.
+              if (!x.ok) return card(v_flex(), t).flex_auto().min_w(160).child(this.line(x.mark, t.blocked));
               const look = tagLook(x.key);
               return card(v_flex(), t)
+                .flex_auto()
                 .min_w(160)
                 .gap(4)
                 .child(

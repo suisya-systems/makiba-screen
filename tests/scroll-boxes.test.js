@@ -1,6 +1,6 @@
 // Tests of the boxes that scroll past their cap (Issue #74): the full range
-// list, the pull request rows, a card's question and the send line in the
-// centre's foot. A scroll area capped only by max_h never scrolls on the
+// list, a card's question and the send line in the centre's foot (the pull
+// request rows have no box since Issue #134). A scroll area capped only by max_h never scrolls on the
 // host (Issue #66), so each long content stands in a box of fixed height
 // that scrolls, and a short one stands with no box (boxes.js). Runs under
 // `node --test` with no herdr-app: boxes.js and prs-view.js run here with
@@ -14,11 +14,9 @@ import { fileURLToPath } from "node:url";
 
 import {
   RANGE_LIST_BOX_LINES,
-  PR_BOX_ROWS,
   QUESTION_BOX_CHARS,
   SEND_BOX_CHARS,
   rangeListBoxed,
-  prRowsBoxed,
   questionBoxed,
   sendBoxed,
   rangeListReveal,
@@ -33,7 +31,6 @@ const lines = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1, text: `ra
 
 test("the thresholds are the approved ones", () => {
   assert.equal(RANGE_LIST_BOX_LINES, 6);
-  assert.equal(PR_BOX_ROWS, 4);
   assert.equal(QUESTION_BOX_CHARS, 160);
   assert.equal(SEND_BOX_CHARS, 120);
 });
@@ -44,15 +41,6 @@ test("the full range list stands in its box above six lines", () => {
   assert.equal(rangeListBoxed([]), false);
   assert.equal(rangeListBoxed(null), false);
   assert.equal(rangeListBoxed("1234567"), false, "not a list");
-});
-
-test("the pull request rows stand in their box above four rows", () => {
-  const prs = (n) => ({ ok: true, rows: lines(n) });
-  assert.equal(prRowsBoxed(prs(4)), false);
-  assert.equal(prRowsBoxed(prs(5)), true);
-  assert.equal(prRowsBoxed({ ok: false, rows: lines(9) }), false, "an unreadable part");
-  assert.equal(prRowsBoxed({ ok: true }), false);
-  assert.equal(prRowsBoxed(null), false);
 });
 
 test("a question stands in its box above 160 characters, counted as code points", () => {
@@ -122,17 +110,13 @@ const model = (name) => {
   return a.model;
 };
 
-test("53 pull requests stand in a box of fixed height that scrolls, never one capped by max_h", () => {
+test("53 pull requests stand with no box, every row drawn (Issue #134)", () => {
   const prs = readPullRequests(model("model-interface-2-answers-ranges.json"));
   assert.equal(prs.rows.length, 53);
   const { screen, ui } = standIns();
-  const box = walk(renderPullRequests(screen, prs, ui)).named.find((n) => n.name === "pr-rows");
-  assert.ok(box, "the rows stand in their box");
-  const names = box.calls.map((c) => c[0]);
-  assert.deepEqual(box.calls.find((c) => c[0] === "h"), ["h", 320]);
-  assert.ok(names.includes("overflow_y_scrollbar"));
-  assert.ok(!names.includes("max_h"), "a box capped by max_h alone never scrolls on the host");
-  assert.equal(box.kids.length, 53);
+  const drawn = walk(renderPullRequests(screen, prs, ui));
+  assert.equal(drawn.named.find((n) => n.name === "pr-rows"), undefined);
+  for (const r of prs.rows) assert.ok(drawn.texts.includes(r.left), r.left);
 });
 
 test("four pull requests stand with no box, every row drawn", () => {

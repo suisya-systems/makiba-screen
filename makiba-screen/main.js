@@ -54,6 +54,7 @@
 // the screen's own state, it sends nothing and runs no verb.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
+import * as gpuiBase from "gpui-base";
 import { exec, machines, theme as hostTheme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
 import {
   EXPECTED_INTERFACE,
@@ -166,7 +167,7 @@ import {
   wholeOrgLabel,
 } from "./project-filter.js";
 import { columnChildren, readyBoxed, readyReveal } from "./reveal.js";
-import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed, prRowsBoxed } from "./boxes.js";
+import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed } from "./boxes.js";
 import { REREAD_MS, SETTLE_MS, tickWants, actsBusy, readKey, inPlaceApply, keepCursor, settleAim } from "./reread.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
@@ -265,6 +266,21 @@ const drawPullRequests = renderPullRequests;
 // herdr's theme() with the screen's own meaning colours over it (look.js).
 function theme() {
   return screenTheme(hostTheme());
+}
+
+// A scrolling area with a bar that stays in view while there is more than
+// fits (Issue #134): a bar that overflow_y_scrollbar() paints follows the
+// theme and may hide at rest. The bar finds the area by its id, which must
+// scroll by overflow_y_scroll() (gpui-kit.d.ts, Scrollbar). Scrollbar is read
+// from the module's namespace, so a host without it still draws the area.
+function scrollWithBar(id, area) {
+  const bar = gpuiBase.Scrollbar;
+  return v_flex()
+    .relative()
+    .flex_1()
+    .min_h_0()
+    .child(area)
+    .when(bar !== undefined, (el) => el.child(bar.vertical(id).absolute().inset_0().mode("always")));
 }
 
 // A part drawn as a card on the ground (Issue #65).
@@ -1621,14 +1637,17 @@ export default class MakibaScreen extends View {
               .min_h_0()
               .gap(GAP_CARDS)
               .child(
-                v_flex()
-                  .id("centre-scroll")
-                  .flex_1()
-                  .min_h_0()
-                  .gap(GAP_CARDS)
-                  .overflow_y_scrollbar()
-                  .track_scroll(this.bodyScroll)
-                  .children(built.centre),
+                scrollWithBar(
+                  "centre-scroll",
+                  v_flex()
+                    .id("centre-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .gap(GAP_CARDS)
+                    .overflow_y_scroll()
+                    .track_scroll(this.bodyScroll)
+                    .children(built.centre),
+                ),
               )
               .when(built.foot.length > 0, (el) => el.child(card(v_flex(), t).flex_none().gap(GAP_ITEMS).children(built.foot))),
           )
@@ -2776,8 +2795,8 @@ export default class MakibaScreen extends View {
         return {
           el: list(
             "pull_requests",
-            // Issue #74: more than PR_BOX_ROWS rows stand in a box of fixed height that scrolls.
-            prRowsBoxed(prs) ? [v_flex().id("pr-rows").gap(12).h(320).overflow_y_scrollbar().children(prRows)] : prRows,
+            // Issue #134: every row, with no box of its own: the column scrolls.
+            prRows,
             this.line(String(prs.heading), prs.headingMark === false ? t.foreground : t.blocked),
             String(prs.heading),
           ).children((prs.marks || []).map((x) => this.line(x, t.blocked))),
@@ -3069,15 +3088,18 @@ export default class MakibaScreen extends View {
         el.child(
           // Issue #65: the parts stand on the ground, each a card of its
           // own (renderBody), as in columns; the settings are one too.
-          v_flex()
-            .id("body-scroll")
-            .flex_1()
-            .min_h_0()
-            .gap(GAP_CARDS)
-            .overflow_y_scrollbar()
-            .track_scroll(this.bodyScroll)
-            .child(card(v_flex(), t).child(this.renderSettings()))
-            .child(this.renderBody()),
+          scrollWithBar(
+            "body-scroll",
+            v_flex()
+              .id("body-scroll")
+              .flex_1()
+              .min_h_0()
+              .gap(GAP_CARDS)
+              .overflow_y_scroll()
+              .track_scroll(this.bodyScroll)
+              .child(card(v_flex(), t).child(this.renderSettings()))
+              .child(this.renderBody()),
+          ),
         ),
       );
     // The keys act on the controls drawn now: a cursor past them (the list

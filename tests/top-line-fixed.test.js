@@ -31,7 +31,7 @@ test("the header and the top line come before the scrolling area, settings and b
   const render = renderText();
   const header = render.indexOf('"makiba screen"');
   const top = render.indexOf("this.renderTop(");
-  const scroll = render.indexOf(".overflow_y_scrollbar()");
+  const scroll = render.indexOf(".overflow_y_scroll()");
   const tracked = render.indexOf(".track_scroll(this.bodyScroll)");
   const settings = render.indexOf("this.renderSettings()");
   const body = render.indexOf("this.renderBody()");
@@ -42,7 +42,7 @@ test("the header and the top line come before the scrolling area, settings and b
   assert.ok(top < scroll, "the top line is drawn outside the scrolling area");
   assert.ok(scroll < settings && tracked < settings, "the settings are inside the scrolling area");
   assert.ok(settings < body, "the body follows the settings inside the scrolling area");
-  assert.equal((render.match(/\.overflow_y_scrollbar\(\)/g) || []).length, 1, "render() has one scrolling area");
+  assert.equal((render.match(/\.overflow_y_scroll\(\)/g) || []).length, 1, "render() has one scrolling area");
 });
 
 test("an Ask to start press reveals the body inside the scrolling area", () => {

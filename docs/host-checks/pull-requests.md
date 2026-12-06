@@ -17,60 +17,56 @@ The pull requests band (Issue #44).
    no such line and no "not in the model: shared.also" mark. With no pull
    request the band says "No pull request". With an older makiba these
    "not in the model" marks still show.
-Checks 2 to 4 (Issue #74) use the stand-in (stand-in.md). This recording
-is older than makiba's words, so many names read "not in the model: …";
-that is expected. The pull requests show only for **All** repositories:
-a project picked in the left column hides the pull requests of the other
-projects, and the project "notes" has none.
+Checks 2 to 4 (Issue #134) use the stand-in (stand-in.md); check 5 uses the
+real `makiba` program. The bar is the thin scroll bar at the right edge of
+the part that scrolls; it must be there without moving the pointer.
 
-2. The rows' box in one column.
+2. Room for every row, in the middle column.
    - Load: point the stand-in at
+     `tests/fixtures/model-interface-2-rows-en.json` (12 pull requests) and
+     press **Refresh**.
+   - Make herdr-app's window as large as a display of about 2560 x 1440
+     allows, with the conversation panel closed. On a smaller display, zoom
+     herdr-app out until the twelve rows fit.
+   - Press, in the left column, **All repositories**, then **Pull requests**
+     with 12 at its right.
+   - See: the card "Pull requests 12" holds all twelve rows, "Title 1" to
+     "Title 12", and ends under the last one. No row is in a box of its own.
+   - Look at the right edge of the middle column, and at each row's **Open
+     on GitHub**: no bar is needed here. If one is drawn, write it down; it
+     must not cover a button.
+3. No room, in the middle column.
+   - Load: keep the same recording and the same view.
+   - Make the window about 1440 px wide and about 600 px high.
+   - See, without touching the mouse: the card is cut by the middle column's
+     lower edge, and the bar stands at the middle column's right edge, part
+     way down it. It covers no text and no button.
+   - Put the pointer over the rows and turn the wheel until it stops.
+     "Title 12" comes fully into view, and the bar moves to the bottom. The
+     secretary's card under the column stays where it is.
+   - Make the window about 1100 px wide (two columns): the same.
+   - Do this once in a dark theme (graphite) and once in the light theme
+     (paper): the bar can be seen in both.
+4. One column.
+   - Load: keep the same recording. Make the window narrower than 1024 px.
+   - See, without touching the mouse: the bar stands at the screen's right
+     edge, below the top line.
+   - Turn the wheel down to the card "Pull requests 12": its twelve rows
+     follow each other with no box, and the cards of the views and the
+     projects come after "Title 12".
+   - Point the stand-in at
      `tests/fixtures/model-interface-2-answers-ranges.json` (53 pull
-     requests) and press **Refresh**.
-   - Make the screen narrow enough for one column (layout.md, check 1).
-   - Find: scroll the screen down to the heading "not in the model: tab.prs
-     · 53". There is nothing to press.
-   - See: the rows stand under the heading in a box about 320 px high.
-   - Put the pointer over the rows and turn the wheel. The rows move inside
-     the box while the heading stays and the box keeps its height. Keep
-     turning: the last row comes fully into view.
-3. The same box in the middle column.
-   - Load: keep the same recording.
-   - Make the screen about 1440 px wide, for three columns (layout.md,
-     check 2).
-   - Press, in the left column, its first entry: "All repositories" in
-     makiba's words, and with this recording "not in the model: projects
-     heading words ("All repositories"), each project's range, budget and
-     state line". It turns grey; no project entry ("notes", "loom",
-     "loom-screen") is grey.
-   - Press, lower in the left column, the entry "not in the model: tab.prs"
-     with "53" at its right ("Pull requests 53" in makiba's words). It
-     turns grey.
-   - See: the middle column now starts with the heading "not in the model:
-     tab.prs · 53", and the rows stand under it in a box about 320 px high.
-     If the heading ends in another number than 53 (for example "· 0"), a
-     project is still picked: press the first entry again.
-   - Put the pointer over the rows and turn the wheel. The rows move inside
-     the box while the heading stays, and the last row can be reached.
-   - Put the pointer on the middle column outside the box (for example on
-     the heading) and turn the wheel. The column itself scrolls.
-   - If the rows do not move inside the box, write that down: a box of
-     fixed height does not scroll inside a column.
-4. Four pull requests: no box.
-   - Load: make a copy of the recording that keeps its first 4 pull
-     requests. In a WSL terminal, from the top of this repository:
-
-     ```
-     node -e 'const fs=require("fs");const [src,dst]=process.argv.slice(1);const a=JSON.parse(fs.readFileSync(src,"utf8"));a.model.pull_requests=a.model.pull_requests.slice(0,4);a.model.views.pull_requests.count=4;fs.writeFileSync(dst,JSON.stringify(a))' tests/fixtures/model-interface-2-answers-ranges.json "$HOME/stand-in-prs4.json"
-     ```
-
-     Point the stand-in at `$HOME/stand-in-prs4.json` and press
-     **Refresh**.
-   - In three columns: press the left column's first entry as in check 3,
-     then the entry "not in the model: tab.prs" with "4" at its right.
-   - See: the heading "not in the model: tab.prs · 4" and its four rows,
-     with no box of their own and no empty space under them.
-   - In one column, the same heading and four rows stand in the screen
-     with no box.
-   - Afterwards remove the copy (`rm "$HOME/stand-in-prs4.json"`) and set
-     the program back.
+     requests; many names read "not in the model: …", which is expected) and
+     press **Refresh**: the 53 rows can be scrolled through to the last,
+     "loom#1171". Then set the program back.
+5. With the conversation panel (the real `makiba`, with more than four pull
+   requests listed).
+   - Make the window about 1440 px wide or more, press **All repositories**,
+     then **Pull requests** in the left column.
+   - Press **Open** in the card at the foot of the middle column. The panel
+     opens at a quarter of the height. Then press **Half** at the top of the
+     screen, then **Close**.
+   - See, at the quarter, at the half and closed: when the rows fit they are
+     all shown; when they do not, the bar is there and the wheel reaches the
+     last row.
+   - At **Whole** the screen keeps about 120 px and shows no list, as before.

@@ -1,8 +1,10 @@
 // Issue #97 (slice A): the pending merges of `makiba screen model`
 // (model.merges, makiba#1414 at c51dc2f) read into cards (merges.js), kept
 // to the filtered project (project-filter.js), and drawn by main.js after
-// the answer cards in one column and in columns, read only: the model's
-// "Approve exactly this" is a label that presses nothing and runs nothing.
+// the answer cards in one column and in columns. Drawing runs nothing: the
+// model's "Approve exactly this" is the one control a card adds, on a card
+// that offers the approval (Issue #103, tests/merge-approve-click.test.js
+// for what its press does).
 // The fixture is built by hand from the producer's row (no recording with
 // merges exists yet), placeholders only; it is spliced into the rows
 // fixture of interface 2. render() runs under node through the stand-in
@@ -114,7 +116,7 @@ async function readScreen(answer) {
 const MERGE_TEXTS = ["example-org/loom-3#1217", "squash", "Gate: Text 21", "Text 22", "Text 23", "Approve exactly this", "example-org/loom-3#1220 · rebase", "not readable: merges[2].approve", "#515", "not readable: merges[3].pr"];
 
 for (const width of [null, 1440]) {
-  test(`width ${width}: the merge cards are drawn after the answer cards and press nothing`, async () => {
+  test(`width ${width}: the merge cards are drawn after the answer cards and run nothing; the offering cards add their Approve control`, async () => {
     const { screen, render } = await readScreen(doc());
     screen.screenWidth = width;
     const texts = render();
@@ -124,13 +126,14 @@ for (const width of [null, 1440]) {
     const question = texts.indexOf("Text 7");
     assert.ok(question >= 0 && question < texts.indexOf("example-org/loom-3#1217"), "after the answer card");
     assert.ok(texts.indexOf("#515") < texts.lastIndexOf("Ranges") || !texts.includes("Ranges"), "before the ranges");
-    // Read only: the same controls as with no merges, and nothing run but the read.
+    // Nothing run but the read; the controls of no merges, plus the Approve
+    // control of each card that offers it (512 and 513, Issue #103).
     const ids = [...host.drawn.byId.keys()].sort();
     assert.ok(host.calls.length > 0 && host.calls.every((c) => c.args[0] === "screen" && c.args[1] === "model"), "no verb but the read");
     const without = await readScreen(doc(null));
     without.screen.screenWidth = width;
     const plain = without.render();
-    assert.deepEqual([...host.drawn.byId.keys()].sort(), ids, "the merge cards add no control");
+    assert.deepEqual([...[...host.drawn.byId.keys()], "control-merge-approve:512", "control-merge-approve:513"].sort(), ids, "the merge cards add only their Approve controls");
     for (const t of ["Gate: Text 21", "Approve exactly this", "#515"]) assert.ok(!plain.includes(t), `${t} is not drawn without merges`);
   });
 }

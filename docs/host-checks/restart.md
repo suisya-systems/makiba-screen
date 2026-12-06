@@ -98,3 +98,12 @@ screen runs.
     "denied: no valid key"), and the top line's "updated … ago" keeps
     counting from before: makibad was not restarted. Pick **wsl** again
     afterwards.
+12. When the outcome line ends (Issue #121). After check 7 (the stand-in
+    still prints the fault), wait two minutes and press **Refresh**: the
+    "Restarted makibad onto the installed binary." line is still there,
+    since the binary_replaced row is still drawn. After check 8, likewise:
+    the "Restart failed: …" line is still there. After check 10 (the row
+    is gone after the read the restart owes), press **Refresh** once more,
+    or wait two minutes: the "Restarted makibad" line is gone and nothing
+    ran; if makibad was still starting, the line stays beside the read
+    error until a read of the model succeeds without the row.

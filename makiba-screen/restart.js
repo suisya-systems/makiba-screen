@@ -111,9 +111,16 @@ export const RESTART_START = Object.freeze({
   revision: 0,
   runRevision: null,
   shown: null,
+  // Issue #121: as acts.js (read ends still owed before the owed read is
+  // over; whether a read started after it).
+  shownWait: 0,
+  shownLater: false,
   readOut: false,
   readQueued: false,
 });
+
+// No outcome shown, and nothing counted toward its end.
+const NO_SHOWN = Object.freeze({ shown: null, shownWait: 0, shownLater: false });
 
 /**
  * The restart memory. Events:
@@ -126,6 +133,10 @@ export const RESTART_START = Object.freeze({
  * - read_start / read_end: a read of the model went out / came back;
  * - read {hasRow}: a read was drawn; with no binary_replaced row, a
  *   confirmation closes;
+ * - seen {ok, hasRow}: a read of the same settings came back and is drawn
+ *   or unchanged from the drawing: a success outcome ends once a readable
+ *   read that started after the read the run owes draws no binary_replaced
+ *   row (#121); a failure stays;
  * - settings_changed: the confirmation, the outcome and a read still owed
  *   are dropped; a run out shows nothing when it ends.
  * @returns {{state: object, commands: ({type: "run", id: number}|{type: "read"})[]}}
@@ -136,7 +147,7 @@ export function restartReduce(state, event) {
   if (!event || typeof event !== "object") return none;
   switch (event.type) {
     case "press":
-      return s.phase === "idle" ? { state: { ...s, phase: "confirming", shown: null }, commands: [] } : none;
+      return s.phase === "idle" ? { state: { ...s, phase: "confirming", ...NO_SHOWN }, commands: [] } : none;
     case "cancel":
       return s.phase === "confirming" ? { state: { ...s, phase: "idle" }, commands: [] } : none;
     case "yes": {
@@ -152,19 +163,26 @@ export function restartReduce(state, event) {
       const ended = { ...s, phase: "idle", runId: null, runRevision: null };
       if (s.runRevision !== s.revision) return { state: ended, commands: [] };
       const shown = { ok: event.ok === true, detail: typeof event.detail === "string" ? event.detail : "" };
-      if (s.readOut) return { state: { ...ended, shown, readQueued: true }, commands: [] };
-      return { state: { ...ended, shown }, commands: [{ type: "read" }] };
+      if (s.readOut) return { state: { ...ended, shown, shownWait: 2, shownLater: false, readQueued: true }, commands: [] };
+      return { state: { ...ended, shown, shownWait: 1, shownLater: false }, commands: [{ type: "read" }] };
     }
     case "read_start":
-      return { state: { ...s, readOut: true }, commands: [] };
-    case "read_end":
-      if (s.readQueued) return { state: { ...s, readOut: false, readQueued: false }, commands: [{ type: "read" }] };
-      return { state: { ...s, readOut: false }, commands: [] };
+      return { state: { ...s, readOut: true, shownLater: s.shownLater || (s.shown !== null && s.shownWait === 0) }, commands: [] };
+    case "read_end": {
+      const shownWait = Math.max(0, s.shownWait - 1);
+      if (s.readQueued) return { state: { ...s, readOut: false, readQueued: false, shownWait }, commands: [{ type: "read" }] };
+      return { state: { ...s, readOut: false, shownWait }, commands: [] };
+    }
+    case "seen": {
+      const sh = s.shown;
+      if (!sh || sh.ok !== true || s.shownLater !== true || event.ok !== true || event.hasRow !== false) return none;
+      return { state: { ...s, ...NO_SHOWN }, commands: [] };
+    }
     case "read":
       return s.phase === "confirming" && event.hasRow !== true ? { state: { ...s, phase: "idle" }, commands: [] } : none;
     case "settings_changed":
       return {
-        state: { ...s, phase: s.phase === "confirming" ? "idle" : s.phase, revision: s.revision + 1, shown: null, readQueued: false },
+        state: { ...s, phase: s.phase === "confirming" ? "idle" : s.phase, revision: s.revision + 1, ...NO_SHOWN, readQueued: false },
         commands: [],
       };
     default:

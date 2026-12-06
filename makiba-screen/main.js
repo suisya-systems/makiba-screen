@@ -138,6 +138,7 @@ import {
   mergeApproveDraw,
   mergeApproveReduce,
   mergeCardAct,
+  mergeEntryIds,
   mergeOffer,
   mergeShownPlace,
   mergeShownText,
@@ -577,6 +578,7 @@ export default class MakibaScreen extends View {
       if (revision !== this.revision) return this.restartRun(ended.commands, cx);
       const rangeRead = this.applyRead(out, cx);
       const mergeRead = this.mergeRead(out);
+      this.outcomeSeen(out, cx);
       cx.notify();
       this.restartRun(ended.commands, cx);
       this.actRun(actEnded.commands, cx);
@@ -653,6 +655,9 @@ export default class MakibaScreen extends View {
         mergeRead = this.mergeRead(out);
         cx.notify();
       }
+      // Issue #121: a read drawn or unchanged from the drawing may end a
+      // success line; one held back by a busy act ends nothing.
+      if (!busy) this.outcomeSeen(out, cx);
       this.restartRun(ended.commands, cx);
       this.actRun(actEnded.commands, cx);
       this.rangeRun([...rangeEnded.commands, ...rangeRead], cx);
@@ -731,6 +736,23 @@ export default class MakibaScreen extends View {
     const rangeRead = rangeApproveReduce(this.rangeState, { type: "read", read: out.answer.ok ? this.state.rangeApprovals : null });
     this.rangeState = rangeRead.state;
     return rangeRead.commands;
+  }
+
+  // Issue #121: a read of the current settings, drawn or unchanged from the
+  // drawing, into the answer, restart and merge approval memories: a success
+  // line ends once a read that started after the read its run owed no longer
+  // lists the act (acts.js, restart.js, merge-approve.js `seen`); a failure
+  // line stays. Nothing is sent or run. An unchanged read asks no redraw of
+  // its own, so a line ended here asks for one.
+  outcomeSeen(out, cx) {
+    const ok = out.answer.ok === true;
+    const before = [this.actState.shown, this.restartState.shown, this.mergeState.shown];
+    this.actState = actReduce(this.actState, { type: "seen", acts: ok ? readAnswerActs(out.answer.model) : null }).state;
+    const hasRow = ok && bandHasRestartRow(frameView(out.answer).band);
+    this.restartState = restartReduce(this.restartState, { type: "seen", ok, hasRow }).state;
+    this.mergeState = mergeApproveReduce(this.mergeState, { type: "seen", ids: ok ? mergeEntryIds(out.answer.model) : null }).state;
+    const after = [this.actState.shown, this.restartState.shown, this.mergeState.shown];
+    if (before.some((x, i) => x !== after[i])) cx.notify();
   }
 
   // After applyRead (Issue #103): a merge confirmation whose entry no longer

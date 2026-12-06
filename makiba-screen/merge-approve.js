@@ -368,9 +368,27 @@ export const MERGE_APPROVE_START = Object.freeze({
   note: null,
   revision: 0,
   shown: null,
+  // Issue #121: as acts.js (read ends still owed before the owed read is
+  // over; whether a read started after it).
+  shownWait: 0,
+  shownLater: false,
   readOut: false,
   readQueued: false,
 });
+
+// No outcome shown, and nothing counted toward its end.
+const NO_SHOWN = Object.freeze({ shown: null, shownWait: 0, shownLater: false });
+
+/**
+ * The ids of every entry of model.merges (offered, marked or not), or null
+ * when the model has no readable merges list: what "the entry is still
+ * listed" reads (#121).
+ * @returns {unknown[]|null}
+ */
+export function mergeEntryIds(model) {
+  if (!isPlainObject(model) || !Array.isArray(model.merges)) return null;
+  return model.merges.filter((e) => isPlainObject(e)).map((e) => e.id);
+}
 
 /** Whether a check or a run is out (no other act may run meanwhile). */
 export function mergeApproveBusy(state) {
@@ -406,6 +424,10 @@ function closed(s) {
  * - read_start / read_end: a read of the model went out / came back;
  * - read {read}: readMergeApprovals of a read drawn: a confirmation or a
  *   check whose entry no longer offers the same is closed (focus_root);
+ * - seen {ids}: a read of the same settings came back and is drawn or
+ *   unchanged from the drawing (mergeEntryIds; null when unreadable): a
+ *   success outcome ends once a read that started after the read the run
+ *   owes lists no entry with its id (#121); a failure stays;
  * - settings_changed: the confirmation, a check out, the outcome and a
  *   read still owed are dropped; a run out shows nothing when it ends.
  * @returns {{state: object, commands: object[]}}
@@ -420,7 +442,7 @@ export function mergeApproveReduce(state, event) {
       const settings = copySettings(event.settings);
       if (settings === null) return none;
       return {
-        state: { ...s, phase: "confirming", snap: event.offer, settings, snapRevision: s.revision, n: null, note: null, shown: null },
+        state: { ...s, phase: "confirming", snap: event.offer, settings, snapRevision: s.revision, n: null, note: null, ...NO_SHOWN },
         commands: [{ type: "focus_input", clear: true }],
       };
     }
@@ -452,14 +474,22 @@ export function mergeApproveReduce(state, event) {
       const ended = closed(s);
       if (!same) return { state: ended, commands: [] };
       const shown = { ok: event.ok === true, detail: typeof event.detail === "string" ? event.detail : "", id };
-      if (s.readOut) return { state: { ...ended, shown, readQueued: true }, commands: [] };
-      return { state: { ...ended, shown }, commands: [{ type: "read" }] };
+      if (s.readOut) return { state: { ...ended, shown, shownWait: 2, shownLater: false, readQueued: true }, commands: [] };
+      return { state: { ...ended, shown, shownWait: 1, shownLater: false }, commands: [{ type: "read" }] };
     }
     case "read_start":
-      return { state: { ...s, readOut: true }, commands: [] };
-    case "read_end":
-      if (s.readQueued) return { state: { ...s, readOut: false, readQueued: false }, commands: [{ type: "read" }] };
-      return { state: { ...s, readOut: false }, commands: [] };
+      return { state: { ...s, readOut: true, shownLater: s.shownLater || (s.shown !== null && s.shownWait === 0) }, commands: [] };
+    case "read_end": {
+      const shownWait = Math.max(0, s.shownWait - 1);
+      if (s.readQueued) return { state: { ...s, readOut: false, readQueued: false, shownWait }, commands: [{ type: "read" }] };
+      return { state: { ...s, readOut: false, shownWait }, commands: [] };
+    }
+    case "seen": {
+      const sh = s.shown;
+      if (!sh || sh.ok !== true || s.shownLater !== true || !Array.isArray(event.ids)) return none;
+      if (event.ids.includes(sh.id)) return none;
+      return { state: { ...s, ...NO_SHOWN }, commands: [] };
+    }
     case "read": {
       if (s.phase !== "confirming" && s.phase !== "checking") return none;
       const offer = mergeOffer(event.read, s.snap.id);
@@ -469,7 +499,7 @@ export function mergeApproveReduce(state, event) {
     case "settings_changed": {
       const open = s.phase === "confirming" || s.phase === "checking";
       return {
-        state: { ...(open ? closed(s) : s), revision: s.revision + 1, shown: null, readQueued: false },
+        state: { ...(open ? closed(s) : s), revision: s.revision + 1, ...NO_SHOWN, readQueued: false },
         commands: open ? [{ type: "focus_root" }] : [],
       };
     }

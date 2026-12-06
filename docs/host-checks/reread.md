@@ -2,13 +2,13 @@
 
 While the screen is open, it reads `makiba screen model` by itself once
 every 90 seconds (Issue #101), with the same program, machine and prefix as
-Refresh. The read after an answer or a restart is drawn the same way
+Refresh. The read after an answer, a restart or a range approval is drawn the same way
 (Issue #104): the last drawing stays while the read is out, and the new one
 replaces it in place, with no "Loading…", the columns kept, the scroll kept
 and the keyboard cursor on the same control. An answer that is the same as
 the one drawn redraws nothing. A tick only reads: it never sends, answers,
 restarts or opens anything, and it does not read while a confirmation is
-open, an answer or a restart runs, a message is being sent, a read is out,
+open, an answer, a restart or a range approval runs, a message is being sent, a read is out,
 or the settings changed (press Refresh then). With today's makiba most
 reads differ (the "updated N s ago" words and the ages count up), so most
 ticks redraw those words in place.

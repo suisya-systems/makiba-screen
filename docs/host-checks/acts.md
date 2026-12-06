@@ -98,8 +98,8 @@ column.
 5. In one column, then again in three columns, in a light and a dark
    theme: click **Answer yes**, then **Send yes**. For a moment the card
    reads "Answering entry 307…" with no button, and no other card shows
-   Answer buttons; then the screen reads the model once ("Loading…", then
-   the screen again). The card is still there (the stand-in still prints
+   Answer buttons; then the screen reads the model once, in place (no
+   "Loading…": Issue #104, reread.md). The card is still there (the stand-in still prints
    it) with its two buttons, and right under them, in the card, a line
    reads "Answer: answered 307 yes" in the quiet colour. The foot, under
    the secretary's line, reads the same. Pressing **Refresh** keeps both

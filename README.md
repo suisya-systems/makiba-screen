@@ -114,6 +114,13 @@ types keys.
     the argument vector of `makiba screen history --task <id>`, one read
     per press, the reading of its answer (every row, every field) and what
     the view draws, plain JavaScript tested under node.
+  - `reread.js` — the screen's own re-read of `makiba screen model` once
+    every 90 s while open (Issue #101) and the in-place read it shares with
+    the read after an answer or a restart (Issue #104): when a tick reads
+    (never while a read is out, the settings changed, or an act is open,
+    running or owed its read), whether a read is drawn (only a changed
+    answer) and how the keys' cursor is kept. A tick only reads. Plain
+    JavaScript tested under node.
 - `docs/host-checks/` — what only the person can check, one file per part.
 - `reference/` — herdr-app's mod API files (`AGENTS.md` as
   `herdr-app-AGENTS.md`, `herdr.d.ts`, `gpui-kit.d.ts`, with herdr-app's

@@ -67,7 +67,7 @@ screen runs.
    cancels).
 7. Click **Restart**, then **Restart now**. For a moment the line under the
    hint reads "Restarting makibad…" with no button; then the screen reads
-   the model once ("Loading…", then the screen again) and the centre's
+   the model once, in place (no "Loading…": Issue #104, reread.md) and the centre's
    foot, under the secretary's line, reads "Restart:
    makibad: restarted onto /stand-in" in the quiet colour. The band and its
    Restart button are still there (the stand-in still prints the fault).

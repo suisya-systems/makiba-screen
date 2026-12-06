@@ -103,3 +103,12 @@ open. To see a waiting secretary, use the stand-in (stand-in.md) with
 14. With the secretary in its own pane in the screen's own tab, press Open:
     its pane is parked and the screen grows, the kept pane appears below
     it, and the panel still rests at about a quarter of the tab's height.
+15. The buttons' words (Issue #130), with a makiba that carries makiba#1446.
+    Point **makiba program** at an executable file holding the two lines
+    `#!/bin/sh` and `exec /abs/path/makiba screen model --lang ja`, press
+    Refresh, then press 会話を開く under the secretary's line. The first line
+    of the screen reads クォーター (marked), ハーフ, 全体, 閉じる, with no
+    Latin letter; press 閉じる. With `--lang en` in the file, Refresh and
+    press "Open the conversation": the line reads Quarter (marked), Half,
+    Whole, Close; press Close. A label starting with `conv.` is a word that
+    makiba does not send. Set the program back afterwards.

@@ -72,9 +72,37 @@ test("no groups in the model: every Issue that is not an open task is drawn loos
   assert.ok(card.marks.includes(`range ${ID} · not in the model: groups`));
 });
 
-test("the screen draws the loose Issues of an unreadable group, at one column and at 1440", async () => {
-  const d = doc((g) => (g.groups.folded[0].words = null));
-  const merged = range(d).groups.folded[0].issues;
+// Diff review round 2: an open task's own entry in items is read too.
+const breakActiveCopy = (g) => {
+  const k = g.items.findIndex((e) => e.issue === g.active[0].issue);
+  g.items[k].words = null;
+};
+
+test("an open task whose entry in items is unreadable keeps that entry's mark", () => {
+  const g = range(doc(breakActiveCopy));
+  const card = readRangeCard(g);
+  assert.deepEqual(
+    card.active.map((it) => it.issue),
+    g.active.map((e) => e.issue),
+  );
+  assert.deepEqual(card.marks, [`range ${ID} · items: loom-2#${g.active[0].issue} · unreadable: no words`]);
+});
+
+test("an Issue listed twice in items: its second entry is drawn loose", () => {
+  const g = range(
+    doc((x) => {
+      const copy = { ...x.items[0], title: "r114-copy" };
+      x.items.push(copy);
+    }),
+  );
+  const card = readRangeCard(g);
+  assert.deepEqual(
+    card.loose.map((it) => [it.title, it.itemIndex]),
+    [["r114-copy", g.items.length - 1]],
+  );
+});
+
+async function screenOf(d) {
   host.setAnswer(JSON.stringify(d));
   host.setTheme({ background: "#fafaf9", foreground: "#1c1917", border: "#e7e5e4", muted: "#78716c" });
   globalThis.localStorage = { getItem: () => JSON.stringify({ program: "/abs/makiba", prefixText: "" }), setItem() {} };
@@ -92,12 +120,32 @@ test("the screen draws the loose Issues of an unreadable group, at one column an
   screen.init({}, cx);
   await Promise.all(spawned.slice(1));
   assert.equal(screen.state.phase, "ok", screen.state.message);
-  for (const width of [null, 1440]) {
+  const at = (width) => {
     screen.screenWidth = width;
     host.counts.texts.length = 0;
     screen.render(cx);
-    const all = host.counts.texts;
+    return [...host.counts.texts];
+  };
+  return at;
+}
+
+test("the screen draws the loose Issues of an unreadable group, at one column and at 1440", async () => {
+  const d = doc((g) => (g.groups.folded[0].words = null));
+  const merged = range(d).groups.folded[0].issues;
+  const at = await screenOf(d);
+  for (const width of [null, 1440]) {
+    const all = at(width);
     for (const n of merged) assert.ok(all.some((x) => new RegExp(`r114-${n}(?!\\d)`).test(x)), `width ${width}: r114-${n} is drawn`);
     assert.ok(all.includes(`range ${ID} · groups.folded[0] unreadable: words`), `width ${width}: the mark is drawn`);
+  }
+});
+
+test("the screen draws the mark of an open task's unreadable entry in items, at one column and at 1440", async () => {
+  const d = doc(breakActiveCopy);
+  const g = range(d);
+  const at = await screenOf(d);
+  for (const width of [null, 1440]) {
+    const all = at(width);
+    assert.ok(all.includes(`range ${ID} · items: loom-2#${g.active[0].issue} · unreadable: no words`), `width ${width}: the mark is drawn`);
   }
 });

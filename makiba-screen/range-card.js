@@ -82,7 +82,8 @@ function readGroup(x, where) {
  *   loose: (the same shape as a group's items)[],
  *   marks: string[]}}
  *   itemIndex: the entry's index in g.items (its row in the rows layout), or -1.
- *   loose: the Issues of g.items in no readable group and not open tasks.
+ *   loose: the entries of g.items in no readable group and not open tasks
+ *   (and any later copy of an Issue listed twice in g.items).
  */
 export function readRangeCard(g) {
   const r = isPlainObject(g) ? g : {};
@@ -106,6 +107,12 @@ export function readRangeCard(g) {
       const itemIndex = n !== null && itemAt.has(n) ? itemAt.get(n) : -1;
       const it = readItem(e, j);
       if (itemIndex < 0) mark(`active task ${it.ref ?? `active ${j + 1}`} not in items`);
+      // The task's own entry in items is read too: its mark is never hidden
+      // behind a readable copy in active.
+      else {
+        const copy = readItem(items[itemIndex], itemIndex);
+        if (copy.unreadable) mark(`items: ${copy.text}`);
+      }
       active.push({ ...it, issue: n, itemIndex });
     });
   }
@@ -179,7 +186,8 @@ export function readRangeCard(g) {
   // Issue read is hidden.
   const loose = items
     .map((e, k) => ({ n: issueOf(e), k }))
-    .filter(({ n }) => n === null || (!grouped.has(n) && !listed.has(n)))
+    // An Issue listed twice in items: its later copies are drawn here too.
+    .filter(({ n, k }) => n === null || itemAt.get(n) !== k || (!grouped.has(n) && !listed.has(n)))
     .map(({ n, k }) => ({ ...readItem(items[k], k), issue: n, itemIndex: k }));
   if (loose.length > 0) mark(`in no group: ${loose.map((it) => it.ref ?? `item ${it.itemIndex + 1}`).join(", ")}`);
   return { active, groups, loose, marks };

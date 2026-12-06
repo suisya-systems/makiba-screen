@@ -96,8 +96,10 @@ open. To see a waiting secretary, use the stand-in (stand-in.md) with
     split.
 13. From Quarter press Whole, drag the border a little, then press Quarter:
     the screen returns to its Quarter height. Again, but press Half after
-    the drag: the screen returns to the half. A drag at any size is never
-    undone by itself.
+    the drag: the screen returns to the half. Drag the border at Quarter,
+    then press Half: the screen goes to the half (not past it); drag it at
+    Half, then press Quarter: the panel goes to about a quarter. A drag at
+    any size is never undone by itself.
 14. With the secretary in its own pane in the screen's own tab, press Open:
     its pane is parked and the screen grows, the kept pane appears below
     it, and the panel still rests at about a quarter of the tab's height.

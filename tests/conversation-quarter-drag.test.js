@@ -79,3 +79,41 @@ test("Whole from Quarter, dragged to between the half and the quarter (screen 40
   assert.deepEqual(quarter.ran, [DOWN(50)]);
   assert.equal(quarter.state.moved, -150);
 });
+
+// Diff review, round 2: a drag at Quarter or Half is counted too. The
+// offset is taken from the last size's anchor (its offset and the screen's
+// height when it was pressed) and the screen's height now.
+test("a drag at Quarter (screen 450 -> 350): Half moves up 50 to the half, not 150", () => {
+  const d = opened();
+  d.feed({ type: "screen_size", height: 450 });
+  d.feed({ type: "screen_size", height: 350 });
+  d.ran = [];
+  d.press("half", 350);
+  assert.deepEqual(d.ran, [{ name: "pane.resize", args: { direction: "up", pane: "p9", px: 50 } }]);
+  assert.equal(d.state.panel.size, "half");
+  assert.equal(d.state.moved, 0);
+});
+
+test("a drag at Half (screen 300 -> 250): Quarter moves down 200 to its place, not 150", () => {
+  const d = opened();
+  d.press("half", 450);
+  d.feed({ type: "screen_size", height: 300 });
+  d.feed({ type: "screen_size", height: 250 });
+  d.ran = [];
+  d.press("quarter", 250);
+  assert.deepEqual(d.ran, [DOWN(200)]);
+  assert.equal(d.state.panel.size, "quarter");
+  assert.equal(d.state.moved, -150);
+});
+
+test("a drag at Quarter, then Whole and Half: Half lands at the half", () => {
+  const d = opened();
+  d.feed({ type: "screen_size", height: 450 });
+  d.feed({ type: "screen_size", height: 400 });
+  d.press("whole", 400);
+  d.feed({ type: "screen_size", height: 120 });
+  d.ran = [];
+  d.press("half", 120);
+  assert.deepEqual(d.ran, [DOWN(180)], "the screen goes from 120 back to 300");
+  assert.equal(d.state.moved, 0);
+});

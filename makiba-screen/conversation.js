@@ -430,11 +430,14 @@ function tabOf(entries, pane) {
  *   ownedTab its tab (Issue #9: the panel acts on that pane in that tab only);
  * - moved: the border's offset from the half (px; up positive: Whole; down
  *   negative: Quarter), for the other sizes to move it back;
- * - base: the offset when Whole was pressed (0 from Half, -quarter from Quarter);
+ * - base: the anchor's offset: the border's offset when the last size was
+ *   pressed, before its resize (the open's sizing: 0 at the half);
  * - quarter: how far below the half Quarter sits (px), measured by the open
  *   (Issue #120) or at a press that leaves Half; null until known;
- * - heightBefore / heightNow: the screen's height when Whole was pressed and
- *   the last height reported since Whole ran (Half and Quarter count from the first);
+ * - heightBefore / heightNow: the anchor's screen height (when the last size
+ *   was pressed) and the last height reported since; a press counts the
+ *   border's offset as base + (heightBefore - heightNow), so a drag by the
+ *   person at any size is counted;
  * - error: the last failure of a press, shown on the panel line;
  * - busy: a press or an open is under way (further presses do nothing);
  * - wait: the open being followed on the timer (openTick's wait);
@@ -519,6 +522,13 @@ function issue(state, steps, revision, entry) {
   return { state: { ...state, nextId: id + 1, pending: [...state.pending, { id, ...entry }] }, command };
 }
 
+// The screen's height now, for a size's anchor: the last one reported since
+// the anchor (screen_size), else the press's, else null (not known).
+function anchorHeight(state, h) {
+  if (typeof state.heightNow === "number") return state.heightNow;
+  return typeof h === "number" && Number.isFinite(h) && h > 0 ? h : null;
+}
+
 function press(state, event) {
   const none = { state, commands: [] };
   if (state.busy) return none;
@@ -547,13 +557,15 @@ function press(state, event) {
   }
   let sized = null;
   let quarter = state.quarter;
+  let offset = state.moved;
   if (step.type === "size") {
     let moved = state.moved;
-    // After a drag while Whole, Half (or Quarter) counts the border from
-    // where it was before Whole, by how far the screen's height moved.
-    const dragged =
-      after.size !== "whole" && typeof state.heightBefore === "number" && typeof state.heightNow === "number";
+    // The border's offset now: from the last size's anchor (its offset and
+    // the screen's height when it was pressed), by how far the screen's
+    // height moved since, so a drag by the person at any size is counted.
+    const dragged = typeof state.heightBefore === "number" && typeof state.heightNow === "number";
     if (dragged) moved = state.base + Math.floor(state.heightBefore - state.heightNow);
+    offset = moved;
     // A quarter not yet known is learned when a press leaves Half: half the screen's height.
     const h = event.screenHeight;
     if (quarter === null && before.size === "half" && typeof h === "number" && Number.isFinite(h) && h > 0) {
@@ -561,21 +573,24 @@ function press(state, event) {
     }
     sized = sizePlan({ from: before.size, to: after.size, pane, screenHeight: h, moved, quarter });
     if (!sized.ok) return { state: { ...state, error: sized.error }, commands: [] };
-    // Dragged past the size's place (the screen already taller than it):
-    // nothing to move, the drag is not fought; the offset stays where it is.
-    if (dragged && sized.steps.length === 1 && sized.steps[0].args.direction === "up") {
+    // After a drag while Whole past the size's place (the screen already
+    // taller than it): nothing to move, the drag is not fought (Issue #1's rule).
+    if (dragged && before.size === "whole" && sized.steps.length === 1 && sized.steps[0].args.direction === "up") {
       sized = { ok: true, steps: [], moved };
     }
     if (sized.steps.length === 0) {
-      const s = { ...state, panel: after, moved: sized.moved, error: null };
-      if (after.size !== "whole") Object.assign(s, { base: 0, heightBefore: null, heightNow: null });
-      return { state: s, commands: [] };
+      const at = anchorHeight(state, h);
+      return {
+        state: { ...state, panel: after, moved: sized.moved, base: sized.moved, heightBefore: at, heightNow: null, error: null },
+        commands: [],
+      };
     }
   }
   const steps = sized ? sized.steps : panelPlan({ before, after, event: step, address, pane });
   if (steps.length === 0) return none;
-  const height = typeof event.screenHeight === "number" && Number.isFinite(event.screenHeight) ? event.screenHeight : null;
-  const op = { type: step.type, after, address, pane, moved: sized ? sized.moved : null, base: state.moved, quarter, height };
+  // A size's anchor: the offset before its resize and the screen's height then.
+  const height = sized ? anchorHeight(state, event.screenHeight) : null;
+  const op = { type: step.type, after, address, pane, moved: sized ? sized.moved : null, base: offset, quarter, height };
   const out = issue({ ...state, error: null }, steps, state.revision, { kind: "press", op });
   return { state: settle(out.state), commands: [out.command] };
 }
@@ -601,8 +616,9 @@ function completed(state, event, failed) {
     if (op.type === "size") {
       s.moved = op.moved;
       s.quarter = op.quarter;
-      s.base = op.after.size === "whole" ? op.base : 0;
-      s.heightBefore = op.after.size === "whole" ? op.height : null;
+      // The size's anchor: its offset before the resize and the screen's height then.
+      s.base = op.base;
+      s.heightBefore = op.height;
       s.heightNow = null;
     }
     if (op.after.size === "closed") {
@@ -699,7 +715,7 @@ function refreshed(state, event) {
 
 function screenSize(state, event) {
   const h = event.height;
-  if (state.panel.size !== "whole" || !(typeof h === "number" && Number.isFinite(h) && h > 0)) return { state, commands: [] };
+  if (state.panel.size === "closed" || !(typeof h === "number" && Number.isFinite(h) && h > 0)) return { state, commands: [] };
   return { state: { ...state, heightNow: h }, commands: [] };
 }
 
@@ -722,7 +738,7 @@ function screenSize(state, event) {
  *   panel whose pane is gone closes;
  * - refresh_failed: nothing current to read: an open under way stops;
  * - settings_changed: the revision moves on, and an open under way stops;
- * - screen_size {height}: the screen's height (zoom 1), followed while Whole;
+ * - screen_size {height}: the screen's height (zoom 1), followed while open;
  * - command_done {id} / command_failed {id, message} / command_skipped {id}:
  *   a run command ended or was not run; one not pending changes nothing.
  */

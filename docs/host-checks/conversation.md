@@ -53,7 +53,8 @@ open. To see a waiting secretary, use the stand-in (stand-in.md) with
    its height, or when it is already that small, Whole runs nothing and the
    line says why. After dragging the border while Whole, Half brings the
    screen back to the half and Quarter back to its Quarter height, counted
-   from where the screen was before Whole.
+   from where the screen was before Whole; if the drag already left the
+   screen taller than that, nothing moves.
 6. Escape in the secretary's pane goes to the terminal (it interrupts the
    secretary's turn) and never closes the pane.
 7. Keyboard only (`"focusable": true` in `mod.json`; Issue #12): open the

@@ -551,9 +551,9 @@ function press(state, event) {
     let moved = state.moved;
     // After a drag while Whole, Half (or Quarter) counts the border from
     // where it was before Whole, by how far the screen's height moved.
-    if (after.size !== "whole" && typeof state.heightBefore === "number" && typeof state.heightNow === "number") {
-      moved = state.base + Math.max(0, Math.floor(state.heightBefore - state.heightNow));
-    }
+    const dragged =
+      after.size !== "whole" && typeof state.heightBefore === "number" && typeof state.heightNow === "number";
+    if (dragged) moved = state.base + Math.floor(state.heightBefore - state.heightNow);
     // A quarter not yet known is learned when a press leaves Half: half the screen's height.
     const h = event.screenHeight;
     if (quarter === null && before.size === "half" && typeof h === "number" && Number.isFinite(h) && h > 0) {
@@ -561,6 +561,11 @@ function press(state, event) {
     }
     sized = sizePlan({ from: before.size, to: after.size, pane, screenHeight: h, moved, quarter });
     if (!sized.ok) return { state: { ...state, error: sized.error }, commands: [] };
+    // Dragged past the size's place (the screen already taller than it):
+    // nothing to move, the drag is not fought; the offset stays where it is.
+    if (dragged && sized.steps.length === 1 && sized.steps[0].args.direction === "up") {
+      sized = { ok: true, steps: [], moved };
+    }
     if (sized.steps.length === 0) {
       const s = { ...state, panel: after, moved: sized.moved, error: null };
       if (after.size !== "whole") Object.assign(s, { base: 0, heightBefore: null, heightNow: null });

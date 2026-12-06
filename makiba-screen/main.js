@@ -115,6 +115,19 @@ import {
   RESTART_START,
 } from "./restart.js";
 import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerOffer, answerVector, createActor, readAnswerActs } from "./acts.js";
+import {
+  RANGE_APPROVE_START,
+  createRangeApprover,
+  rangeApproveAction,
+  rangeApproveBusy,
+  rangeApproveDraw,
+  rangeApproveReduce,
+  rangeMark,
+  rangeOffer,
+  rangeShownPlace,
+  rangeShownText,
+  readRangeApprovals,
+} from "./range-approve.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
 import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
@@ -301,6 +314,11 @@ export default class MakibaScreen extends View {
     this.restarter = createRestarter({ exec, settings: () => this.runSettings });
     // The one actor (Issue #95, acts.js): `makiba answer`, run only from actRun.
     this.actor = createActor({ exec, settings: () => this.runSettings });
+    // The one range approver (Issue #96, range-approve.js): `makiba screen
+    // confirm`, then `makiba range approve … --yes`, run only from
+    // rangeRun, with the settings copied at the press. The typed id's field.
+    this.rangeApprover = createRangeApprover({ exec });
+    this.rangeInput = InputState.new({ placeholder: "" });
     // The Task history view (Issue #70): the read of one task's history, run
     // only from historyEvent, and the view's own state (history.js).
     this.historyReader = createHistoryReader({ exec, settings: () => this.runSettings });
@@ -341,6 +359,8 @@ export default class MakibaScreen extends View {
     this.restartState = RESTART_START;
     // The answer act's memory (acts.js actReduce, Issue #95).
     this.actState = ACT_START;
+    // The range approval's memory (range-approve.js rangeApproveReduce, Issue #96).
+    this.rangeState = RANGE_APPROVE_START;
     // The part drawn in today's form while drawn() runs it (Issue #65), or null.
     this.todayOf = null;
     this.discussing = [];
@@ -422,6 +442,9 @@ export default class MakibaScreen extends View {
     this.sendState = sendReduce(this.sendState, { type: "settings_changed" }).state;
     this.restartState = restartReduce(this.restartState, { type: "settings_changed" }).state;
     this.actState = actReduce(this.actState, { type: "settings_changed" }).state;
+    const rangeChanged = rangeApproveReduce(this.rangeState, { type: "settings_changed" });
+    this.rangeState = rangeChanged.state;
+    this.rangeRun(rangeChanged.commands, cx);
     this.sent = null;
     this.discussing = [];
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
@@ -467,6 +490,8 @@ export default class MakibaScreen extends View {
     this.restartState = restartReduce(this.restartState, { type: "read_start" }).state;
     // Issue #95: and the read owed after an answer.
     this.actState = actReduce(this.actState, { type: "read_start" }).state;
+    // Issue #96: and the read owed after a range approval.
+    this.rangeState = rangeApproveReduce(this.rangeState, { type: "read_start" }).state;
     cx.spawn(async (cx) => {
       const out = await this.refresher.refresh();
       // The read's end is counted even for a read of older settings; the
@@ -475,6 +500,9 @@ export default class MakibaScreen extends View {
       this.restartState = ended.state;
       const actEnded = actReduce(this.actState, { type: "read_end" });
       this.actState = actEnded.state;
+      const rangeEnded = rangeApproveReduce(this.rangeState, { type: "read_end" });
+      this.rangeState = rangeEnded.state;
+      if (revision !== this.revision) this.rangeRun(rangeEnded.commands, cx);
       if (revision !== this.revision) this.actRun(actEnded.commands, cx);
       if (revision !== this.revision) return this.restartRun(ended.commands, cx);
       this.state = out.answer.ok
@@ -486,6 +514,8 @@ export default class MakibaScreen extends View {
             allAnswers: readAnswers(out.answer.model),
             // Which answers each entry offers to the act (Issue #95, acts.js).
             acts: readAnswerActs(out.answer.model),
+            // Which ranges offer Approve, and the marks (Issue #96, range-approve.js).
+            rangeApprovals: readRangeApprovals(out.answer.model),
             views: readViews(out.answer.model),
             projects: readProjects(out.answer.model),
             model: out.answer.model,
@@ -533,9 +563,13 @@ export default class MakibaScreen extends View {
       this.restartState = restartReduce(this.restartState, { type: "read", hasRow }).state;
       // A confirmation whose answer the model no longer offers closes (#95).
       this.actState = actReduce(this.actState, { type: "read", acts: out.answer.ok ? this.state.acts : [] }).state;
+      // A range confirmation whose range no longer offers the same closes (#96).
+      const rangeRead = rangeApproveReduce(this.rangeState, { type: "read", read: out.answer.ok ? this.state.rangeApprovals : null });
+      this.rangeState = rangeRead.state;
       cx.notify();
       this.restartRun(ended.commands, cx);
       this.actRun(actEnded.commands, cx);
+      this.rangeRun([...rangeEnded.commands, ...rangeRead.commands], cx);
     });
   }
 
@@ -543,6 +577,11 @@ export default class MakibaScreen extends View {
   // the act memory, then the commands it gives. A confirmation opens with
   // the keys' cursor on Cancel, so a doubled Enter cancels.
   actEvent(event, cx) {
+    // Issue #96: one act at a time. No answer runs while a range check or
+    // approval is out; an answer confirmation closes a range one.
+    if (event.type === "yes" && rangeApproveBusy(this.rangeState)) return;
+    if (event.type === "press" && rangeApproveBusy(this.rangeState)) return;
+    if (event.type === "press" && this.rangeState.phase === "confirming") this.rangeEvent({ type: "cancel" }, cx);
     const out = actReduce(this.actState, event);
     const opened = out.state.phase === "confirming" && (this.actState.phase !== "confirming" || this.actState.id !== out.state.id || this.actState.answer !== out.state.answer);
     this.actState = out.state;
@@ -563,6 +602,53 @@ export default class MakibaScreen extends View {
         cx.spawn(async (cx) => {
           const result = await this.actor.run(command.args);
           this.actEvent({ type: "done", id: command.id, ok: result.ok === true, detail: result.detail }, cx);
+        });
+      }
+    }
+  }
+
+  // A press of a range approval's control (Issue #96, range-approve.js), a
+  // check's or a run's end, or a read: the event into the range memory,
+  // then the commands it gives. An answer run out (#95) holds the act back;
+  // a range confirmation closes an answer one.
+  rangeEvent(event, cx) {
+    const otherBusy = this.actState.phase === "running";
+    if (event.type === "press" && this.actState.phase === "confirming") this.actState = actReduce(this.actState, { type: "cancel" }).state;
+    const out = rangeApproveReduce(this.rangeState, { ...event, otherBusy });
+    this.rangeState = out.state;
+    this.rangeRun(out.commands, cx);
+    cx.notify();
+  }
+
+  // The only place the screen runs `makiba screen confirm` and `makiba range
+  // approve` (Issue #96): commands of rangeApproveReduce, which gives a check
+  // only after the person's press of Approve, then of Send approval, and the
+  // run only after that check gave the snapshot's line; never during
+  // herdr-app's check. Each runs with the settings copied at the press.
+  // The keyboard: the id field gets it at the press and after a refused
+  // check (its text cleared only at the press); the root gets it back when
+  // the confirmation closes. The keys' cursor waits on Cancel.
+  rangeRun(commands, cx) {
+    for (const command of commands) {
+      if (command.type === "focus_input") {
+        if (command.clear) this.rangeInput.set_value("");
+        this.rangeInput.focus();
+        this.cursorAim = { id: "range-cancel", inList: false };
+      } else if (command.type === "focus_root") {
+        this.focus.focus();
+      } else if (checking()) {
+        continue;
+      } else if (command.type === "read") {
+        this.refresh(cx);
+      } else if (command.type === "check") {
+        cx.spawn(async (cx) => {
+          const got = await this.rangeApprover.check(command.settings, command.args);
+          this.rangeEvent({ type: "checked", n: command.n, ...got }, cx);
+        });
+      } else if (command.type === "run") {
+        cx.spawn(async (cx) => {
+          const result = await this.rangeApprover.run(command.settings, command.args);
+          this.rangeEvent({ type: "done", n: command.n, ok: result.ok === true, detail: result.detail }, cx);
         });
       }
     }
@@ -726,6 +812,21 @@ export default class MakibaScreen extends View {
         if (args === null) return;
         this.actEvent({ ...act, args }, cx);
       } else this.actEvent(act, cx);
+      return;
+    }
+    // Approve exactly this on a proposed range, Cancel or Send approval in
+    // its confirmation (Issue #96): only Send approval, after Approve, runs
+    // `makiba screen confirm`, and only its line runs `makiba range approve`.
+    const ranged = rangeApproveAction(id);
+    if (ranged !== null) {
+      const s = this.state;
+      if (ranged.type === "press") {
+        const offer = s.phase === "ok" ? rangeOffer(s.rangeApprovals, ranged.id) : null;
+        if (offer === null) return;
+        this.rangeEvent({ type: "press", offer, settings: this.runSettings }, cx);
+      } else if (ranged.type === "send") {
+        this.rangeEvent({ type: "send", typed: String(this.rangeInput.value() ?? "") }, cx);
+      } else this.rangeEvent(ranged, cx);
       return;
     }
     const action = controlAction(id);
@@ -967,14 +1068,17 @@ export default class MakibaScreen extends View {
     const restartShown = this.restartState.shown !== null;
     // Issue #95: the last answer's outcome, likewise.
     const actShown = this.actState.shown !== null;
+    // Issue #96: the last range approval's outcome, likewise.
+    const rangeShown = this.rangeState.shown !== null;
     if (s.phase === "idle" || s.phase === "loading") {
       const loading = div().text_color(t.muted).child("Loading…");
-      if (!restartShown && !actShown) return loading;
+      if (!restartShown && !actShown && !rangeShown) return loading;
       return v_flex()
         .gap(4)
         .child(loading)
         .when(restartShown, (el) => el.child(this.renderRestartLine()))
-        .when(actShown, (el) => el.child(this.renderActLine()));
+        .when(actShown, (el) => el.child(this.renderActLine()))
+        .when(rangeShown, (el) => el.child(this.renderRangeShownLine()));
     }
     if (s.phase === "error") {
       return v_flex()
@@ -983,7 +1087,8 @@ export default class MakibaScreen extends View {
         .child(this.text("error-message", plain(s.message)))
         .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)))
         .when(restartShown, (el) => el.child(this.renderRestartLine()))
-        .when(actShown, (el) => el.child(this.renderActLine()));
+        .when(actShown, (el) => el.child(this.renderActLine()))
+        .when(rangeShown, (el) => el.child(this.renderRangeShownLine()));
     }
     const view = s.view;
     const parts = this.placeholderLines(view);
@@ -1005,6 +1110,7 @@ export default class MakibaScreen extends View {
           .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
           .when(this.restartState.shown !== null, (el) => el.child(this.renderRestartLine()))
           .when(this.actState.shown !== null, (el) => el.child(this.renderActLine()))
+          .when(this.rangeState.shown !== null, (el) => el.child(this.renderRangeShownLine()))
           .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation))),
         OWN_BOXES,
       )
@@ -1121,12 +1227,14 @@ export default class MakibaScreen extends View {
         // height; short texts with no line break stand with no box (#74).
         // The last restart's outcome (#75) stands under it.
         // The last answer's outcome (#95) too.
-        if (this.restartState.shown === null && this.actState.shown === null) return this.renderSendFoot(s.cards.words);
+        // The last range approval's outcome (#96) too.
+        if (this.restartState.shown === null && this.actState.shown === null && this.rangeState.shown === null) return this.renderSendFoot(s.cards.words);
         return v_flex()
           .gap(2)
           .when(this.sendState.shown !== null, (el) => el.child(this.renderSendFoot(s.cards.words)))
           .when(this.restartState.shown !== null, (el) => el.child(this.renderRestartLine()))
-          .when(this.actState.shown !== null, (el) => el.child(this.renderActLine()));
+          .when(this.actState.shown !== null, (el) => el.child(this.renderActLine()))
+          .when(this.rangeState.shown !== null, (el) => el.child(this.renderRangeShownLine()));
       case "panel":
         return this.renderPanelLine(view.conversation);
       default:
@@ -1150,7 +1258,7 @@ export default class MakibaScreen extends View {
     if (s.slug !== null && filterStateText(s.projects, s.slug) !== null) regions.centre.unshift("filter");
     const flags = {
       bandShown: this.bandShown(view.band),
-      sendShown: this.sendState.shown !== null || this.restartState.shown !== null || this.actState.shown !== null,
+      sendShown: this.sendState.shown !== null || this.restartState.shown !== null || this.actState.shown !== null || this.rangeState.shown !== null,
       panelClosed: this.panelState.panel.size === "closed",
     };
     const band = partShown("band", flags) ? this.renderBand(view.band, s.cards.asks, s.cards.lookWords) : null;
@@ -1553,7 +1661,9 @@ export default class MakibaScreen extends View {
   actControlLines(id, question) {
     const t = theme();
     const s = this.state;
-    const drawn = actControls(this.actState, id, s.phase === "ok" ? answerOffer(s.acts, id) : null);
+    // Issue #96: no Answer button while a range check or approval is out.
+    const offered = s.phase === "ok" && !rangeApproveBusy(this.rangeState) ? answerOffer(s.acts, id) : null;
+    const drawn = actControls(this.actState, id, offered);
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
     const buttons = controls.length > 0 ? [h_flex().gap(4).items_center().flex_wrap().children(controls)] : [];
     if (drawn.text === null) return buttons;
@@ -1572,6 +1682,76 @@ export default class MakibaScreen extends View {
   actTopLines(cards) {
     const ids = cards.map((c) => c.id);
     return actShownPlace(this.actState.shown, ids) === "top" ? [this.renderActLine()] : [];
+  }
+
+  // A range's Approve button (Issue #96, range-approve.js), beside "Ask to
+  // change it", or null: only on a range the model offers it for, while no
+  // act is out and no confirmation of that range is open.
+  rangeApproveButton(id) {
+    const s = this.state;
+    const offer = s.phase === "ok" ? rangeOffer(s.rangeApprovals, id) : null;
+    const d = rangeApproveDraw(this.rangeState, id, offer, this.actState.phase === "running");
+    return d !== null && d.kind === "button" ? this.control(d.control.id, d.control.words, false) : null;
+  }
+
+  // The right side of a range's line: "Ask to change it" (c, built by the
+  // caller, or null) and the Approve button, either or both.
+  rangeRight(id, c) {
+    const a = this.rangeApproveButton(id);
+    if (a === null) return c;
+    if (c === null) return a;
+    return h_flex().gap(4).items_center().child(c).child(a);
+  }
+
+  // What stands under a range's row for the act (Issue #96): the mark of an
+  // approve control that cannot be read, the confirmation (its lines, the
+  // Issues that would start, in a box that scrolls past four, the type
+  // words, the id field, a refused check's line, Cancel and Send approval),
+  // or the line while the check or the run is out; then the last outcome
+  // when it belongs to this range.
+  rangeActLines(id) {
+    const t = theme();
+    const s = this.state;
+    const out = [];
+    const mark = s.phase === "ok" ? rangeMark(s.rangeApprovals, id) : null;
+    if (mark !== null) out.push(this.line(mark, t.blocked));
+    const offer = s.phase === "ok" ? rangeOffer(s.rangeApprovals, id) : null;
+    const d = rangeApproveDraw(this.rangeState, id, offer, this.actState.phase === "running");
+    const tone = (x) => (x === "blocked" ? t.blocked : x === "muted" ? t.muted : t.foreground);
+    if (d !== null && d.kind === "line") out.push(this.line(d.text, t.muted));
+    if (d !== null && d.kind === "confirm") {
+      const starts = d.wouldStart.map((w) => div().pl(12).child(this.line(w, t.muted)));
+      out.push(
+        v_flex()
+          .gap(2)
+          .pt(6)
+          .border_t(1)
+          .border_color(t.border)
+          .children(d.lines.map((l) => this.line(l.text, tone(l.tone))))
+          .when(d.boxed, (el) => el.child(v_flex().id(`range-approve-list-${id}`).gap(2).h(96).overflow_y_scrollbar().children(starts)))
+          .when(!d.boxed, (el) => el.children(starts))
+          .children(d.after.map((l) => this.line(l.text, tone(l.tone))))
+          .child(this.line(d.typeWords, t.foreground))
+          .child(Input.new(this.rangeInput))
+          .when(d.note !== null, (el) => el.child(this.line(d.note.text, tone(d.note.tone))))
+          .child(h_flex().gap(4).items_center().flex_wrap().children(d.controls.map((c) => this.control(c.id, c.words, false)))),
+      );
+    }
+    if (rangeShownPlace(this.rangeState.shown, [id]) === "row") out.push(this.renderRangeShownLine());
+    return out;
+  }
+
+  // The last range approval's outcome on top of the ranges part, once, when
+  // the range approved is not among the rows drawn (#96).
+  rangeTopLines(drawnIds) {
+    return rangeShownPlace(this.rangeState.shown, drawnIds) === "top" ? [this.renderRangeShownLine()] : [];
+  }
+
+  // The last range approval's outcome (Issue #96): quiet on success, in the
+  // blocked colour on failure.
+  renderRangeShownLine() {
+    const shown = this.rangeState.shown;
+    return this.line(rangeShownText(shown), shown.ok === true ? theme().muted : theme().blocked);
   }
 
   // The last answer's outcome (Issue #95): makiba's first line, quiet on
@@ -1602,26 +1782,32 @@ export default class MakibaScreen extends View {
     // The list drawn now, for the keys' cursor (revealCursor, Issue #74).
     this.rangeListShown = list;
     const lines = () => list.map((l) => this.control(`pick:${l.id}`, l.text, false, true));
+    // Issue #96: the range rows drawn, for where the last approval's outcome stands.
+    const drawnIds = listOpen ? ranges.selected.map((r) => r.id) : [...ranges.selected.map((r) => r.id), ...ranges.others.filter((o) => !o.mark).map((o) => o.id)];
     return v_flex()
       .gap(4)
+      .children(this.rangeTopLines(drawnIds))
       .children([...ranges.partMarks, ...ranges.selectedMarks].map((w) => this.line(w, t.blocked)))
       .children(
-        ranges.selected.map((r) =>
-          v_flex()
+        ranges.selected.map((r) => {
+          // Issue #96: "Ask to change it" and Approve exactly this.
+          const right = this.rangeRight(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null);
+          return v_flex()
             .gap(2)
             .child(
               h_flex()
                 .gap(4)
                 .items_center()
                 .child(this.marked(rangeLook(r.status), this.line(r.text, t.foreground)))
-                .when(r.change, (el) => el.child(this.control(`change:${r.id}`, r.changeWords, false))),
+                .when(right !== null, (el) => el.child(right)),
             )
+            .children(this.rangeActLines(r.id))
             .child(this.line(r.project, t.muted))
             .when(this.cellBar(r.cells) !== null, (el) => el.child(this.cellBar(r.cells)))
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
             .children(r.items.map((it) => div().pl(12).child(this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground)))))
-            .when(r.moreWords !== null, (el) => el.child(div().pl(12).child(this.line(r.moreWords, t.muted)))),
-        ),
+            .when(r.moreWords !== null, (el) => el.child(div().pl(12).child(this.line(r.moreWords, t.muted))));
+        }),
       )
       // Issue #74: more than RANGE_LIST_BOX_LINES lines stand in a box of
       // fixed height that scrolls, one line per direct child (line k is
@@ -1633,19 +1819,24 @@ export default class MakibaScreen extends View {
       .when(listOpen && !rangeListBoxed(list), (el) => el.children(lines()))
       .when(!listOpen, (el) =>
         el.children(
-          ranges.others.map((o) =>
-            v_flex()
+          ranges.others.map((o) => {
+            const left = o.mark ? this.line(o.text, t.blocked) : this.marked(rangeLook(o.status), this.control(`pick:${o.id}`, o.text, false));
+            // Issue #96: "Ask to change it" and Approve exactly this, then the act's lines.
+            const change = o.change ? this.control(`change:${o.id}`, o.changeWords, false) : null;
+            const right = o.mark ? change : this.rangeRight(o.id, change);
+            return v_flex()
               .gap(2)
               .child(
                 h_flex()
                   .gap(4)
                   .items_center()
-                  .child(o.mark ? this.line(o.text, t.blocked) : this.marked(rangeLook(o.status), this.control(`pick:${o.id}`, o.text, false)))
-                  .when(o.change, (el) => el.child(this.control(`change:${o.id}`, o.changeWords, false))),
+                  .child(left)
+                  .when(right !== null, (el) => el.child(right)),
               )
+              .when(!o.mark, (el) => el.children(this.rangeActLines(o.id).map((x) => div().pl(12).child(x))))
               .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted))))
-              .when(this.cellBar(o.cells) !== null, (el) => el.child(div().pl(12).child(this.cellBar(o.cells)))),
-          ),
+              .when(this.cellBar(o.cells) !== null, (el) => el.child(div().pl(12).child(this.cellBar(o.cells))));
+          }),
         ),
       )
       .when(ranges.runsMark !== null, (el) => el.child(this.line(ranges.runsMark, t.muted)))
@@ -2219,11 +2410,14 @@ export default class MakibaScreen extends View {
             .child(
               this.row3(
                 got.rows[k],
-                r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null,
+                // Issue #96: "Ask to change it" and Approve exactly this.
+                this.rangeRight(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null),
                 [
                   ...this.keptWords(got.rows[k], "range", m.ranges[k], diagnostics(r.text)),
                   ...rowTotals(m.ranges[k], got.rows[k]).map((x) => this.line(x, t.muted)),
                   ...diagnostics(r.text).map((x) => this.line(x, t.blocked)),
+                  // Issue #96: the confirmation, the line while out, the outcome.
+                  ...this.rangeActLines(r.id),
                 ],
               ),
             )
@@ -2234,6 +2428,9 @@ export default class MakibaScreen extends View {
         const others = o.others.map((x) => {
           const k = x.id !== null && !x.mark ? at(x.id) : -1;
           if (k < 0) return this.line(x.text, t.blocked);
+          const pick = this.control(`pick:${x.id}`, this.row3(got.rows[k]), false);
+          // Issue #96: "Ask to change it" and Approve exactly this, then the act's lines.
+          const right = this.rangeRight(x.id, x.change ? this.control(`change:${x.id}`, x.changeWords, false) : null);
           return v_flex()
             .gap(2)
             .child(
@@ -2241,9 +2438,10 @@ export default class MakibaScreen extends View {
                 .w_full()
                 .gap(8)
                 .items_center()
-                .child(div().flex_1().min_w(0).child(this.control(`pick:${x.id}`, this.row3(got.rows[k]), false)))
-                .when(x.change, (el) => el.child(this.control(`change:${x.id}`, x.changeWords, false))),
+                .child(div().flex_1().min_w(0).child(pick))
+                .when(right !== null, (el) => el.child(right)),
             )
+            .children(this.rangeActLines(x.id).map((w) => div().pl(12).child(w)))
             .children(this.keptWords(got.rows[k], "other_range", m.ranges[k], diagnostics(x.text)).map((w) => div().pl(12).child(w)))
             .children(rowTotals(m.ranges[k], got.rows[k]).map((w) => div().pl(12).child(this.line(w, t.muted))))
             .children(diagnostics(x.text).map((d) => div().pl(12).child(this.line(d, t.blocked))))
@@ -2252,7 +2450,13 @@ export default class MakibaScreen extends View {
         return {
           el: this.wholeOrg(
             "ranges",
-            list("ranges", [...[...o.partMarks, ...o.selectedMarks].map((w) => this.line(w, t.blocked)), ...sel, ...others])
+            list("ranges", [
+              // Issue #96: the last approval's outcome, once on top when its range is not drawn.
+              ...this.rangeTopLines([...o.selected.map((r) => r.id), ...o.others.filter((x) => x.id !== null && !x.mark && at(x.id) >= 0).map((x) => x.id)]),
+              ...[...o.partMarks, ...o.selectedMarks].map((w) => this.line(w, t.blocked)),
+              ...sel,
+              ...others,
+            ])
               .when(o.runsMark !== null, (el) => el.child(this.line(o.runsMark, t.muted)))
               .when(o.more !== null, (el) =>
                 el.child(o.more.count !== null && o.more.count > 0 ? this.control("ranges-more", o.more.text, false) : this.line(o.more.text, t.muted)),

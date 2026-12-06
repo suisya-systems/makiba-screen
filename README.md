@@ -31,8 +31,20 @@ once, one run at a time and never retried; when it ends, the screen reads
 `makiba screen model` once and shows makiba's first line in the answered
 card under its buttons (at the top of the answers part once the card is no
 longer drawn) and in the foot (unless the settings changed while it ran:
-then nothing is shown or read). It runs no other
-makiba verb that changes state, never sends, restarts or answers anything
+then nothing is shown or read). On a proposed range whose model `approve`
+control is readable (Issue #96), an "Approve exactly this" control opens a
+confirmation under the range (the read, the merge approval mode, the
+Issues that would start, a field for the id); only the person's press of
+its "Send approval" runs, through the same prefix and machine with the
+settings copied at the press, first the read-only `makiba screen confirm
+--control <C> --typed <text>` (C built by the screen from what was shown),
+then, only when its line is exactly `makiba range approve <id> --read <r>
+--mode <m>` for what was shown, those words with the one constant `--yes`,
+once, one run at a time and never retried; when it ends, the screen reads
+`makiba screen model` once and shows "Approved range <id>." or makiba's
+first error line under the range (at the top of the ranges part once the
+range is no longer drawn) and in the foot. It runs no other
+makiba verb that changes state, never sends, restarts, answers or approves anything
 without a press (not on Refresh, the timer, focus or another key), never
 builds a shell line, and never types into a terminal.
 
@@ -86,6 +98,14 @@ types keys.
     answer <id> yes|no`), the argument vector of `makiba answer`, one run
     per confirmed press, the act's state (confirmation, run, outcome, the
     one read after) and what an answer card draws for it. Plain JavaScript
+    tested under node.
+  - `range-approve.js` — approving a proposed range on the person's press
+    (Issue #96): which ranges offer it (their approve control and proposal
+    readable within the bounds the act runs, else a visible mark), the
+    argument vectors of `makiba screen confirm` and `makiba range approve
+    … --yes`, one check and one run per confirmed press, the act's state
+    (snapshot, settings revision, stale check results dropped, outcome, the
+    one read after) and what a range's row draws for it. Plain JavaScript
     tested under node.
   - `views.js` — the views band (`model.views`): each view's count and its
     failed or needs-you mark (failed in the theme's blocked colour,

@@ -257,6 +257,8 @@ export function filterModel(model, slug) {
   if (Array.isArray(model.one_off)) m.one_off = model.one_off.filter(one);
   // The pending merges (Issue #97): one project each, rule K.
   if (Array.isArray(model.merges)) m.merges = model.merges.filter(one);
+  // The pull requests to merge by hand (Issue #129): the same.
+  if (Array.isArray(model.hand_merges)) m.hand_merges = model.hand_merges.filter(one);
   return { model: m, unfiltered };
 }
 

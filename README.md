@@ -127,6 +127,11 @@ types keys.
     words, its id, project and how many Issues it would start, drawn with
     the answer cards and holding the approve act. Plain JavaScript tested
     under node.
+  - `hand-merges.js` — the pull requests the person merges by hand on
+    GitHub (`model.hand_merges`, Issue #129): one card per entry, drawn
+    after the answer cards, with what to merge, why, what follows, and
+    "Open on GitHub", which opens the page as a pull request row does and
+    runs nothing. Plain JavaScript tested under node.
   - `views.js` — the views band (`model.views`): each view's count and its
     failed or needs-you mark (failed in the theme's blocked colour,
     needs-you in its accent), its heading, names, issues lines and Task

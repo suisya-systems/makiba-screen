@@ -179,7 +179,7 @@ const SCREEN = { pane: "s1", tab: "tab-a", terminal: null, mod: "makiba-screen" 
 const BELOW = { pane: "p9", tab: "tab-a", terminal: ADDRESS };
 const openPress = { type: "press", id: "open", name: "secretary", on: "makiba", terminals: TERMINALS, panes: [SCREEN], screenHeight: 600 };
 
-test("Discuss it first and Ask to change it open the panel at half through its open event", () => {
+test("Discuss it first and Ask to change it open the panel at a quarter through its open event", () => {
   assert.equal(panelHeld(PANEL_START), false);
   let got = panelReduce(PANEL_START, openPress);
   assert.equal(got.commands.length, 1);
@@ -187,13 +187,18 @@ test("Discuss it first and Ask to change it open the panel at half through its o
   assert.equal(panelHeld(got.state), true, "an open under way holds the panel");
   got = panelReduce(got.state, { type: "command_done", id: got.commands[0].id });
   assert.equal(panelHeld(got.state), true, "waiting for the pane");
-  got = panelReduce(got.state, { type: "tick", panes: [SCREEN, BELOW] });
+  got = panelReduce(got.state, { type: "tick", panes: [SCREEN, BELOW], screenHeight: 300 });
   assert.equal(got.state.panel.size, "half");
   assert.equal(panelHeld(got.state), true);
   got = panelReduce(got.state, { type: "command_done", id: got.commands[0].id });
+  // One tick later the open sizes the panel to a quarter (Issue #120).
+  got = panelReduce(got.state, { type: "tick", panes: [SCREEN, BELOW], screenHeight: 300 });
+  assert.equal(panelHeld(got.state), true);
+  got = panelReduce(got.state, { type: "command_done", id: got.commands[0].id });
+  assert.equal(got.state.panel.size, "quarter");
   const again = panelReduce(got.state, { ...openPress, panes: [SCREEN, BELOW] });
   assert.equal(again.commands.length, 0, "an open panel is not opened again");
-  assert.equal(again.state.panel.size, "half");
+  assert.equal(again.state.panel.size, "quarter");
   const closing = panelReduce(got.state, { type: "press", id: "close", panes: [SCREEN, BELOW] });
   const closed = panelReduce(closing.state, { type: "command_done", id: closing.commands[0].id });
   assert.equal(closed.state.panel.size, "closed");

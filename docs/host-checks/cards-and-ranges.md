@@ -10,7 +10,7 @@ record names. To see them, use the stand-in (stand-in.md) with
    more than 160 characters stands in a box about 96 px high that scrolls
    (check 7); a shorter one is plain text. No `makiba answer` line is
    drawn.
-2. `answer.discuss` opens the conversation panel at half, like Open, and
+2. `answer.discuss` opens the conversation panel at a quarter, like Open, and
    sends "Question <entry id>:" to the secretary (see send.md, check 1);
    the card then shows `answer.discussing`. The mark goes when the panel
    is closed (Close, or its pane closed or moved with herdr-app's controls)
@@ -20,7 +20,7 @@ record names. To see them, use the stand-in (stand-in.md) with
    marked; the line is still sent.
 3. Each range is one row: "Approved work #N · <state> · <budget>", with a
    button `range.change` on a range that has not ended. It opens the
-   panel at half, like Open, marks nothing, and sends "About approved
+   panel at a quarter, like Open, marks nothing, and sends "About approved
    work #<N>:" to the secretary (see send.md, check 1).
 4. A band row of a task (the row has a task id) has a button
    `act.ask_look`. Pressing it opens nothing and sends "Please look at

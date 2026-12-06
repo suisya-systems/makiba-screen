@@ -84,16 +84,20 @@ function screen({ panes = [SCREEN], terminals = TERMINALS, height = 600 } = {}) 
   d.runAll = () => {
     while (d.out.length > 0) d.end(d.take());
   };
-  // main.js's followOpen: with no open waiting, nothing is read.
+  // main.js's followOpen: with no open waiting, nothing is read; each tick
+  // passes the screen's height (the open's sizing reads it, Issue #120).
   d.timer.every(OPEN_LOOK_MS, () => {
     if (!d.state.wait) return;
     d.reads += 1;
-    d.feed({ type: "tick", panes: d.panes });
+    d.feed({ type: "tick", panes: d.panes, screenHeight: d.height });
   });
   return d;
 }
 
-// Open the panel with no own pane, through to the kept pane seen and focused.
+// Open the panel with no own pane, through to the kept pane seen and
+// focused, then the open's sizing (Issue #120: it ends at Quarter, or at
+// Half when the height is unknown); from Quarter, Half is pressed, so the
+// panel is at the half as these tests start.
 function opened(options) {
   const d = screen(options);
   d.press("open");
@@ -101,6 +105,12 @@ function opened(options) {
   d.panes = [SCREEN, BELOW];
   d.timer.tick();
   d.runAll();
+  while (d.state.wait) d.timer.tick();
+  d.runAll();
+  if (d.state.panel.size === "quarter") {
+    d.press("half");
+    d.runAll();
+  }
   d.ran = [];
   return d;
 }
@@ -137,6 +147,12 @@ test("open with the secretary in its own pane: park, then keep below the screen,
   assert.deepEqual(d.ran, [PARK, KEEP, FOCUS]);
   assert.deepEqual(d.state.panel, { size: "half", made: true });
   assert.deepEqual(d.state.owned, { address: ADDRESS, pane: "p9" });
+  // Issue #120: one tick later the open sizes the panel to a quarter.
+  assert.equal(d.state.busy, true, "the open goes on to size the panel");
+  d.timer.tick();
+  d.runAll();
+  assert.deepEqual(d.ran, [PARK, KEEP, FOCUS, { name: "pane.resize", args: { direction: "down", pane: "p9", px: 300 } }]);
+  assert.deepEqual(d.state.panel, { size: "quarter", made: true });
   assert.equal(d.state.busy, false);
   assert.equal(d.state.wait, null);
   assert.equal(d.state.error, null);
@@ -352,6 +368,9 @@ test("an older open's late refusal leaves a newer open alone", () => {
   d.timer.tick();
   d.runAll();
   assert.equal(d.state.panel.size, "half");
+  d.timer.tick(); // Issue #120: the open's sizing
+  d.runAll();
+  assert.equal(d.state.panel.size, "quarter");
   assert.equal(d.state.busy, false);
 });
 

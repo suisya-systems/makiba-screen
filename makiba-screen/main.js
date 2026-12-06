@@ -18,8 +18,9 @@
 // terminal.keep, pane.focus, pane.resize) to show the secretary's terminal
 // right below the screen's pane; the secretary has no tab of its own. Close
 // parks it (it keeps running). Nothing opens the panel by itself, and the
-// frame handles no key of that pane. Once open, the panel keeps Half, Whole
-// and Close while its pane is on screen, whatever a Refresh says (Issue #9).
+// frame handles no key of that pane. Once open, the panel keeps Quarter,
+// Half, Whole and Close while its pane is on screen, whatever a Refresh says
+// (Issue #9; it opens at Quarter, Issue #120).
 // The keyboard (Issue #12): the screen's root holds the focus handle and is a
 // tab stop, so herdr-app's pane.go onto the screen ("focusable" in mod.json)
 // and Tab from the program or prefix field both reach it. While the root
@@ -891,7 +892,7 @@ export default class MakibaScreen extends View {
 
   // Any drawn control's press, by mouse or key (cards.js controlAction).
   // Discuss and change open the panel through its open event (it opens at
-  // half; an open panel keeps its size); a card is marked Discussing only
+  // a quarter; an open panel keeps its size); a card is marked Discussing only
   // when the panel is open or opening after the press. Then ask, start,
   // discuss and change send their fixed message (send.js pressMessage) once.
   pressControl(id, cx) {
@@ -1110,7 +1111,7 @@ export default class MakibaScreen extends View {
   // waiting, nothing is read.
   followOpen(cx) {
     if (!this.panelState.wait) return;
-    this.dispatch({ type: "tick", panes: listPanes() }, cx);
+    this.dispatch({ type: "tick", panes: listPanes(), screenHeight: this.screenHeight }, cx);
     cx.notify();
   }
 

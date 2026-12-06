@@ -39,8 +39,10 @@ test("the panel's commands: park, keep, focus and resize, never a split, show, c
 
 test("open parks the secretary's own pane first; with none it keeps the terminal below the screen", () => {
   const event = { type: "open", paneListed: true };
-  const open = (pane) => panelPlan({ before: PANEL_CLOSED, after: HALF, event, address: ADDRESS, pane });
-  assert.deepEqual(panelStep(PANEL_CLOSED, event), HALF);
+  // The open aims at the quarter (Issue #120); its first step is unchanged.
+  const QUARTER = { size: "quarter", made: true };
+  const open = (pane) => panelPlan({ before: PANEL_CLOSED, after: QUARTER, event, address: ADDRESS, pane });
+  assert.deepEqual(panelStep(PANEL_CLOSED, event), QUARTER);
   assert.deepEqual(open("p2"), [{ name: "terminal.park", args: { terminal: ADDRESS } }]);
   assert.deepEqual(open(null), [{ name: "terminal.keep", args: { terminal: ADDRESS, place: "down" } }]);
   assert.deepEqual(keepPlan(ADDRESS), [{ name: "terminal.keep", args: { terminal: ADDRESS, place: "down" } }]);

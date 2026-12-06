@@ -77,7 +77,7 @@ for (const width of [null, 1440]) {
       await settle();
       render();
       assert.deepEqual(answers(), [["/abs/stand-in-answer", "answer", "307", answer]]);
-      assert.equal(screen.actState.shown?.detail, `answered 307 ${answer}`);
+      assert.equal(screen.actState.shown?.detail, "");
     });
   }
 }

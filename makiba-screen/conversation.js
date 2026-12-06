@@ -33,7 +33,7 @@ export const PANEL_CLOSED = Object.freeze({ size: "closed", made: false });
 export const OPEN_LOOKS = 8;
 export const OPEN_LOOK_MS = 250;
 
-const SIZES = ["half", "whole"];
+const SIZES = ["quarter", "half", "whole"];
 
 /** The screen's own mod name: its pane in panes() carries it as `mod`. */
 export const SCREEN_MOD = "makiba-screen";
@@ -42,6 +42,7 @@ export const SCREEN_MOD = "makiba-screen";
 const WORDS = Object.freeze({
   open: ["open", "conv.open"],
   close: ["close", "conv.close"],
+  quarter: ["size_quarter", "conv.size_quarter"],
   half: ["size_half", "conv.size_half"],
   whole: ["size_whole", "conv.size_whole"],
   inTerminal: ["in_terminal", "conv.in_terminal"],
@@ -166,8 +167,9 @@ export function findPane(entries, address) {
 }
 
 /**
- * The panel's next state. Only open leaves closed: opening always gives the
- * half, whether or not the secretary had a pane of its own. A Refresh
+ * The panel's next state. Only open leaves closed: opening aims at the
+ * quarter (Issue #120), whether or not the secretary had a pane of its own;
+ * the reducer shows Half until the open's resize ran. A Refresh
  * (model) or a key never changes the panel; gone (the secretary's pane
  * below the screen is no longer listed: the person closed or moved it with
  * herdr-app's own controls) closes.
@@ -179,7 +181,7 @@ export function panelStep(state, event) {
   const type = event && event.type;
   if (type === "open") {
     if (s.size !== "closed") return s;
-    return { size: "half", made: true };
+    return { size: "quarter", made: true };
   }
   if (type === "size") {
     if (s.size === "closed" || !s.made || !SIZES.includes(event.size)) return s;
@@ -193,8 +195,8 @@ export function panelStep(state, event) {
  * The herdr-app commands for one press: names from PANEL_COMMANDS only.
  * `pane` is the secretary's pane: on open its own pane, if it has one (then
  * open parks it first, and the view keeps the terminal once the pane is
- * gone, see openTick); on Half/Whole the pane below the screen, resized by
- * sizePlan with the screen's height and what Whole moved. Close parks
+ * gone, see openTick); on Quarter/Half/Whole the pane below the screen,
+ * resized by sizePlan with the screen's height and the border's offset. Close parks
  * the terminal: its pane goes, it keeps running.
  * @returns {{name: string, args: object}[]}
  */
@@ -203,7 +205,7 @@ export function panelPlan({ before, after, event, address, pane, screenHeight, m
   const type = event && event.type;
   const hasPane = isId(pane);
   if (type === "open") {
-    if (before.size === "closed" && after.size === "half") {
+    if (before.size === "closed" && after.size === "quarter") {
       return hasPane ? [{ name: "terminal.park", args: { terminal: address } }] : keepPlan(address);
     }
     return [];
@@ -217,20 +219,29 @@ export function panelPlan({ before, after, event, address, pane, screenHeight, m
 }
 
 /**
- * Half and Whole move the border between the screen and the secretary's
- * pane below it (pane.resize moves the nearest border along that axis by
- * px, as a drag would). Whole moves it up by the screen's height less
- * KEEP_PX, so the screen and its panel line stay on screen; Half moves it
- * back down by what Whole moved. A zoom is never used: it hides the screen.
- * @param {{from: string, to: string, pane: string|number|null, screenHeight: number|null, moved: number}} a
+ * Quarter, Half and Whole move the border between the screen and the
+ * secretary's pane below it (pane.resize moves the nearest border along that
+ * axis by px, as a drag would). `moved` is the border's offset from where
+ * terminal.keep left it (the half): up is positive (Whole), down negative
+ * (Quarter, -quarter), Half 0. Whole moves it up by the screen's height less
+ * KEEP_PX, so the screen and its panel line stay on screen; Half and Quarter
+ * move it to their offset from where it is (Issue #120). A zoom is never
+ * used: it hides the screen.
+ * @param {{from: string, to: string, pane: string|number|null, screenHeight: number|null, moved: number, quarter?: number|null}} a
  * @returns {{ok: boolean, steps: {name: string, args: object}[], moved: number, error?: string}}
  */
-export function sizePlan({ from, to, pane, screenHeight, moved }) {
-  const was = Number.isInteger(moved) && moved > 0 ? moved : 0;
+export function sizePlan({ from, to, pane, screenHeight, moved, quarter }) {
+  const was = Number.isInteger(moved) ? moved : 0;
   if (from === to || from === "closed" || to === "closed" || !isId(pane)) return { ok: true, steps: [], moved: was };
-  if (to === "half") {
-    if (was === 0) return { ok: true, steps: [], moved: 0 };
-    return { ok: true, steps: [{ name: "pane.resize", args: { direction: "down", pane, px: was } }], moved: 0 };
+  if (to === "half" || to === "quarter") {
+    if (to === "quarter" && !(Number.isInteger(quarter) && quarter > 0)) {
+      return { ok: false, steps: [], moved: was, error: "the screen's height is not known yet" };
+    }
+    const target = to === "half" ? 0 : -quarter;
+    const delta = target - was;
+    if (delta === 0) return { ok: true, steps: [], moved: target };
+    const direction = delta < 0 ? "down" : "up";
+    return { ok: true, steps: [{ name: "pane.resize", args: { direction, pane, px: Math.abs(delta) } }], moved: target };
   }
   if (!(typeof screenHeight === "number" && Number.isFinite(screenHeight) && screenHeight > 0)) {
     return { ok: false, steps: [], moved: was, error: "the screen's height is not known yet" };
@@ -315,6 +326,7 @@ function openLine(w, size) {
   return {
     kind: "open",
     controls: [
+      { id: "quarter", label: w.quarter, selected: size === "quarter" },
       { id: "half", label: w.half, selected: size === "half" },
       { id: "whole", label: w.whole, selected: size === "whole" },
       { id: "close", label: w.close, selected: false },
@@ -416,9 +428,16 @@ function tabOf(entries, pane) {
  * - panel: {size, made}, PANEL_CLOSED until an open is seen;
  * - owned: {address, pane} of the pane below the screen the open made, and
  *   ownedTab its tab (Issue #9: the panel acts on that pane in that tab only);
- * - moved: how far Whole moved the border up (px), for Half to move it back;
- * - heightBefore / heightNow: the screen's height when Whole was pressed and
- *   the last height reported since Whole ran (Half goes back to the first);
+ * - moved: the border's offset from the half (px; up positive: Whole; down
+ *   negative: Quarter), for the other sizes to move it back;
+ * - base: the anchor's offset: the border's offset when the last size was
+ *   pressed, before its resize (the open's sizing: 0 at the half);
+ * - quarter: how far below the half Quarter sits (px), measured by the open
+ *   (Issue #120) or at a press that leaves Half; null until known;
+ * - heightBefore / heightNow: the anchor's screen height (when the last size
+ *   was pressed) and the last height reported since; a press counts the
+ *   border's offset as base + (heightBefore - heightNow), so a drag by the
+ *   person at any size is counted;
  * - error: the last failure of a press, shown on the panel line;
  * - busy: a press or an open is under way (further presses do nothing);
  * - wait: the open being followed on the timer (openTick's wait);
@@ -430,6 +449,8 @@ export const PANEL_START = Object.freeze({
   owned: null,
   ownedTab: null,
   moved: 0,
+  base: 0,
+  quarter: null,
   heightBefore: null,
   heightNow: null,
   error: null,
@@ -467,6 +488,8 @@ function disown(state) {
     owned: null,
     ownedTab: null,
     moved: 0,
+    base: 0,
+    quarter: null,
     heightBefore: null,
     heightNow: null,
   };
@@ -499,6 +522,13 @@ function issue(state, steps, revision, entry) {
   return { state: { ...state, nextId: id + 1, pending: [...state.pending, { id, ...entry }] }, command };
 }
 
+// The screen's height now, for a size's anchor: the last one reported since
+// the anchor (screen_size), else the press's, else null (not known).
+function anchorHeight(state, h) {
+  if (typeof state.heightNow === "number") return state.heightNow;
+  return typeof h === "number" && Number.isFinite(h) && h > 0 ? h : null;
+}
+
 function press(state, event) {
   const none = { state, commands: [] };
   if (state.busy) return none;
@@ -526,24 +556,41 @@ function press(state, event) {
     pane = own.pane;
   }
   let sized = null;
+  let quarter = state.quarter;
+  let offset = state.moved;
   if (step.type === "size") {
     let moved = state.moved;
-    // After a drag while Whole, Half goes back to the height before Whole.
-    if (after.size === "half" && typeof state.heightBefore === "number" && typeof state.heightNow === "number") {
-      moved = Math.max(0, Math.floor(state.heightBefore - state.heightNow));
+    // The border's offset now: from the last size's anchor (its offset and
+    // the screen's height when it was pressed), by how far the screen's
+    // height moved since, so a drag by the person at any size is counted.
+    const dragged = typeof state.heightBefore === "number" && typeof state.heightNow === "number";
+    if (dragged) moved = state.base + Math.floor(state.heightBefore - state.heightNow);
+    offset = moved;
+    // A quarter not yet known is learned when a press leaves Half: half the screen's height.
+    const h = event.screenHeight;
+    if (quarter === null && before.size === "half" && typeof h === "number" && Number.isFinite(h) && h > 0) {
+      quarter = Math.floor(h / 2);
     }
-    sized = sizePlan({ from: before.size, to: after.size, pane, screenHeight: event.screenHeight, moved });
+    sized = sizePlan({ from: before.size, to: after.size, pane, screenHeight: h, moved, quarter });
     if (!sized.ok) return { state: { ...state, error: sized.error }, commands: [] };
+    // After a drag while Whole past the size's place (the screen already
+    // taller than it): nothing to move, the drag is not fought (Issue #1's rule).
+    if (dragged && before.size === "whole" && sized.steps.length === 1 && sized.steps[0].args.direction === "up") {
+      sized = { ok: true, steps: [], moved };
+    }
     if (sized.steps.length === 0) {
-      const s = { ...state, panel: after, moved: sized.moved, error: null };
-      if (after.size === "half") Object.assign(s, { heightBefore: null, heightNow: null });
-      return { state: s, commands: [] };
+      const at = anchorHeight(state, h);
+      return {
+        state: { ...state, panel: after, moved: sized.moved, base: sized.moved, heightBefore: at, heightNow: null, error: null },
+        commands: [],
+      };
     }
   }
   const steps = sized ? sized.steps : panelPlan({ before, after, event: step, address, pane });
   if (steps.length === 0) return none;
-  const height = typeof event.screenHeight === "number" && Number.isFinite(event.screenHeight) ? event.screenHeight : null;
-  const op = { type: step.type, after, address, pane, moved: sized ? sized.moved : null, height };
+  // A size's anchor: the offset before its resize and the screen's height then.
+  const height = sized ? anchorHeight(state, event.screenHeight) : null;
+  const op = { type: step.type, after, address, pane, moved: sized ? sized.moved : null, base: offset, quarter, height };
   const out = issue({ ...state, error: null }, steps, state.revision, { kind: "press", op });
   return { state: settle(out.state), commands: [out.command] };
 }
@@ -554,8 +601,12 @@ function completed(state, event, failed) {
   if (!entry) return { state, commands: [] };
   let s = { ...state, pending: state.pending.filter((p) => p.id !== event.id) };
   if (entry.kind === "press") {
-    if (failed) return { state: settle({ ...s, error: refused(event.message) }), commands: [] };
     const op = entry.op;
+    if (failed) {
+      // A size that was measured stays known, also when its resize was refused.
+      if (op.type === "size" && Number.isInteger(op.quarter)) s = { ...s, quarter: op.quarter };
+      return { state: settle({ ...s, error: refused(event.message) }), commands: [] };
+    }
     if (op.type === "open") {
       const stage = op.pane === null ? "keeping" : "parking";
       s = { ...s, wait: { address: op.address, stage, looks: 0, revision: s.revision, after: op.after }, moved: 0 };
@@ -564,10 +615,15 @@ function completed(state, event, failed) {
     s = { ...s, panel: op.after };
     if (op.type === "size") {
       s.moved = op.moved;
-      s.heightBefore = op.after.size === "whole" ? op.height : null;
+      s.quarter = op.quarter;
+      // The size's anchor: its offset before the resize and the screen's height then.
+      s.base = op.base;
+      s.heightBefore = op.height;
       s.heightNow = null;
     }
-    if (op.after.size === "closed") s = { ...s, owned: null, ownedTab: null, moved: 0, heightBefore: null, heightNow: null };
+    if (op.after.size === "closed") {
+      s = { ...s, owned: null, ownedTab: null, moved: 0, base: 0, quarter: null, heightBefore: null, heightNow: null };
+    }
     return { state: settle(s), commands: [] };
   }
   // A step of an open followed on the timer (keep or focus): a refusal ends the open.
@@ -580,9 +636,34 @@ function skipped(state, event) {
   return { state: settle({ ...state, pending: state.pending.filter((p) => p.id !== event.id) }), commands: [] };
 }
 
+// The open's last stage (Issue #120): the kept pane is at the half; one tick
+// later the screen's height S is read (after any park and the split), and
+// the border moves down by S / 2, so the panel is a quarter of the height.
+// The resize is a size command of the open panel, not a step of the open:
+// no stop drops it once issued, and its end is counted like Half's.
+function sizingTick(state, event, max = OPEN_LOOKS) {
+  const w = state.wait;
+  if (w.revision !== state.revision) return { state: stopOpen(state), commands: [] };
+  const listed = ownListed(state, event.panes);
+  if (listed === false) return { state: stopOpen(state), commands: [] };
+  const h = event.screenHeight;
+  const q = typeof h === "number" && Number.isFinite(h) && h > 0 ? Math.floor(h / 2) : 0;
+  if (listed === true && q > 0) {
+    const after = { size: "quarter", made: true };
+    const op = { type: "size", after, address: w.address, pane: w.pane, moved: -q, base: 0, quarter: q, height: h };
+    const steps = [{ name: "pane.resize", args: { direction: "down", pane: w.pane, px: q } }];
+    const out = issue({ ...state, wait: null }, steps, w.revision, { kind: "press", op });
+    return { state: settle(out.state), commands: [out.command] };
+  }
+  const looks = w.looks + 1;
+  if (looks < max) return { state: { ...state, wait: { ...w, looks } }, commands: [] };
+  return { state: { ...stopOpen(state), error: "the screen's height is not known yet" }, commands: [] };
+}
+
 function tick(state, event) {
   const w = state.wait;
   if (!w) return { state, commands: [] };
+  if (w.stage === "sizing") return sizingTick(state, event);
   const got = openTick(w, event.panes, state.revision);
   let s = { ...state, wait: got.wait };
   if (got.state === "wait") return { state: s, commands: [] };
@@ -596,7 +677,19 @@ function tick(state, event) {
     if (screen !== null && tab !== screen) {
       return { state: { ...stopOpen(s), error: "the secretary's pane is not in the screen's tab" }, commands: [] };
     }
-    s = { ...s, panel: w.after, owned: { address: w.address, pane: got.pane }, ownedTab: tab, moved: 0, heightBefore: null, heightNow: null };
+    // The kept pane has the half; the open goes on to size it (sizingTick).
+    s = {
+      ...s,
+      wait: { address: w.address, pane: got.pane, stage: "sizing", looks: 0, revision: w.revision },
+      panel: { size: "half", made: true },
+      owned: { address: w.address, pane: got.pane },
+      ownedTab: tab,
+      moved: 0,
+      base: 0,
+      quarter: null,
+      heightBefore: null,
+      heightNow: null,
+    };
     const out = issue(s, focusPlan(got.pane), w.revision, { kind: "follow" });
     return { state: settle(out.state), commands: [out.command] };
   }
@@ -622,7 +715,7 @@ function refreshed(state, event) {
 
 function screenSize(state, event) {
   const h = event.height;
-  if (state.panel.size !== "whole" || !(typeof h === "number" && Number.isFinite(h) && h > 0)) return { state, commands: [] };
+  if (state.panel.size === "closed" || !(typeof h === "number" && Number.isFinite(h) && h > 0)) return { state, commands: [] };
   return { state: { ...state, heightNow: h }, commands: [] };
 }
 
@@ -635,16 +728,17 @@ function screenSize(state, event) {
  * stays open, with its controls, while panes() lists that pane (same
  * terminal, pane and tab), whatever the model or terminals() say.
  * Events:
- * - press {id: "open"|"half"|"whole"|"close", name, on, terminals, panes, screenHeight}:
+ * - press {id: "open"|"quarter"|"half"|"whole"|"close", name, on, terminals, panes, screenHeight}:
  *   name is the secretary's name from the shown model (null: nothing shown);
  *   only open reads name and terminals, the others act on the panel's pane;
- * - tick {panes}: one look of the timer while an open waits;
+ * - tick {panes, screenHeight}: one look of the timer while an open waits
+ *   (the open's sizing stage reads the height);
  * - refresh_ok {panes, conversation?: {name, on, terminals}}: a new read; an
  *   open under way whose secretary is not at its address stops, an open
  *   panel whose pane is gone closes;
  * - refresh_failed: nothing current to read: an open under way stops;
  * - settings_changed: the revision moves on, and an open under way stops;
- * - screen_size {height}: the screen's height (zoom 1), followed while Whole;
+ * - screen_size {height}: the screen's height (zoom 1), followed while open;
  * - command_done {id} / command_failed {id, message} / command_skipped {id}:
  *   a run command ended or was not run; one not pending changes nothing.
  */

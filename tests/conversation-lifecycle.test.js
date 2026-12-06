@@ -41,7 +41,7 @@ const FOCUS = { name: "pane.focus", args: { pane: "p9" } };
 const UP = { name: "pane.resize", args: { direction: "up", pane: "p9", px: 600 - KEEP_PX } };
 const DOWN = (px) => ({ name: "pane.resize", args: { direction: "down", pane: "p9", px } });
 
-const OPEN = { kind: "open", controls: ["half", "whole", "close"] };
+const OPEN = { kind: "open", controls: ["quarter", "half", "whole", "close"] };
 
 function standInEvery() {
   const timer = { ms: null, callback: null };
@@ -97,16 +97,20 @@ function screen({ panes = [SCREEN], terminals = TERMINALS, height = 600 } = {}) 
   d.runAll = () => {
     while (d.out.length > 0) d.end(d.take());
   };
+  // Each tick passes the screen's height (the open's sizing reads it, Issue #120).
   d.timer.every(OPEN_LOOK_MS, () => {
     if (!d.state.wait) return;
     d.reads += 1;
-    d.feed({ type: "tick", panes: d.panes });
+    d.feed({ type: "tick", panes: d.panes, screenHeight: d.height });
   });
   d.line = (conversation = { ok: false, error: "x" }, words) =>
     panelLine({ conversation, terminal: null, state: d.state.panel, available: true, words });
   return d;
 }
 
+// The open through its sizing (Issue #120: it ends at Quarter, or at Half
+// when the height is unknown); from Quarter, Half is pressed, so the panel
+// is at the half as these tests start.
 function opened(options) {
   const d = screen(options);
   d.press("open");
@@ -114,6 +118,12 @@ function opened(options) {
   d.panes = [SCREEN, BELOW];
   d.timer.tick();
   d.runAll();
+  while (d.state.wait) d.timer.tick();
+  d.runAll();
+  if (d.state.panel.size === "quarter") {
+    d.press("half");
+    d.runAll();
+  }
   d.ran = [];
   return d;
 }
@@ -153,12 +163,12 @@ test("item 2: a Refresh with no secretary or an unreadable conversation keeps th
   assert.deepEqual(shape(d.line()), OPEN);
   assert.deepEqual(
     d.line(null).controls.map((c) => c.label),
-    ["conv.size_half", "conv.size_whole", "conv.close"],
+    ["conv.size_quarter", "conv.size_half", "conv.size_whole", "conv.close"],
     "no words read: the record names",
   );
   assert.deepEqual(
-    d.line(null, { half: "Half", whole: "Whole", close: "Close" }).controls.map((c) => c.label),
-    ["Half", "Whole", "Close"],
+    d.line(null, { quarter: "Quarter", half: "Half", whole: "Whole", close: "Close" }).controls.map((c) => c.label),
+    ["Quarter", "Half", "Whole", "Close"],
     "the last words read",
   );
   d.feed({ type: "refresh_failed" });
@@ -314,10 +324,10 @@ test("item 8: the panel line's keys: Left/Right move the cursor, Enter or Space 
   assert.deepEqual(panelKey({ controls, cursor: 7, key: "enter" }), { cursor: 0, press: "half" }, "a cursor past the end is 0");
   assert.deepEqual(panelKey({ controls, cursor: 1, key: "x" }), { cursor: 1, press: null });
   assert.deepEqual(panelKey({ controls: [], cursor: 1, key: "enter" }), { cursor: 0, press: null });
-  // Keyboard only: Whole, Half, Close through the reducer.
+  // Keyboard only: Whole, Half, Close through the reducer (the line's first control is Quarter, Issue #120).
   const d = opened({ height: 600 });
   let cursor = 0;
-  for (const key of ["right", "enter", "left", "enter", "right", "right", "enter"]) {
+  for (const key of ["right", "right", "enter", "left", "enter", "right", "right", "enter"]) {
     const got = panelKey({ controls: d.line().controls, cursor, key });
     cursor = got.cursor;
     if (got.press !== null) {
@@ -366,6 +376,9 @@ test("comment 2: an open that gave up drops its keep; that keep's late refusal l
   d.timer.tick();
   d.runAll();
   assert.equal(d.state.panel.size, "half");
+  d.timer.tick(); // Issue #120: the open's sizing
+  d.runAll();
+  assert.equal(d.state.panel.size, "quarter");
   assert.equal(d.state.busy, false);
 });
 

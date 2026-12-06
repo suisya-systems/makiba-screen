@@ -36,17 +36,17 @@ test("panel closed: only Open is drawn, and Tab and Shift-Tab stay on it", () =>
   );
 });
 
-test("panel open: Tab cycles Half, Whole, Close; Shift-Tab goes back", () => {
+test("panel open: Tab cycles Quarter, Half, Whole, Close; Shift-Tab goes back", () => {
   const controls = line({ size: "half", made: true }).controls;
-  assert.deepEqual(controls.map((c) => c.id), ["half", "whole", "close"]);
+  assert.deepEqual(controls.map((c) => c.id), ["quarter", "half", "whole", "close"]);
   const seen = [];
   let cursor = 0;
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 5; i += 1) {
     cursor = tabKey({ focused: true, controls, cursor, back: false }).cursor;
     seen.push(controls[cursor].id);
   }
-  assert.deepEqual(seen, ["whole", "close", "half", "whole"]);
-  assert.equal(tabKey({ focused: true, controls, cursor: 0, back: true }).cursor, 2);
+  assert.deepEqual(seen, ["half", "whole", "close", "quarter", "half"]);
+  assert.equal(tabKey({ focused: true, controls, cursor: 0, back: true }).cursor, 3);
 });
 
 test("no control drawn: Tab moves nothing", () => {

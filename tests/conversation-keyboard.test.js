@@ -118,15 +118,17 @@ test("keyboard only: Open, Whole, Half, Close, Open again through the reducer", 
   assert.deepEqual(state.panel, PANEL_CLOSED, "Enter typed in a field opens nothing");
   key("enter");
   panes = [SCREEN, BELOW];
-  feed({ type: "tick", panes });
-  assert.equal(state.panel.size, "half");
-  assert.deepEqual(controls().map((c) => c.id), ["half", "whole", "close"]);
+  feed({ type: "tick", panes, screenHeight: 300 });
+  // One tick later the open sizes the panel to a quarter (Issue #120): down by 300 / 2.
+  feed({ type: "tick", panes, screenHeight: 300 });
+  assert.equal(state.panel.size, "quarter");
+  assert.deepEqual(controls().map((c) => c.id), ["quarter", "half", "whole", "close"]);
   ran.length = 0;
   cursor = 0;
-  for (const k of ["right", "enter", "left", "enter", "right", "right", "enter"]) key(k);
+  for (const k of ["right", "right", "enter", "left", "enter", "right", "right", "enter"]) key(k);
   assert.deepEqual(ran, [
     { name: "pane.resize", args: { direction: "up", pane: "p9", px: 600 - KEEP_PX } },
-    { name: "pane.resize", args: { direction: "down", pane: "p9", px: 600 - KEEP_PX } },
+    { name: "pane.resize", args: { direction: "down", pane: "p9", px: 600 - KEEP_PX - 150 } },
     { name: "terminal.park", args: { terminal: ADDRESS } },
   ]);
   assert.deepEqual(state.panel, PANEL_CLOSED);

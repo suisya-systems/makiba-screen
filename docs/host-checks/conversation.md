@@ -29,8 +29,15 @@ open. To see a waiting secretary, use the stand-in (stand-in.md) with
    (`pane.focus {pane}`). herdr-app finishes park and keep in the
    background, so the screen follows them on one `cx.timer.every` (250 ms;
    herdr-app mods have no `setTimeout`), up to 8 looks for each step. The
-   space does not change; the secretary shows live below the screen, and
-   the line shows Half (marked), Whole and Close.
+   space does not change; the secretary shows live below the screen at the
+   half. One look later the screen reads its own height and moves the
+   border down by half of it (`pane.resize {direction: "down", pane, px}`;
+   Issue #120), so the secretary's pane is about a quarter of the height,
+   and the line shows Quarter (marked), Half, Whole and Close
+   ("conv.size_quarter" until makiba's model carries the word,
+   makiba#1446). If the screen's height is not known within 8 looks, the
+   panel stays at the half (Half marked) and the line says "the screen's
+   height is not known yet".
 4. If the own pane does not go, or the kept pane does not appear, within 8
    looks, the line shows "the secretary's own pane did not go after 8
    looks" or "the secretary's pane did not appear after 8 looks" and runs
@@ -38,24 +45,29 @@ open. To see a waiting secretary, use the stand-in (stand-in.md) with
 5. Whole moves the border between the screen and the secretary's pane up
    (`pane.resize {direction: "up", pane, px}`, px = the screen's height
    less 120): the secretary fills nearly all of the tab, and the screen
-   stays about 120 px tall with Half, Whole and Close at its top, so there
-   is always a way back. Half moves the border back down by the same px
-   (`pane.resize {direction: "down", pane, px}`). Nothing is zoomed. Before
-   the screen has reported its height, or when it is already that small,
-   Whole runs nothing and the line says why. After dragging the border
-   while Whole, Half brings the screen back to its height before Whole.
+   stays about 120 px tall with Quarter, Half, Whole and Close at its top,
+   so there is always a way back. Half and Quarter move the border back
+   down to their own place (`pane.resize {direction: "down", pane, px}`),
+   and from each other Quarter and Half move it by a quarter of the
+   height, up or down. Nothing is zoomed. Before the screen has reported
+   its height, or when it is already that small, Whole runs nothing and the
+   line says why. After dragging the border while Whole, Half brings the
+   screen back to the half and Quarter back to its Quarter height, counted
+   from where the screen was before Whole; if the drag already left the
+   screen taller than that, nothing moves.
 6. Escape in the secretary's pane goes to the terminal (it interrupts the
    secretary's turn) and never closes the pane.
 7. Keyboard only (`"focusable": true` in `mod.json`; Issue #12): open the
    panel, then move back onto the screen with herdr-app's pane keys
-   (`pane.go` up). The panel line's first control (Half) gets a bold
-   border. Left/Right (or h/l) move the border among Half, Whole and Close,
+   (`pane.go` up). The panel line's first control (Quarter) gets a bold
+   border. Left/Right (or h/l) move the border among Quarter, Half, Whole
+   and Close,
    and Enter (or Space) presses the control under it: Whole, then Half,
    then Close, all without the mouse. After Close the Open button has the
    border; Enter opens the panel again, and the keyboard goes to the
    secretary below (come back with `pane.go` up). On the screen, Tab and
-   Shift-Tab move the bold border only among the buttons drawn: Half, Whole
-   and Close while the panel is open; on Open alone (it stays there) while
+   Shift-Tab move the bold border only among the buttons drawn: Quarter,
+   Half, Whole and Close while the panel is open; on Open alone (it stays there) while
    it is closed. The keyboard never goes to anything not drawn. Clicking
    the program or prefix field gives it the keyboard (no bold border then);
    there, typing, Enter, Space, h, l or the arrows press no panel control,
@@ -66,11 +78,28 @@ open. To see a waiting secretary, use the stand-in (stand-in.md) with
    it again. Closing that pane with herdr-app's own controls, or moving it
    (or the screen) to another tab, turns the line back to Open at the next
    Refresh or press, with no command run.
-9. While the panel is open (Half or Whole), Half, Whole and Close stay at
-   the top of the screen through a failed Refresh, a Refresh whose model
-   has no secretary, a settings change (machine, program or prefix) and
-   "Loading…", and they still act on the shown secretary's pane.
+9. While the panel is open (Quarter, Half or Whole), Quarter, Half, Whole
+   and Close stay at the top of the screen through a failed Refresh, a
+   Refresh whose model has no secretary, a settings change (machine,
+   program or prefix) and "Loading…", and they still act on the shown
+   secretary's pane.
 10. While the panel is closed, the screen ticks every 250 ms but reads
     nothing and draws nothing.
 11. No other terminal is ever shown, and nothing is typed into the
     secretary's terminal.
+12. Open the panel: the secretary's pane rests below the screen at about a
+    quarter of the tab's height (the screen keeps about three quarters),
+    with Quarter marked. Then press, in turn, Half, Quarter, Whole,
+    Quarter, Half, Whole, Half: each press moves the border once
+    (`pane.resize`), to about a half, a quarter, or the screen at about
+    120 px, and marks the size pressed. Nothing is zoomed and no pane is
+    split.
+13. From Quarter press Whole, drag the border a little, then press Quarter:
+    the screen returns to its Quarter height. Again, but press Half after
+    the drag: the screen returns to the half. Drag the border at Quarter,
+    then press Half: the screen goes to the half (not past it); drag it at
+    Half, then press Quarter: the panel goes to about a quarter. A drag at
+    any size is never undone by itself.
+14. With the secretary in its own pane in the screen's own tab, press Open:
+    its pane is parked and the screen grows, the kept pane appears below
+    it, and the panel still rests at about a quarter of the tab's height.

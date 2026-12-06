@@ -50,6 +50,7 @@ test("the recorded conv names the secretary's terminal; missing words show by re
   assert.deepEqual(conv.words, {
     open: "conv.open",
     close: "conv.close",
+    quarter: "conv.size_quarter",
     half: "conv.size_half",
     whole: "conv.size_whole",
     inTerminal: "conv.in_terminal",
@@ -131,7 +132,7 @@ test("the secretary's pane is found by its terminal's address", () => {
 });
 
 test("only open leaves closed; nothing opens by itself", () => {
-  assert.deepEqual(panelStep(PANEL_CLOSED, { type: "open", paneListed: false }), HALF);
+  assert.deepEqual(panelStep(PANEL_CLOSED, { type: "open", paneListed: false }), { size: "quarter", made: true });
   for (const event of [
     { type: "model" },
     { type: "gone" },
@@ -173,7 +174,7 @@ test("each press plans only herdr-app layout commands, never a kill, a close, a 
   assert.ok(Object.isFrozen(PANEL_COMMANDS));
 });
 
-test("the line: Open when closed, Half/Whole/Close when open, the in-terminal words with no terminal", () => {
+test("the line: Open when closed, Quarter/Half/Whole/Close when open, the in-terminal words with no terminal", () => {
   const conversation = readConversation(model());
   const found = findTerminal(TERMINALS, "secretary", null);
   const closed = panelLine({ conversation, terminal: found, state: PANEL_CLOSED, available: true });
@@ -182,6 +183,7 @@ test("the line: Open when closed, Half/Whole/Close when open, the in-terminal wo
   const open = panelLine({ conversation, terminal: found, state: WHOLE, available: true });
   assert.equal(open.kind, "open");
   assert.deepEqual(open.controls, [
+    { id: "quarter", label: "conv.size_quarter", selected: false },
     { id: "half", label: "conv.size_half", selected: false },
     { id: "whole", label: "conv.size_whole", selected: true },
     { id: "close", label: "conv.close", selected: false },

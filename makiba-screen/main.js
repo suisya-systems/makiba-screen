@@ -102,7 +102,7 @@ import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, 
 import { toneColor, BODY_SCROLL_INDEX } from "./top.js";
 import { PR_PARTS } from "./prs.js";
 import { renderPullRequests } from "./prs-view.js";
-import { prOpenAction, openPress, PR_OPEN_WORDS } from "./pr-open.js";
+import { prOpenAction, openPress, taskPage, PR_OPEN_WORDS } from "./pr-open.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
 import { viewsElement } from "./views-view.js";
 import { PICK_START, pickReduce, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
@@ -1034,13 +1034,14 @@ export default class MakibaScreen extends View {
   // when the panel is open or opening after the press. Then ask, start,
   // discuss and change send their fixed message (send.js pressMessage) once.
   pressControl(id, cx) {
-    // Open on GitHub on a pull request row (Issue #109): the row is found
-    // again in the shown model and its page opened by gpui-kit's open_url;
-    // nothing is sent and no verb is run.
+    // Open on GitHub on a pull request row (Issue #109) or on a range's open
+    // task (Issue #122): the pull request's row is found again in the model
+    // and its page opened by gpui-kit's open_url; nothing is sent and no verb
+    // is run.
     const opened = prOpenAction(id);
     if (opened !== null) {
       const s = this.state;
-      const rows = s.phase === "ok" && s.shownModel && Array.isArray(s.shownModel.pull_requests) ? s.shownModel.pull_requests : [];
+      const rows = s.phase === "ok" && s.model && Array.isArray(s.model.pull_requests) ? s.model.pull_requests : [];
       openPress(opened, rows, (url) => cx.open_url(url));
       return;
     }
@@ -2201,7 +2202,7 @@ export default class MakibaScreen extends View {
             .when(this.cellBar(r.cells) !== null, (el) => el.child(this.cellBar(r.cells)))
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
             // Issue #106: the open tasks, then the model's groups, folded.
-            .children(this.rangeCardLines(r.card, (it, pad) => div().pl(pad).child(this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground)))));
+            .children(this.rangeCardLines(r.card, (it, pad) => div().pl(pad).child(this.taskLine(r.id, it))));
         }),
       )
       // Issue #74: more than RANGE_LIST_BOX_LINES lines stand in a box of
@@ -2260,6 +2261,37 @@ export default class MakibaScreen extends View {
     for (const it of Array.isArray(card.loose) ? card.loose : []) out.push(entry(it, 12));
     for (const m of card.marks) out.push(this.line(m, t.blocked));
     return out;
+  }
+
+  // An open task's Open on GitHub (Issue #122, pr-open.js taskPage): the
+  // control, or the lines that say why its pull request is not opened; both
+  // empty for a task with no pull request in the model, and for an Issue of
+  // a group. The whole model is read, not the project filter's copy.
+  taskOpen(rangeId, it) {
+    const s = this.state;
+    const page = taskPage(rangeId, it, s.phase === "ok" && s.model ? s.model.pull_requests : null);
+    if (page === null) return { control: null, why: [] };
+    return page.ok ? { control: this.control(page.id, PR_OPEN_WORDS.open, false), why: [] } : { control: null, why: page.why };
+  }
+
+  // A task or an Issue of the card as one line (the model sends no row for
+  // it), with the task's Open on GitHub at its right.
+  taskLine(rangeId, it) {
+    const t = theme();
+    const line = this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground));
+    const open = this.taskOpen(rangeId, it);
+    if (open.control === null && open.why.length === 0) return line;
+    return v_flex()
+      .gap(2)
+      .child(
+        h_flex()
+          .gap(8)
+          .justify_between()
+          .items_center()
+          .child(line)
+          .when(open.control !== null, (el) => el.child(open.control)),
+      )
+      .children(open.why.map((x) => this.line(x, t.blocked)));
   }
 
   // The ready part (Issue #15): the model's heading words, then each row of
@@ -2817,16 +2849,24 @@ export default class MakibaScreen extends View {
           const itemEl = (it, pad) => {
             const j = it.itemIndex;
             const e = (j >= 0 && items[j]) || { row: null, mark: null };
-            // The reader's mark of an Issue it cannot read stays under the row.
-            if (e.row !== null) {
+            if (e.row === null) {
               return div()
                 .pl(pad + 4)
-                .child(this.row3(e.row, null, [...this.keptWords(e.row, "range_item", m.ranges[k].items[j], it.unreadable ? [it.text] : []), ...(it.unreadable ? [this.line(it.text, t.blocked)] : [])]));
+                .child(this.taskLine(r.id, it))
+                .when(e.mark !== null, (el) => el.child(this.line(e.mark, t.blocked)));
             }
+            // Issue #122: Open on GitHub on an open task, or why it has none.
+            const open = this.taskOpen(r.id, it);
+            // The reader's mark of an Issue it cannot read stays under the row.
             return div()
               .pl(pad + 4)
-              .child(this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground)))
-              .when(e.mark !== null, (el) => el.child(this.line(e.mark, t.blocked)));
+              .child(
+                this.row3(e.row, open.control, [
+                  ...this.keptWords(e.row, "range_item", m.ranges[k].items[j], it.unreadable ? [it.text] : []),
+                  ...(it.unreadable ? [this.line(it.text, t.blocked)] : []),
+                  ...open.why.map((x) => this.line(x, t.blocked)),
+                ]),
+              );
           };
           return v_flex()
             .gap(10)

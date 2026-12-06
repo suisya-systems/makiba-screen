@@ -75,7 +75,7 @@ function readGroup(x, where) {
  * The card of one range (ranges[] entry g) below its open-tasks line.
  * @returns {{
  *   active: {ref: string|null, title: string|null, words: string|null, text: string, unreadable: boolean,
- *            place: string|null, issue: number|null, itemIndex: number}[],
+ *            place: string|null, issue: number|null, itemIndex: number, taskId: string|null, key: string}[],
  *   groups: {id: string, key: string, words: string, count: number, text: string,
  *            items: {ref: string|null, title: string|null, words: string|null, text: string, unreadable: boolean,
  *                    place: string|null, issue: number, itemIndex: number}[]}[],
@@ -113,7 +113,11 @@ export function readRangeCard(g) {
         const copy = readItem(items[itemIndex], itemIndex);
         if (copy.unreadable) mark(`items: ${copy.text}`);
       }
-      active.push({ ...it, issue: n, itemIndex });
+      // Issue #122: the task's id, which ties it to its pull request (pr-open.js taskPage).
+      const taskId = isPlainObject(e) && own(e, "task_id") && typeof e.task_id === "string" ? e.task_id : null;
+      // Its name among the open tasks: its Issue, or its place when that is unreadable or taken.
+      const key = n !== null && !active.some((a) => a.issue === n) ? String(n) : `x${j}`;
+      active.push({ ...it, issue: n, itemIndex, taskId, key });
     });
   }
   const listed = new Set(active.map((a) => a.issue).filter((n) => n !== null));

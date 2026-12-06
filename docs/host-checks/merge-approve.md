@@ -108,7 +108,7 @@ column.
    column), then wide (three columns), in a light and a dark theme: the
    cards of 512 ("example-org/loom-3#1217") and 513
    ("example-org/loom-2#1219") each have an **Approve exactly this**
-   button at the right of their title; the cards of 514 and 515 have none.
+   button at their foot, at the right; the cards of 514 and 515 have none.
    It reads the same in both themes.
 2. Click **Approve exactly this** on 512. The button goes; under a thin
    line in the card, in order: "Approve merge entry 512", "Pull request

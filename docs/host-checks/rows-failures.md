@@ -10,11 +10,12 @@ the light theme (paper). The fixtures add the fields of makiba#1262
 draws the same parts as today from a model without them (the checks of
 each part's own file).
 
-1. The part's heading is the model's words with the count 2. Each failure
-   is a row in three layers: the title in bold; under it a small monospace
-   detail line, readable in both themes; at the right end a round state tag
-   with its mark and the model's words, and the age in small monospace:
-   "Unattended" with ▲ for the first, "Failed" with ✕ for the second, both
-   red. Under each row its reason (when the model sends one), its marks and
-   its controls on one wrapping line; **Ask the secretary to look** sends
+1. The part's heading is the model's words with the count 2. Each
+   failure's first line has a round state tag with its mark and the model's
+   words ("Unattended" with ▲ for the first, "Failed" with ✕ for the second,
+   both red), the age in small monospace and, at the right end, its one
+   control. Under it the title in bold, across the card; a small monospace
+   detail line, readable in both themes; its reason (when the model sends
+   one) and its marks. A failure with several controls has them at its foot,
+   at the right; **Ask the secretary to look** sends
    as today (failures.md).

@@ -154,6 +154,7 @@ import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
 import { ROW_PIECES, unsaid } from "./row-words.js";
 import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint } from "./look.js";
+import { actionRow, labelRow } from "./card-actions.js";
 import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
 import {
   FILTER_START,
@@ -1296,8 +1297,8 @@ export default class MakibaScreen extends View {
     // control keeps its label's width (#58 host check).
     // A sidebar entry (#63) wraps too, in the sidebar's narrow column.
     const wrap = id.startsWith("pick:") || id.startsWith("side-");
-    // Issue #65, #86: the controls that send (#17) are solid buttons,
-    // "Ask to start" an outlined one (look.js controlLook).
+    // Issue #126: a card's actions are outlined, its one primary act solid
+    // (look.js controlLook).
     return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, controlLook(id));
   }
 
@@ -1327,19 +1328,21 @@ export default class MakibaScreen extends View {
   // column.
   button(id, label, onClick, selected, cursor = false, wrap = false, look = null) {
     const t = theme();
-    // Issue #65, #86: a solid button in the theme's solid colours (ink on
+    // Issue #65, #126: a solid button in the theme's solid colours (ink on
     // paper, paper on ink), an outlined one with an ink border on the
-    // card's ground; the others plain, rounded (look.js buttonPaint).
+    // card's ground; the others with a faint border (look.js buttonPaint).
     const paint = buttonPaint(t, look, selected, cursor);
     return div()
       .id(id)
       .when(wrap, (el) => el.min_w(0))
       .px(paint.px)
-      .py(4)
-      // A label that may wrap (a range's line, a sidebar entry) is a card
-      // with slightly rounded corners; a one-line button keeps the pill.
-      .when(wrap, (el) => el.rounded(6))
-      .when(!wrap, (el) => el.rounded_full())
+      // Issue #126: a card's action is compact: the body's text size in a
+      // 20 px line, so it stands as tall as a state tag.
+      .when(look !== null, (el) => el.py(1).line_height(1.25).cursor_pointer())
+      .when(look === null, (el) => el.py(4))
+      // Issue #126: what can be pressed is a rectangle with rounded corners;
+      // the round shape is the state labels' (tag, pill).
+      .rounded(6)
       .border(paint.border)
       .border_color(paint.borderColor)
       .bg(paint.bg)
@@ -1847,7 +1850,7 @@ export default class MakibaScreen extends View {
         band.rows.map((r, i) => {
           const row =
             typeof asks[i] === "string"
-              ? h_flex().gap(4).items_center().child(this.marked(failureLook(r.unattended), this.line(r.text, t.blocked))).child(this.control(`ask:${i}`, lookWords[i], false))
+              ? v_flex().gap(4).child(this.marked(failureLook(r.unattended), this.line(r.text, t.blocked))).children(this.footer([this.control(`ask:${i}`, lookWords[i], false)]))
               : this.marked(failureLook(r.unattended), this.line(r.text, t.blocked));
           const hint = restartHint(r);
           if (hint === null) return row;
@@ -1860,19 +1863,20 @@ export default class MakibaScreen extends View {
   }
 
   // Under the binary_replaced row (Issue #75, restart.js restartControls):
-  // the hint with Restart beside it; after Restart, the confirmation in its
-  // own line (Cancel first, so a doubled Enter cancels); while it runs, a
+  // the hint with Restart under it; after Restart, the confirmation in its
+  // place (Cancel first, so a doubled Enter cancels); while it runs, a
   // quiet line and no control.
   renderRestartControls(hint) {
     const t = theme();
     const drawn = restartControls(this.restartState);
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
-    if (drawn.text === null) return h_flex().gap(4).items_center().flex_wrap().child(this.line(hint, t.muted)).children(controls);
+    if (drawn.text === null) return v_flex().gap(4).child(this.line(hint, t.muted)).children(this.footer(controls));
     const color = this.restartState.phase === "confirming" ? t.foreground : t.muted;
     return v_flex()
       .gap(2)
       .child(this.line(hint, t.muted))
-      .child(h_flex().gap(4).items_center().flex_wrap().child(this.line(drawn.text, color)).children(controls));
+      .child(this.line(drawn.text, color))
+      .children(this.footer(controls));
   }
 
   // The last restart's outcome (Issue #75): makiba's first line, quiet on
@@ -1940,7 +1944,7 @@ export default class MakibaScreen extends View {
     const cards = m.cards.map((c, i) => {
       const act = mergeCardAct(s.mergeApprovals, s.mergeShown, i, c.id);
       const d = c.id === null ? null : mergeApproveDraw(this.mergeState, c.id, act.offer, otherBusy);
-      const quiet = c.approve === null || d !== null ? null : div().flex_none().px(8).py(2).rounded_full().border(1).border_color(t.border).text_xs().text_color(t.muted).child(c.approve);
+      const quiet = c.approve === null || d !== null ? null : div().flex_none().text_xs().text_color(t.muted).child(c.approve);
       const label = d !== null && d.kind === "button" ? this.control(d.control.id, d.control.words, false) : quiet;
       const lines = [
         ...(c.rowMark !== null ? [this.line(c.rowMark, t.blocked)] : []),
@@ -1949,15 +1953,15 @@ export default class MakibaScreen extends View {
         ...c.warnings.map((w) => this.line(w, t.blocked)),
         ...c.marks.map((x) => this.line(x, t.blocked)),
         ...act.marks.map((x) => this.line(x, t.blocked)),
-        ...this.mergeActLines(c.id, d),
-        ...(shown !== null && shown.id === c.id ? [this.renderMergeShownLine()] : []),
       ];
-      if (c.row !== null) return card(v_flex(), t).child(this.row3(c.row, label, lines));
+      const after = [...this.mergeActLines(c.id, d), ...(shown !== null && shown.id === c.id ? [this.renderMergeShownLine()] : [])];
+      if (c.row !== null) return card(v_flex(), t).child(this.cardRow(c.row, { foot: [label], extra: lines, after }));
       return card(v_flex(), t)
         .gap(4)
         .when(c.heading !== null, (el) => el.child(this.marked("needs_you", div().font_semibold().child(c.heading))))
         .children(lines)
-        .when(label !== null, (el) => el.child(h_flex().gap(4).child(label)));
+        .children(this.footer([label]))
+        .children(after);
     });
     return [...top, ...cards];
   }
@@ -1996,7 +2000,7 @@ export default class MakibaScreen extends View {
         .child(this.line(d.typeWords, t.foreground))
         .child(Input.new(this.mergeInput))
         .when(d.note !== null, (el) => el.child(this.line(d.note.text, d.note.tone === "blocked" ? t.blocked : t.muted)))
-        .child(h_flex().gap(4).items_center().flex_wrap().children(d.controls.map((c) => this.control(c.id, c.words, false)))),
+        .children(this.footer(d.controls.map((c) => this.control(c.id, c.words, false)))),
     ];
   }
 
@@ -2039,39 +2043,44 @@ export default class MakibaScreen extends View {
             )
             .when(!questionBoxed(c.question), (el) => el.child(this.line(c.question, t.foreground)))
             .when(this.discussing.includes(c.id), (el) => el.child(this.line(words.discussing, t.muted)))
-            .child(h_flex().gap(4).child(this.control(`discuss:${c.id}`, words.discuss, false)))
+            .children(this.footer(this.actFooter(c.id, this.control(`discuss:${c.id}`, words.discuss, false))))
             .children(this.actLines(c.id, c.question)),
         ),
       );
   }
 
-  // Under an answer card's question (Issue #95, acts.js actControls): Answer
-  // yes and Answer no for the answers the model offers; after one of them,
-  // the confirmation in their place (its line, the question, Cancel first,
-  // then Send); while the run is out, a quiet line and no control. Under
-  // them, the last answer's outcome when it was this entry's (acts.js
-  // actShownPlace "card"), as in the foot.
-  actLines(id, question) {
-    const outcome = this.actState.shown !== null && this.actState.shown.id === id ? [this.renderActLine()] : [];
-    return [...this.actControlLines(id, question), ...outcome];
-  }
-
-  actControlLines(id, question) {
-    const t = theme();
+  // What the card offers for the answer now (acts.js actControls).
+  actDrawn(id) {
     const s = this.state;
     // Issue #96: no Answer button while a range check or approval is out.
     // Issue #103: nor while a merge check or approval is out.
     const offered = s.phase === "ok" && !rangeApproveBusy(this.rangeState) && !mergeApproveBusy(this.mergeState) ? answerOffer(s.acts, id) : null;
-    const drawn = actControls(this.actState, id, offered);
-    const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
-    const buttons = controls.length > 0 ? [h_flex().gap(4).items_center().flex_wrap().children(controls)] : [];
-    if (drawn.text === null) return buttons;
-    if (this.actState.phase !== "confirming") return [this.line(drawn.text, t.muted)];
+    return actControls(this.actState, id, offered);
+  }
+
+  // An answer card's footer row (Issue #126): "Discuss it first", then
+  // Answer yes and Answer no for the answers the model offers, unless the confirmation or the run stands in
+  // their place (actLines, under it).
+  actFooter(id, discuss) {
+    const drawn = this.actDrawn(id);
+    return [discuss, ...(drawn.text === null ? drawn.controls.map((c) => this.control(c.id, c.words, false)) : [])];
+  }
+
+  // Under an answer card's footer row: the confirmation (its line, the
+  // question, Cancel first, then Send) or the line while the run is out;
+  // then the last answer's outcome when it was this entry's.
+  actLines(id, question) {
+    const t = theme();
+    const drawn = this.actDrawn(id);
+    const outcome = this.actState.shown !== null && this.actState.shown.id === id ? [this.renderActLine()] : [];
+    if (drawn.text === null) return outcome;
+    if (this.actState.phase !== "confirming") return [this.line(drawn.text, t.muted), ...outcome];
     const q =
       typeof question === "string"
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
         : [];
-    return [v_flex().gap(2).pt(6).border_t(1).border_color(t.border).child(this.line(drawn.text, t.foreground)).children(q).children(buttons)];
+    const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
+    return [v_flex().gap(2).pt(6).border_t(1).border_color(t.border).child(this.line(drawn.text, t.foreground)).children(q).children(this.footer(controls)), ...outcome];
   }
 
   // The last answer's outcome on top of the answers part, once, when the
@@ -2084,24 +2093,25 @@ export default class MakibaScreen extends View {
   }
 
   // The cards of the ranges that wait for the person's approval (Issue #131,
-  // range-waiting.js), after the merge cards: the range's title, the model's
-  // words in the filled tag, the range's id, project and how many Issues it
-  // would start, and the approve act of #96, which the range's own row does
-  // not draw meanwhile (rangeWaits).
+  // range-waiting.js), after the merge cards: the model's words in the
+  // filled tag, the range's title, its id, project and how many Issues it
+  // would start, and the approve act of #96 in the footer row (#126), which
+  // the range's own row does not draw meanwhile (rangeWaits).
   waitingCards() {
     const s = this.state;
     if (s.phase !== "ok") return [];
     const t = theme();
     return s.waiting.map((w) =>
       card(v_flex(), t).child(
-        this.row3({ title: w.title, detail: w.detail, state: "needs_you", stateWords: w.ask, age: null, bar: null }, this.rangeApproveButton(w.id), this.rangeActLines(w.id)),
+        this.cardRow({ title: w.title, detail: w.detail, state: "needs_you", stateWords: w.ask, age: null, bar: null }, { foot: [this.rangeApproveButton(w.id)], after: this.rangeActLines(w.id) }),
       ),
     );
   }
 
   // The cards of the pull requests the person merges by hand on GitHub
-  // (Issue #129, hand-merges.js), after the answer cards: what to merge, the
-  // tag, the age and Open on GitHub, then why, what follows, and the marks.
+  // (Issue #129, hand-merges.js), after the answer cards: the tag and the
+  // age, what to merge, why, what follows, the marks, and Open on GitHub in
+  // the footer row (#126).
   handMergeCards() {
     const s = this.state;
     if (s.phase !== "ok") return [];
@@ -2109,14 +2119,16 @@ export default class MakibaScreen extends View {
     if (!s.handMerges.ok) return [this.line(s.handMerges.error, t.blocked)];
     return s.handMerges.cards.map((c) =>
       card(v_flex(), t).child(
-        this.row3(
+        this.cardRow(
           { title: c.title, detail: null, state: c.state, stateWords: c.tag, age: c.age, bar: null },
-          c.open === null ? null : this.control(c.open, PR_OPEN_WORDS.open, false),
-          [
-            ...(c.reason === null ? [] : [this.line(c.reason, t.foreground)]),
-            this.line(c.next, t.muted),
-            ...c.marks.map((x) => this.line(x, t.blocked)),
-          ],
+          {
+            foot: [c.open === null ? null : this.control(c.open, PR_OPEN_WORDS.open, false)],
+            extra: [
+              ...(c.reason === null ? [] : [this.line(c.reason, t.foreground)]),
+              this.line(c.next, t.muted),
+              ...c.marks.map((x) => this.line(x, t.blocked)),
+            ],
+          },
         ),
       ),
     );
@@ -2127,23 +2139,25 @@ export default class MakibaScreen extends View {
     return this.state.phase === "ok" && this.state.waiting.some((w) => w.id === id);
   }
 
-  // A range's Approve button (Issue #96, range-approve.js), in its card
-  // (waitingCards, Issue #131), or null: only on a range the model offers it for, while no
-  // act is out and no confirmation of that range is open.
-  rangeApproveButton(id) {
+  // What a range offers for the approval now (Issue #96, range-approve.js).
+  rangeDrawn(id) {
     const s = this.state;
     const offer = s.phase === "ok" ? rangeOffer(s.rangeApprovals, id) : null;
-    const d = rangeApproveDraw(this.rangeState, id, offer, this.actState.phase === "running" || mergeApproveBusy(this.mergeState));
+    return rangeApproveDraw(this.rangeState, id, offer, this.actState.phase === "running" || mergeApproveBusy(this.mergeState));
+  }
+
+  // A range's Approve button, or null: only on a range the model offers it
+  // for, while no act is out and no confirmation of that range is open.
+  rangeApproveButton(id) {
+    const d = this.rangeDrawn(id);
     return d !== null && d.kind === "button" ? this.control(d.control.id, d.control.words, false) : null;
   }
 
-  // The right side of a range's line: "Ask to change it" (c, built by the
-  // caller, or null) and the Approve button, either or both.
-  rangeRight(id, c) {
-    const a = this.rangeWaits(id) ? null : this.rangeApproveButton(id);
-    if (a === null) return c;
-    if (c === null) return a;
-    return h_flex().gap(4).items_center().child(c).child(a);
+  // A range's footer row (Issue #126): "Ask to change it" (c, built by the
+  // caller, or null), then Approve, unless the range's card has it (#131);
+  // the confirmation stands under it (rangeRowLines).
+  rangeFooter(id, c) {
+    return this.footer([c, this.rangeWaits(id) ? null : this.rangeApproveButton(id)]);
   }
 
   // What stands in a range's card for the act (Issue #96), or under its row
@@ -2159,8 +2173,7 @@ export default class MakibaScreen extends View {
     const out = [];
     const mark = s.phase === "ok" ? rangeMark(s.rangeApprovals, id) : null;
     if (mark !== null) out.push(this.line(mark, t.blocked));
-    const offer = s.phase === "ok" ? rangeOffer(s.rangeApprovals, id) : null;
-    const d = rangeApproveDraw(this.rangeState, id, offer, this.actState.phase === "running" || mergeApproveBusy(this.mergeState));
+    const d = this.rangeDrawn(id);
     const tone = (x) => (x === "blocked" ? t.blocked : x === "muted" ? t.muted : t.foreground);
     if (d !== null && d.kind === "line") out.push(this.line(d.text, t.muted));
     if (d !== null && d.kind === "confirm") {
@@ -2178,7 +2191,7 @@ export default class MakibaScreen extends View {
           .child(this.line(d.typeWords, t.foreground))
           .child(Input.new(this.rangeInput))
           .when(d.note !== null, (el) => el.child(this.line(d.note.text, tone(d.note.tone))))
-          .child(h_flex().gap(4).items_center().flex_wrap().children(d.controls.map((c) => this.control(c.id, c.words, false)))),
+          .children(this.footer(d.controls.map((c) => this.control(c.id, c.words, false)))),
       );
     }
     if (rangeShownPlace(this.rangeState.shown, [id]) === "row") out.push(this.renderRangeShownLine());
@@ -2239,23 +2252,16 @@ export default class MakibaScreen extends View {
       .children([...ranges.partMarks, ...ranges.selectedMarks].map((w) => this.line(w, t.blocked)))
       .children(
         ranges.selected.map((r) => {
-          // Issue #96: "Ask to change it" and Approve exactly this.
-          const right = this.rangeRight(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null);
           return v_flex()
             .gap(2)
-            .child(
-              h_flex()
-                .gap(4)
-                .items_center()
-                .child(this.marked(rangeLook(r.status), this.line(r.text, t.foreground)))
-                .when(right !== null, (el) => el.child(right)),
-            )
-            .children(this.rangeRowLines(r.id))
+            .child(this.marked(rangeLook(r.status), this.line(r.text, t.foreground)))
             .child(this.line(r.project, t.muted))
             .when(this.cellBar(r.cells) !== null, (el) => el.child(this.cellBar(r.cells)))
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
             // Issue #106: the open tasks, then the model's groups, folded.
-            .children(this.rangeCardLines(r.card, (it, pad) => div().pl(pad).child(this.taskLine(r.id, it))));
+            .children(this.rangeCardLines(r.card, (it, pad) => div().pl(pad).child(this.taskLine(r.id, it))))
+            .children(this.rangeFooter(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
+            .children(this.rangeRowLines(r.id));
         }),
       )
       // Issue #74: more than RANGE_LIST_BOX_LINES lines stand in a box of
@@ -2271,20 +2277,14 @@ export default class MakibaScreen extends View {
           ranges.others.map((o) => {
             const left = o.mark ? this.line(o.text, t.blocked) : this.marked(rangeLook(o.status), this.control(`pick:${o.id}`, o.text, false));
             // Issue #96: "Ask to change it" and Approve exactly this, then the act's lines.
-            const change = o.change ? this.control(`change:${o.id}`, o.changeWords, false) : null;
-            const right = o.mark ? change : this.rangeRight(o.id, change);
+            const change = () => (o.change ? this.control(`change:${o.id}`, o.changeWords, false) : null);
             return v_flex()
               .gap(2)
-              .child(
-                h_flex()
-                  .gap(4)
-                  .items_center()
-                  .child(left)
-                  .when(right !== null, (el) => el.child(right)),
-              )
-              .when(!o.mark, (el) => el.children(this.rangeRowLines(o.id).map((x) => div().pl(12).child(x))))
+              .child(left)
               .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted))))
-              .when(this.cellBar(o.cells) !== null, (el) => el.child(div().pl(12).child(this.cellBar(o.cells))));
+              .when(this.cellBar(o.cells) !== null, (el) => el.child(div().pl(12).child(this.cellBar(o.cells))))
+              .children(o.mark ? this.footer([change()]) : this.rangeFooter(o.id, change()))
+              .when(!o.mark, (el) => el.children(this.rangeRowLines(o.id).map((x) => div().pl(12).child(x))));
           }),
         ),
       )
@@ -2328,7 +2328,7 @@ export default class MakibaScreen extends View {
   }
 
   // A task or an Issue of the card as one line (the model sends no row for
-  // it), with the task's Open on GitHub at its right.
+  // it), with the task's Open on GitHub under it, at the right.
   taskLine(rangeId, it) {
     const t = theme();
     const line = this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground));
@@ -2336,15 +2336,9 @@ export default class MakibaScreen extends View {
     if (open.control === null && open.why.length === 0) return line;
     return v_flex()
       .gap(2)
-      .child(
-        h_flex()
-          .gap(8)
-          .justify_between()
-          .items_center()
-          .child(line)
-          .when(open.control !== null, (el) => el.child(open.control)),
-      )
-      .children(open.why.map((x) => this.line(x, t.blocked)));
+      .child(line)
+      .children(open.why.map((x) => this.line(x, t.blocked)))
+      .children(this.footer([open.control]));
   }
 
   // The ready part (Issue #15): the model's heading words, then each row of
@@ -2389,21 +2383,16 @@ export default class MakibaScreen extends View {
     const marks = r.n === 0 ? all.marks : [];
     if (e.row !== null) {
       const entry = this.state.shownModel.ready.rows[r.n];
-      return this.row3(e.row, r.control !== null ? this.control(r.control.id, r.control.label, false) : null, [
+      return this.cardRow(e.row, { one: r.control !== null ? this.control(r.control.id, r.control.label, false) : null, extra: [
         ...this.keptWords(e.row, "ready", entry),
         ...(r.why !== null ? [this.line(r.why, t.muted)] : []),
-      ]);
+      ] });
     }
     const today = v_flex()
       .gap(2)
-      .child(
-        h_flex()
-          .gap(4)
-          .items_center()
-          .child(this.line(r.text, t.foreground))
-          .when(r.control !== null, (el) => el.child(this.control(r.control.id, r.control.label, false))),
-      )
-      .when(r.why !== null, (el) => el.child(this.line(r.why, t.muted)));
+      .child(this.line(r.text, t.foreground))
+      .when(r.why !== null, (el) => el.child(this.line(r.why, t.muted)))
+      .children(this.footer(r.control !== null ? [this.control(r.control.id, r.control.label, false)] : []));
     return marks.length === 0 ? today : v_flex().gap(4).children(marks.map((m) => this.line(m, t.blocked))).child(today);
   }
 
@@ -2638,6 +2627,37 @@ export default class MakibaScreen extends View {
       .children(extra);
   }
 
+  // A card's entry (Issue #126): the label's line (state tag, age, bar),
+  // the title and the detail at the card's full width, the extra lines, the
+  // actions in the footer row (`foot`), then what stands under them
+  // (`after`: a confirmation, the last act's outcome). `one`: the only
+  // action of an Issue to start, a pull request or a failure, at the right
+  // end of the label's line, on a line of its own there when it does not fit.
+  cardRow(row, { one = null, foot = [], extra = [], after = [] } = {}) {
+    const t = theme();
+    const tag = this.tag(row.state, row.stateWords);
+    const bar = this.bar(row.bar);
+    const left = [
+      ...(tag !== null ? [tag] : []),
+      ...(row.age !== null ? [div().flex_none().font_family(MONO).text_xs().text_color(t.muted).child(row.age)] : []),
+      ...(bar !== null ? [div().flex_none().when(one === null, (el) => el.ml_auto()).child(bar)] : []),
+    ];
+    return v_flex()
+      .w_full()
+      .gap(4)
+      .children(labelRow(h_flex, div, left, one))
+      .child(div().w_full().min_w(0).font_weight(600).child(row.title))
+      .when(row.detail !== null, (el) => el.child(div().w_full().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(row.detail)))
+      .children(extra)
+      .children(this.footer(foot))
+      .children(after);
+  }
+
+  // A card's footer row (Issue #126): its actions at the right end; none, no row.
+  footer(controls) {
+    return actionRow(h_flex, controls);
+  }
+
   // The words of today's line of a row's entry that the row does not say
   // (Issue #89, row-words.js): one muted line under the row, or nothing.
   // `drawn`: the lines of today's text already kept under the row (its
@@ -2784,13 +2804,13 @@ export default class MakibaScreen extends View {
           const r = prs.rows[i];
           // Issue #109: Open on GitHub, or why the row has no such control.
           const open = r.open && r.open.ok === true ? this.control(r.open.id, PR_OPEN_WORDS.open, false) : null;
-          return this.row3(row, open, [
+          return this.cardRow(row, { one: open, extra: [
             ...this.keptWords(row, "pull_requests", m.pull_requests[i], diagnostics(r.left, r.words)),
             ...diagnostics(r.left, r.words).map((x) => this.line(x, t.blocked)),
             ...(r.said || []).map((x) => this.line(x, t.muted)),
             ...r.marks.map((x) => this.line(x, t.blocked)),
             ...(r.open && r.open.ok === false ? r.open.why : []).map((x) => this.line(x, t.blocked)),
-          ]);
+          ] });
         });
         return {
           el: list(
@@ -2830,23 +2850,18 @@ export default class MakibaScreen extends View {
         const got = rowsOf("failures");
         if (got.rows === null || !f || f.ok !== true || f.hidden || f.rows.length !== got.rows.length) return fallback(got);
         const rows = f.rows.map((r, i) => {
-          const controls = h_flex()
-            .gap(4)
-            .flex_wrap()
-            .children(
-              r.controls.map((c) =>
-                c.press !== null
-                  ? this.control(c.press, c.label, false)
-                  : div().px(8).py(2).rounded_full().border(1).border_color(t.border).text_xs().text_color(t.muted).child(String(c.label)),
-              ),
-            );
-          return this.row3(got.rows[i], null, [
+          const controls = r.controls.map((c) =>
+            c.press !== null
+              ? this.control(c.press, c.label, false)
+              : div().flex_none().text_xs().text_color(t.muted).child(String(c.label)),
+          );
+          const extra = [
             ...this.keptWords(got.rows[i], "failures", m.failures.shown[i], diagnostics(r.head, r.text)),
             ...diagnostics(r.head, r.text).map((x) => this.line(x, t.blocked)),
             ...(r.reason !== null ? [this.line(r.reason, t.muted)] : []),
             ...r.marks.map((x) => this.line(x, t.blocked)),
-            controls,
-          ]);
+          ];
+          return this.cardRow(got.rows[i], controls.length === 1 ? { one: controls[0], extra } : { foot: controls, extra });
         });
         const heading = f.heading !== null ? this.marked("failed", this.line(String(f.heading), t.blocked)) : null;
         // The part's own card, as today's drawer gives it its box
@@ -2870,7 +2885,7 @@ export default class MakibaScreen extends View {
           const k = entries.findIndex((x) => x !== null && typeof x === "object" && x.id === c.id);
           if (k < 0) return null;
           return card(v_flex(), t).child(
-            this.row3(got.rows[k], this.control(`discuss:${c.id}`, s.cards.words.discuss, false), [
+            this.cardRow(got.rows[k], { foot: this.actFooter(c.id, this.control(`discuss:${c.id}`, s.cards.words.discuss, false)), extra: [
               ...this.keptWords(got.rows[k], "answers", entries[k], diagnostics(c.heading)),
               ...diagnostics(c.heading).map((x) => this.line(x, t.blocked)),
               // Issue #74: the question's box as in today's card (boxes.js questionBoxed).
@@ -2878,9 +2893,7 @@ export default class MakibaScreen extends View {
                 ? div().id(`question-${c.id}`).h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground))
                 : this.line(c.question, t.foreground),
               ...(this.discussing.includes(c.id) ? [this.line(s.cards.words.discussing, t.muted)] : []),
-              // Issue #95: Answer yes and no, or the confirmation, as in today's card.
-              ...this.actLines(c.id, c.question),
-            ]),
+            ], after: this.actLines(c.id, c.question) }),
           );
         });
         if (cards.some((x) => x === null)) return fallback({ marks: ["not in the model: an answer card's entry"] });
@@ -2911,57 +2924,51 @@ export default class MakibaScreen extends View {
             // Issue #122: Open on GitHub on an open task, or why it has none.
             const open = this.taskOpen(r.id, it);
             // The reader's mark of an Issue it cannot read stays under the row.
-            return div()
-              .pl(pad + 4)
-              .child(
-                this.row3(e.row, open.control, [
-                  ...this.keptWords(e.row, "range_item", m.ranges[k].items[j], it.unreadable ? [it.text] : []),
-                  ...(it.unreadable ? [this.line(it.text, t.blocked)] : []),
-                  ...open.why.map((x) => this.line(x, t.blocked)),
-                ]),
-              );
+            const extra = [
+              ...this.keptWords(e.row, "range_item", m.ranges[k].items[j], it.unreadable ? [it.text] : []),
+              ...(it.unreadable ? [this.line(it.text, t.blocked)] : []),
+              ...open.why.map((x) => this.line(x, t.blocked)),
+            ];
+            // Issue #126: an open task (range-card.js gives it a key) has its
+            // one action on the label's line; an Issue of a group has none
+            // and keeps its row.
+            const el = Object.hasOwn(it, "key") ? this.cardRow(e.row, { one: open.control, extra }) : this.row3(e.row, null, extra);
+            return div().pl(pad + 4).child(el);
           };
           return v_flex()
             .gap(10)
             .child(
-              this.row3(
+              this.cardRow(
                 got.rows[k],
-                // Issue #96: "Ask to change it" and Approve exactly this.
-                this.rangeRight(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null),
-                [
+                { extra: [
                   ...this.keptWords(got.rows[k], "range", m.ranges[k], diagnostics(r.text)),
                   ...rowTotals(m.ranges[k], got.rows[k]).map((x) => this.line(x, t.muted)),
                   ...diagnostics(r.text).map((x) => this.line(x, t.blocked)),
-                  // Issue #96: the confirmation, the line while out, the outcome.
-                  ...this.rangeRowLines(r.id),
-                ],
+                ] },
               ),
             )
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
             // Issue #106: the open tasks, then the model's groups, folded.
-            .children(this.rangeCardLines(r.card, itemEl));
+            .children(this.rangeCardLines(r.card, itemEl))
+            // Issue #126: the footer row; under it (#96) the confirmation, the line while out, the outcome.
+            .children(this.rangeFooter(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
+            .children(this.rangeRowLines(r.id));
         });
         const others = o.others.map((x) => {
           const k = x.id !== null && !x.mark ? at(x.id) : -1;
           if (k < 0) return this.line(x.text, t.blocked);
-          const pick = this.control(`pick:${x.id}`, this.row3(got.rows[k]), false);
+          const pick = this.control(`pick:${x.id}`, this.cardRow(got.rows[k]), false);
           // Issue #96: "Ask to change it" and Approve exactly this, then the act's lines.
-          const right = this.rangeRight(x.id, x.change ? this.control(`change:${x.id}`, x.changeWords, false) : null);
+          const change = () => (x.change ? this.control(`change:${x.id}`, x.changeWords, false) : null);
           return v_flex()
             .gap(2)
-            .child(
-              h_flex()
-                .w_full()
-                .gap(8)
-                .items_center()
-                .child(div().flex_1().min_w(0).child(pick))
-                .when(right !== null, (el) => el.child(right)),
-            )
-            .children(this.rangeRowLines(x.id).map((w) => div().pl(12).child(w)))
+            .child(div().w_full().min_w(0).child(pick))
             .children(this.keptWords(got.rows[k], "other_range", m.ranges[k], diagnostics(x.text)).map((w) => div().pl(12).child(w)))
             .children(rowTotals(m.ranges[k], got.rows[k]).map((w) => div().pl(12).child(this.line(w, t.muted))))
             .children(diagnostics(x.text).map((d) => div().pl(12).child(this.line(d, t.blocked))))
-            .when(x.open !== null, (el) => el.child(div().pl(12).child(this.line(x.open.text, x.open.mark ? t.blocked : t.muted))));
+            .when(x.open !== null, (el) => el.child(div().pl(12).child(this.line(x.open.text, x.open.mark ? t.blocked : t.muted))))
+            .children(this.rangeFooter(x.id, change()))
+            .children(this.rangeRowLines(x.id).map((w) => div().pl(12).child(w)));
         });
         return {
           el: this.wholeOrg(

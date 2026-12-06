@@ -15,11 +15,11 @@ For checks 1 to 4, use the stand-in (stand-in.md) with
 **Approve exactly this** runs nothing; do not press **Send approval** here.
 
 1. Press **Refresh** with the window wide (three columns). In the centre
-   column, above the ranges, a card reads "Title 103" in bold and, under
-   it, "#118 · loom-2 · Would start: 1". At its right, "needs your
-   approval" stands in a filled yellow-green tag, then **Approve exactly
-   this**. No other range has such a card. In the ranges part below,
-   range 118's line has **Ask to change it** and no Approve button. Switch
+   column, above the ranges, a card has "needs your approval" in a
+   filled yellow-green tag on its first line; under it "Title 103" in bold
+   and "#118 · loom-2 · Would start: 1"; and at its foot, at the right,
+   **Approve exactly this**. No other range has such a card. In the ranges part below,
+   range 118 has under it **Ask to change it** and no Approve button. Switch
    herdr-app between a light and a dark theme: the tag is yellow-green with
    black letters in both.
 2. In the left sidebar press the pull requests entry. The ranges part goes

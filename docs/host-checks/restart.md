@@ -40,8 +40,8 @@ screen runs.
 
 1. In the band of the whole organization, under the row "runs a copy other
    than the one installed", a quiet line reads "To restart, type in your
-   login shell: makiba down, then makiba up", with a **Restart** button at
-   its right end. The line itself is text: a click on it does nothing. No
+   login shell: makiba down, then makiba up", and under it, at the
+   right, a **Restart** button. The line itself is text: a click on it does nothing. No
    other row has the line or the button.
 2. With a model whose band has no binary_replaced row (set the program back
    to the real `makiba` with no fault, or use the stand-in with
@@ -76,7 +76,7 @@ screen runs.
    a new Restart, Restart now runs it again.
 8. With `stand-in-restart-fails`: Restart, then Restart now. The foot reads
    "Restart failed: makibad cannot restart: the path it was started from is
-   not known" in the blocked colour, and the Restart button is back beside
+   not known" in the blocked colour, and the Restart button is back under
    the hint. Nothing runs again by itself (wait a minute: the line stays the
    same and no new "Restarting makibad…" appears).
 9. With `stand-in-restart-slow`: Restart, then Restart now. "Restarting

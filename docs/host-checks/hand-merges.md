@@ -1,12 +1,11 @@
 # A pull request to merge by hand
 
 A pull request the person has to merge on GitHub (Issue #129): each one
-makiba lists has a card of its own, after the answer cards, whose bold first
-line reads "Please merge on GitHub: OWNER/NAME#N title" (in Japanese
-"GitHub でマージしてください: …"). At its right stand the filled
-yellow-green tag, the age and **Open on GitHub**; under it, why makiba
-cannot merge it, then "Once merged, work goes on by itself."
-(マージすれば自動で次に進みます). The button only opens the pull request's
+makiba lists has a card of its own, after the answer cards. Its first line
+has the filled yellow-green tag and the age; under it, in bold, "Please merge on GitHub: OWNER/NAME#N title" (in Japanese
+"GitHub でマージしてください: …"), why makiba cannot merge it, then "Once
+merged, work goes on by itself." (マージすれば自動で次に進みます); at its
+foot, at the right, **Open on GitHub**. The button only opens the pull request's
 page; it runs no makiba command. The card leaves by itself after the merge.
 
 For checks 1 to 5, first make two recordings, from the top of the
@@ -51,7 +50,7 @@ see what was opened.
 3. Narrow the window to one column: the same two cards stand under the
    answer card. Switch herdr-app between a light and a dark theme: every
    line is readable, and the tag is yellow-green with black letters in both.
-4. With the Japanese recording, press **Refresh**: the first lines begin
+4. With the Japanese recording, press **Refresh**: the titles begin
    with "GitHub でマージしてください: " and the last lines read
    マージすれば自動で次に進みます. The button stays in English.
 5. Point the stand-in at `tests/fixtures/model-interface-2-rows-en.json`

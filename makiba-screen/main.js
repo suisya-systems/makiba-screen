@@ -1340,9 +1340,13 @@ export default class MakibaScreen extends View {
     }
     const view = s.view;
     const parts = this.placeholderLines(view);
-    // Issue #103: the merge cards are built once per render: each control
-    // built is a keyboard stop (control()).
-    const merges = this.mergeCards();
+    // Issue #103: the merge cards are built once per render, in their place
+    // after the answer cards: each control built is a keyboard stop
+    // (control()), in the order built.
+    const withMerges = (el) => {
+      const merges = this.mergeCards();
+      return merges.length > 0 ? el.child(v_flex().gap(6).children(merges), OWN_BOXES) : el;
+    };
     // Issue #65: in one column too, each part is drawn in rows when the
     // model sends them (drawn); the module drawers below go through it, as
     // the methods renderSecretaryLine, renderAnswers and renderRanges do.
@@ -1368,7 +1372,7 @@ export default class MakibaScreen extends View {
       )
       .child(this.renderAnswers(s.cards.answers, s.cards.words), OWN_BOXES)
       // Issue #97: the pending merges' cards, after the answer cards.
-      .when(merges.length > 0, (el) => el.child(v_flex().gap(6).children(merges), OWN_BOXES))
+      .when(true, withMerges)
       .child(this.renderRanges(s.others))
       .child(this.renderReady(s.ready))
       .child(renderOneOff(s.oneOff))

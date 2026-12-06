@@ -132,6 +132,7 @@ import {
   rangeShownText,
   readRangeApprovals,
 } from "./range-approve.js";
+import { readWaitingRanges } from "./range-waiting.js";
 import {
   MERGE_APPROVE_START,
   createMergeApprover,
@@ -1223,6 +1224,8 @@ export default class MakibaScreen extends View {
     s.merges = parts.merges;
     // What the cards drawn offer to the merge approval (Issue #103), by their shown index.
     s.mergeShown = readMergeApprovals(parts.model);
+    // The ranges that wait for the person's approval (Issue #131), filtered as the ranges.
+    s.waiting = readWaitingRanges(parts.model);
     s.unfiltered = parts.unfiltered;
     s.shownModel = parts.model;
     s.slug = parts.slug;
@@ -1392,7 +1395,7 @@ export default class MakibaScreen extends View {
     // after the answer cards: each control built is a keyboard stop
     // (control()), in the order built.
     const withMerges = (el) => {
-      const merges = this.mergeCards();
+      const merges = [...this.mergeCards(), ...this.waitingCards()];
       return merges.length > 0 ? el.child(v_flex().gap(6).children(merges), OWN_BOXES) : el;
     };
     // Issue #65: in one column too, each part is drawn in rows when the
@@ -1453,7 +1456,7 @@ export default class MakibaScreen extends View {
     // fields is drawn in the three-layer structure; otherwise as before.
     const el = this.drawn(name, () => this.todayPart(name));
     // Issue #97: the pending merges' cards, after the answer cards.
-    const merges = name === "answers" ? this.mergeCards() : [];
+    const merges = name === "answers" ? [...this.mergeCards(), ...this.waitingCards()] : [];
     return merges.length === 0 ? el : v_flex().gap(6).child(el).children(merges);
   }
 
@@ -2049,8 +2052,29 @@ export default class MakibaScreen extends View {
     return actShownPlace(this.actState.shown, ids) === "top" ? [this.renderActLine()] : [];
   }
 
-  // A range's Approve button (Issue #96, range-approve.js), beside "Ask to
-  // change it", or null: only on a range the model offers it for, while no
+  // The cards of the ranges that wait for the person's approval (Issue #131,
+  // range-waiting.js), after the merge cards: the range's title, the model's
+  // words in the filled tag, the range's id, project and how many Issues it
+  // would start, and the approve act of #96, which the range's own row does
+  // not draw meanwhile (rangeWaits).
+  waitingCards() {
+    const s = this.state;
+    if (s.phase !== "ok") return [];
+    const t = theme();
+    return s.waiting.map((w) =>
+      card(v_flex(), t).child(
+        this.row3({ title: w.title, detail: w.detail, state: "needs_you", stateWords: w.ask, age: null, bar: null }, this.rangeApproveButton(w.id), this.rangeActLines(w.id)),
+      ),
+    );
+  }
+
+  // Whether a range's approve act stands in its card (Issue #131).
+  rangeWaits(id) {
+    return this.state.phase === "ok" && this.state.waiting.some((w) => w.id === id);
+  }
+
+  // A range's Approve button (Issue #96, range-approve.js), in its card
+  // (waitingCards, Issue #131), or null: only on a range the model offers it for, while no
   // act is out and no confirmation of that range is open.
   rangeApproveButton(id) {
     const s = this.state;
@@ -2062,13 +2086,14 @@ export default class MakibaScreen extends View {
   // The right side of a range's line: "Ask to change it" (c, built by the
   // caller, or null) and the Approve button, either or both.
   rangeRight(id, c) {
-    const a = this.rangeApproveButton(id);
+    const a = this.rangeWaits(id) ? null : this.rangeApproveButton(id);
     if (a === null) return c;
     if (c === null) return a;
     return h_flex().gap(4).items_center().child(c).child(a);
   }
 
-  // What stands under a range's row for the act (Issue #96): the mark of an
+  // What stands in a range's card for the act (Issue #96), or under its row
+  // when it has no card (rangeRowLines): the mark of an
   // approve control that cannot be read, the confirmation (its lines, the
   // Issues that would start, in a box that scrolls past four, the type
   // words, the id field, a refused check's line, Cancel and Send approval),
@@ -2106,10 +2131,15 @@ export default class MakibaScreen extends View {
     return out;
   }
 
+  // rangeActLines under a range's row: none while its card draws them (#131).
+  rangeRowLines(id) {
+    return this.rangeWaits(id) ? [] : this.rangeActLines(id);
+  }
+
   // The last range approval's outcome on top of the ranges part, once, when
   // the range approved is not among the rows drawn (#96).
   rangeTopLines(drawnIds) {
-    return rangeShownPlace(this.rangeState.shown, drawnIds) === "top" ? [this.renderRangeShownLine()] : [];
+    return rangeShownPlace(this.rangeState.shown, [...drawnIds, ...this.state.waiting.map((w) => w.id)]) === "top" ? [this.renderRangeShownLine()] : [];
   }
 
   // The last range approval's outcome (Issue #96): quiet on success, in the
@@ -2166,7 +2196,7 @@ export default class MakibaScreen extends View {
                 .child(this.marked(rangeLook(r.status), this.line(r.text, t.foreground)))
                 .when(right !== null, (el) => el.child(right)),
             )
-            .children(this.rangeActLines(r.id))
+            .children(this.rangeRowLines(r.id))
             .child(this.line(r.project, t.muted))
             .when(this.cellBar(r.cells) !== null, (el) => el.child(this.cellBar(r.cells)))
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
@@ -2198,7 +2228,7 @@ export default class MakibaScreen extends View {
                   .child(left)
                   .when(right !== null, (el) => el.child(right)),
               )
-              .when(!o.mark, (el) => el.children(this.rangeActLines(o.id).map((x) => div().pl(12).child(x))))
+              .when(!o.mark, (el) => el.children(this.rangeRowLines(o.id).map((x) => div().pl(12).child(x))))
               .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted))))
               .when(this.cellBar(o.cells) !== null, (el) => el.child(div().pl(12).child(this.cellBar(o.cells))));
           }),
@@ -2810,7 +2840,7 @@ export default class MakibaScreen extends View {
                   ...rowTotals(m.ranges[k], got.rows[k]).map((x) => this.line(x, t.muted)),
                   ...diagnostics(r.text).map((x) => this.line(x, t.blocked)),
                   // Issue #96: the confirmation, the line while out, the outcome.
-                  ...this.rangeActLines(r.id),
+                  ...this.rangeRowLines(r.id),
                 ],
               ),
             )
@@ -2834,7 +2864,7 @@ export default class MakibaScreen extends View {
                 .child(div().flex_1().min_w(0).child(pick))
                 .when(right !== null, (el) => el.child(right)),
             )
-            .children(this.rangeActLines(x.id).map((w) => div().pl(12).child(w)))
+            .children(this.rangeRowLines(x.id).map((w) => div().pl(12).child(w)))
             .children(this.keptWords(got.rows[k], "other_range", m.ranges[k], diagnostics(x.text)).map((w) => div().pl(12).child(w)))
             .children(rowTotals(m.ranges[k], got.rows[k]).map((w) => div().pl(12).child(this.line(w, t.muted))))
             .children(diagnostics(x.text).map((d) => div().pl(12).child(this.line(d, t.blocked))))

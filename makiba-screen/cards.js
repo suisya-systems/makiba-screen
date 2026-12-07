@@ -16,6 +16,7 @@
 // Where the model carries no word for these controls, each is shown by its
 // record name, as the panel shows conv.open (makiba screen.md 11).
 import { readFailures } from "./failures.js";
+import { readIssue } from "./issue.js";
 import { readItem, readRangeCard } from "./range-card.js";
 import { endedWithOpenTasks } from "./range-label.js";
 
@@ -64,7 +65,9 @@ export function readAnswers(model) {
     }
     if (seen.has(e.id)) return { ok: false, error: `answer ${e.id} is listed twice` };
     seen.add(e.id);
+    const issue = readIssue(e, `answers.entries[${i}]`);
     cards.push({
+      ...(issue === null ? {} : { issue }),
       id: e.id,
       heading: e.heading,
       question: e.question,

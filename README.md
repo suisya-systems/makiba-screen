@@ -115,6 +115,10 @@ types keys.
     templates (two of them with the person's own text, Issue #137), the
     argument vector of `makiba send secretary`, one run per
     press, and what is shown after it, plain JavaScript tested under node.
+  - `issue.js` — the Issue an answer card or a merge card is about (Issue
+    #117): its line `Issue OWNER/NAME#N · title`, read from the entry's
+    `issue`, with a mark for each field that cannot be read. Plain
+    JavaScript tested under node.
   - `talk.js` — the field under "Discuss it first" and "Ask to change it"
     (Issue #137): its words, its state (open, sending, the unsent texts
     kept) and what is drawn. Plain JavaScript tested under node.

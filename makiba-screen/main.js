@@ -132,6 +132,7 @@ import {
 } from "./restart.js";
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote, NOTE_WORDS } from "./answer-note.js";
 import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
+import { issueLine } from "./issue.js";
 import {
   RANGE_APPROVE_START,
   createRangeApprover,
@@ -2182,6 +2183,7 @@ export default class MakibaScreen extends View {
       const label = d !== null && d.kind === "button" ? this.control(d.control.id, d.control.words, false) : quiet;
       const lines = [
         ...(c.rowMark !== null ? [this.line(c.rowMark, t.blocked)] : []),
+        ...this.issueLines(c.issue, [c.row?.title, c.plain?.title]),
         ...this.mergeSaid(c, d),
         ...c.marks.map((x) => this.line(x, t.blocked)),
         ...act.marks.map((x) => this.line(x, t.blocked)),
@@ -2311,6 +2313,7 @@ export default class MakibaScreen extends View {
           card(v_flex(), t)
             .gap(SPACE.rows)
             .child(this.marked("needs_you", div().font_semibold().child(c.heading)))
+            .children(this.issueLines(c.issue, []))
             // Issue #74: a long question stands in a box of fixed height
             // that scrolls (boxes.js questionBoxed); a short one, plain.
             .when(questionBoxed(c.question), (el) =>
@@ -2951,6 +2954,14 @@ export default class MakibaScreen extends View {
       .children(after);
   }
 
+  // The Issue a card is about (Issue #117, issue.js), or its mark.
+  issueLines(issue, said) {
+    const t = theme();
+    if (issue === undefined) return [];
+    if (issue.marks.length > 0) return issue.marks.map((x) => this.line(x, t.blocked));
+    return [div().w_full().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(issueLine(issue, said))];
+  }
+
   // A card's footer row (Issue #126): its actions at the right end; none, no row.
   footer(controls) {
     return actionRow(h_flex, controls);
@@ -3189,6 +3200,7 @@ export default class MakibaScreen extends View {
           if (k < 0) return null;
           return card(v_flex(), t).child(
             this.cardRow(got.rows[k], { foot: this.actFooter(c.id, this.control(`discuss:${c.id}`, s.cards.words.discuss, false)), extra: [
+              ...this.issueLines(c.issue, [got.rows[k]?.title]),
               ...this.keptWords(got.rows[k], "answers", entries[k], diagnostics(c.heading)),
               ...diagnostics(c.heading).map((x) => this.line(x, t.blocked)),
               // Issue #74: the question's box as in today's card (boxes.js questionBoxed).

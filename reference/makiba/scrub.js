@@ -41,6 +41,9 @@ const REF = /^(?:([^/#\s]+)\/)?([^/#\s]+)#([0-9]+)$/;
 function rule(path) {
   if (path.some((k) => k.endsWith("words") || k === "where")) return "keep";
   const key = path[path.length - 1];
+  // Issue #117: the secretary's row (conv.row) holds makiba's own words (its
+  // name in the person's language, and where its terminal is).
+  if (path.length === 4 && path[1] === "conv" && path[2] === "row" && (key === "title" || key === "detail")) return "keep";
   if (key === "heading") return path.includes("ranges") ? "keep" : "text";
   // `makiba screen history --task <id>` (Issue #70): {interface, task,
   // history: [{id, occurred_at, kind, words, detail}]}. Its task is a task

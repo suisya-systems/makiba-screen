@@ -15,7 +15,9 @@
 // never dropped, and a word that cannot be read is marked with its value.
 // Those marks are this screen's own words. In the one column the entries
 // are not controls; in columns the sidebar draws them as controls that
-// select the centre (Issue #63, sidebar.js viewEntries).
+// select the centre (Issue #63, sidebar.js viewEntries). At every width the
+// issues entry's two lines are buttons that open their lists in place, when
+// the model sends those lists (Issue #107, issue-lists.js).
 
 /** The model part this module draws. */
 export const VIEWS_PARTS = Object.freeze(["views"]);
@@ -31,6 +33,7 @@ const NAME_KEYS = Object.freeze({
   pull_requests: "tab.prs",
 });
 
+import { issueListMark, readIssueList } from "./issue-lists.js";
 import { viewMarkLook } from "./look.js";
 
 // The marks the model writes (screen.rs mark()) and their tones.
@@ -88,7 +91,7 @@ function wordOr(w, path, mark) {
   }
 }
 
-function readEntry(key, v, newer) {
+function readEntry(key, v, newer, model) {
   const nameMark = gap(has(NAME_KEYS, key) ? NAME_KEYS[key] : `name of views.${key}`);
   if (!isPlainObject(v)) {
     return { key, name: nameMark, count: { text: `absent from the model: views.${key}`, tone: "unreadable" }, mark: null, extras: [] };
@@ -114,16 +117,21 @@ function readEntry(key, v, newer) {
     if (!has(v, x.field) && key !== "issues") continue;
     const value = v[x.field];
     const notCount = { text: `not a count: views.${key}.${x.field}`, tone: "unreadable" };
+    const list = key === "issues" ? readIssueList(model, x.field) : null;
+    const wrong = isCount(value) ? issueListMark(x.field, value, list) : null;
     const w = word(v, `${x.field}_words`);
     if (w.state === "absent") {
       // An older makiba: the count with a mark naming its missing words.
       extras.push(isCount(value) ? { text: `${value} · not in the model: ${x.words(key)}`, tone: "gap" } : notCount);
+      if (wrong !== null) extras.push({ text: wrong, tone: "unreadable" });
       continue;
     }
     // The words carry the count; a count that cannot be read is still marked.
     const line = wordOr(w, `views.${key}.${x.field}_words`, null);
-    if (line !== null) extras.push(line);
+    if (line !== null) extras.push(list !== null && w.state === "words" ? { ...line, list } : line);
     if (!isCount(value)) extras.push(notCount);
+    // Issue #107: a count that is not its list's length says so.
+    if (wrong !== null) extras.push({ text: wrong, tone: "unreadable" });
   }
   return { key, name, count, mark, extras };
 }
@@ -162,7 +170,7 @@ export function readViews(model) {
   return {
     ok: true,
     heading,
-    entries: keys.map((k) => readEntry(k, v[k], has(model, "views_words"))),
+    entries: keys.map((k) => readEntry(k, v[k], has(model, "views_words"), model)),
     tail: history === null ? [] : [history],
   };
 }
@@ -192,8 +200,8 @@ export function toneColor(tone, t) {
 /**
  * The rows the view draws, in order: `left` on the left and, when not
  * null, `right` (the count, in plain figures) on the right. Each text comes
- * with its colour.
- * @returns {{left: {text: string, color: string}, right: {text: string, color: string}|null, heading: boolean}[]}
+ * with its colour. A line that opens a list (Issue #107) carries it as `list`.
+ * @returns {{left: {text: string, color: string}, right: {text: string, color: string}|null, heading: boolean, list?: object}[]}
  */
 export function viewsRows(views, t) {
   // Issue #65: the mark's state rides on the piece, not enumerable,
@@ -207,7 +215,7 @@ export function viewsRows(views, t) {
   for (const e of views.entries) {
     rows.push({ left: c(e.name), right: c(e.count), heading: false });
     if (e.mark !== null) rows.push({ left: c(e.mark), right: null, heading: false });
-    for (const x of e.extras) rows.push({ left: c(x), right: null, heading: false });
+    for (const x of e.extras) rows.push({ left: c(x), right: null, heading: false, ...(x.list ? { list: x.list } : {}) });
   }
   for (const x of views.tail) rows.push({ left: c(x), right: null, heading: false });
   return rows;

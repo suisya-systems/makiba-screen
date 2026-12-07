@@ -16,6 +16,8 @@ them all.
    and "projects not checked: N" (未確認のプロジェクト N 件) replace the
    lines "N · not in the model: …"; a line whose count is 0 is not shown.
    The band's last line reads "Task history" (作業の経過) with no count,
-   instead of "not in the model: the Task history view". No entry is a
-   button: pressing one does nothing and sends nothing. With an older
-   makiba the band keeps all of these marks.
+   instead of "not in the model: the Task history view". In the one
+   column no entry is a button: pressing one does nothing and sends
+   nothing. With this recording, which holds no lists, the two lines under
+   "Issues to start" are not buttons either; with the real program they are
+   (issue-lists.md). With an older makiba the band keeps all of these marks.

@@ -119,6 +119,10 @@ types keys.
     #117): its line `Issue OWNER/NAME#N · title`, read from the entry's
     `issue`, with a mark for each field that cannot be read. Plain
     JavaScript tested under node.
+  - `summary.js` — the fold of an entry whose title makiba put in the
+    person's words (Issue #167): its `summary` and `original`, the button's
+    word and the fold's id. A press only opens or closes it. Plain
+    JavaScript tested under node.
   - `talk.js` — the field under "Discuss it first" and "Ask to change it"
     (Issue #137): its words, its state (open, sending, the unsent texts
     kept) and what is drawn. Plain JavaScript tested under node.

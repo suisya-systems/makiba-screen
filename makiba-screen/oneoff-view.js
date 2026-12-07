@@ -30,9 +30,10 @@ function line(text, color) {
  * accent, else the foreground) with the age at the right, the kind's words
  * and the history control's words as quiet labels (no press, no send), and
  * the marks of what the model does not send; an empty list is said by the
- * model's words or its mark, an unreadable part by its error.
+ * model's words or its mark, an unreadable part by its error. `under(i, el)`
+ * puts row i's summary fold at the end of its first line (Issue #167).
  */
-export function renderOneOff(oneOff) {
+export function renderOneOff(oneOff, under = (_i, el) => [el]) {
   const t = theme();
   if (!oneOff || oneOff.ok !== true) {
     return line(`one_off: ${oneOff && typeof oneOff.error === "string" ? oneOff.error : "unreadable"}`, t.blocked);
@@ -42,10 +43,10 @@ export function renderOneOff(oneOff) {
     .child(div().font_family("Geist Mono").text_xs().font_weight(600).text_color(t.foreground).child(String(oneOff.heading)))
     .when(oneOff.empty !== null, (el) => el.child(line(oneOff.empty, t.muted)))
     .children(
-      oneOff.rows.map((r) =>
+      oneOff.rows.map((r, i) =>
         v_flex()
           .gap(SPACE.lines)
-          .child(line(r.text, r.words === null ? (t[TONE_COLORS[r.tone]] ?? t.foreground) : t.foreground))
+          .children(under(i, line(r.text, r.words === null ? (t[TONE_COLORS[r.tone]] ?? t.foreground) : t.foreground)))
           .when(r.words !== null, (el) =>
             el.child(
               h_flex()

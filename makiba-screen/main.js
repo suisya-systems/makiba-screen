@@ -133,6 +133,7 @@ import {
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote, NOTE_WORDS } from "./answer-note.js";
 import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import { issueLine } from "./issue.js";
+import { readSummary, summaryAction, summaryId, summaryLabel } from "./summary.js";
 import {
   RANGE_APPROVE_START,
   createRangeApprover,
@@ -516,6 +517,12 @@ export default class MakibaScreen extends View {
     // The issues entry's lists opened in place (Issue #107, issue-lists.js):
     // the screen's own state; it sends nothing. A Refresh keeps it.
     this.issueLists = [];
+    // The summaries opened in place (Issue #167, summary.js): the screen's
+    // own state; it sends nothing. A Refresh keeps it. The two maps are of
+    // the folds drawn at the last render.
+    this.summaryFolds = [];
+    this.summaryDrawn = new Map();
+    this.readyFolds = new Map();
     // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
     this.cursorAim = null;
     this.rangeListScroll = ScrollHandle.new();
@@ -606,6 +613,7 @@ export default class MakibaScreen extends View {
     this.pickPrev = null;
     this.centre = centreReduce(this.centre, { type: "settings_changed" });
     this.issueLists = [];
+    this.summaryFolds = [];
     this.history = historyReduce(this.history, { type: "settings_changed" }).state;
     this.filter = filterReduce(this.filter, { type: "settings_changed" });
     this.menuOpen = false;
@@ -1165,6 +1173,12 @@ export default class MakibaScreen extends View {
   // when the panel is open or opening after the press. Then ask, start,
   // discuss and change send their fixed message (send.js pressMessage) once.
   pressControl(id, cx) {
+    // A summary's fold (Issue #167): the screen's own state; nothing is sent.
+    if (summaryAction(id) !== null) {
+      this.summaryFolds = foldToggle(this.summaryFolds, id);
+      cx.notify();
+      return;
+    }
     // The project dropdown (Issue #108): the screen's own state only.
     if (id === MENU_ID) {
       this.menuEvent(!this.menuOpen);
@@ -1534,7 +1548,8 @@ export default class MakibaScreen extends View {
     const open = this.talkState.target;
     const talking = open !== null && open.kind === "discuss" && actAction(id)?.id === open.n;
     const own = talking ? null : answerCardLook(id, this.state.acts);
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, own ?? controlLook(id), chosenSize(id, this.panelState.panel.size));
+    const small = summaryAction(id) !== null ? "small" : null;
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, small ?? own ?? controlLook(id), chosenSize(id, this.panelState.panel.size));
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's
@@ -1572,7 +1587,10 @@ export default class MakibaScreen extends View {
       .px(paint.px)
       // Issue #126: a card's action is compact: the body's text size in a
       // 20 px line, so it stands as tall as a state tag.
-      .when(look !== null, (el) => el.py(SPACE.hair).line_height(1.25).cursor_pointer())
+      .when(look !== null && look !== "small", (el) => el.py(SPACE.hair).line_height(1.25).cursor_pointer())
+      // Issue #167: a summary's fold stands inside a detail line: small
+      // text and no padding over or under, so the line is no taller.
+      .when(look === "small", (el) => el.px(SPACE.rows).text_xs().line_height(1.25).cursor_pointer())
       .when(look === null, (el) => el.py(SPACE.rows))
       .text_color(paint.text)
       .when(paint.hover === "bg", (el) => el.hover((s) => s.bg(t.hover)))
@@ -1681,7 +1699,7 @@ export default class MakibaScreen extends View {
     // the methods renderSecretaryLine, renderAnswers and renderRanges do.
     // The rows form labels a part that could not be cut itself (structuredPart).
     const renderFailures = (screen, failures, ui) => this.drawn("failures", () => this.wholeOrg("failures", drawFailures(screen, failures, ui)));
-    const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff));
+    const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff, (i, el) => this.oneOffLines(i, el)));
     const renderPullRequests = (screen, prs, ui) => this.drawn("pull_requests", () => drawPullRequests(screen, prs, ui));
     // Under a filter the views' counts are still the whole organization's.
     const viewsElement = (views, colours) => {
@@ -1810,7 +1828,7 @@ export default class MakibaScreen extends View {
       case "ready":
         return this.renderReady(s.ready);
       case "one_off":
-        return renderOneOff(s.oneOff);
+        return renderOneOff(s.oneOff, (i, el) => this.oneOffLines(i, el));
       case "pull_requests":
         return renderPullRequests(this, s.prs, ui);
       case "history":
@@ -2083,6 +2101,14 @@ export default class MakibaScreen extends View {
       );
   }
 
+  // The two lists are the whole organization's (issue-lists.js), so their
+  // entries are read from the unfiltered model.
+  listSummary(id, k) {
+    const from = id === "side-list:not_ready" ? "not_ready" : "unranked";
+    const e = this.state.model?.ready?.[from]?.[k];
+    return this.summaryFold(from, e?.ref, [[e, `ready.${from}[${k}]`]]);
+  }
+
   // A line of the issues entry that opens a list (Issue #107,
   // issue-lists.js): its button, then, while it is open, every entry of the
   // list as text, each with the model's reason in grey under it.
@@ -2096,11 +2122,11 @@ export default class MakibaScreen extends View {
       .gap(SPACE.rows)
       .child(button)
       .children(
-        r.list.entries.map((e) =>
+        r.list.entries.map((e, k) =>
           v_flex()
             .min_w(0)
             .pl(INDENT.nested)
-            .child(this.line(e.text, e.unreadable ? t.blocked : t.foreground))
+            .children(this.detailLines(this.line(e.text, e.unreadable ? t.blocked : t.foreground), this.listSummary(r.list.id, k)))
             .when(e.why !== null, (el) => el.child(this.line(e.why.text, e.why.unreadable ? t.blocked : t.muted))),
         ),
       );
@@ -2275,6 +2301,7 @@ export default class MakibaScreen extends View {
       const act = mergeCardAct(s.mergeApprovals, s.mergeShown, i, c.id);
       const d = c.id === null ? null : mergeApproveDraw(this.mergeState, c.id, act.offer, otherBusy);
       const quiet = c.approve === null || d !== null ? null : div().flex_none().text_xs().text_color(t.muted).child(c.approve);
+      const fold = this.mergeSummary(i);
       const label = d !== null && d.kind === "button" ? this.control(d.control.id, d.control.words, false) : quiet;
       const lines = [
         ...(c.rowMark !== null ? [this.line(c.rowMark, t.blocked)] : []),
@@ -2284,10 +2311,11 @@ export default class MakibaScreen extends View {
         ...act.marks.map((x) => this.line(x, t.blocked)),
       ];
       const after = [...this.mergeActLines(c, d), ...(shown !== null && shown.id === c.id ? [this.renderMergeShownLine()] : [])];
-      if (c.row !== null) return card(v_flex(), t).child(this.cardRow(c.row, { foot: [label], extra: lines, after }));
+      if (c.row !== null) return card(v_flex(), t).child(this.cardRow(c.row, { fold, foot: [label], extra: lines, after }));
       return card(v_flex(), t)
         .gap(SPACE.rows)
         .when(c.heading !== null, (el) => el.child(this.marked("needs_you", div().font_semibold().child(c.heading))))
+        .children(this.detailLines(null, fold))
         .children(lines)
         .children(this.footer([label]))
         .children(after);
@@ -2409,6 +2437,7 @@ export default class MakibaScreen extends View {
             .gap(SPACE.rows)
             .child(this.marked("needs_you", div().font_semibold().child(c.heading)))
             .children(this.issueLines(c.issue, []))
+            .children(this.detailLines(null, this.answerSummary(c.id)))
             // Issue #74: a long question stands in a box of fixed height
             // that scrolls (boxes.js questionBoxed); a short one, plain.
             .when(questionBoxed(c.question), (el) =>
@@ -2507,11 +2536,12 @@ export default class MakibaScreen extends View {
     if (s.phase !== "ok") return [];
     const t = theme();
     if (!s.handMerges.ok) return [this.line(s.handMerges.error, t.blocked)];
-    return s.handMerges.cards.map((c) =>
+    return s.handMerges.cards.map((c, i) =>
       card(v_flex(), t).child(
         this.cardRow(
           { title: c.title, detail: null, state: c.state, stateWords: c.tag, age: c.age, bar: null },
           {
+            fold: this.handSummary(i),
             foot: [c.open === null ? null : this.control(c.open, PR_OPEN_WORDS.open, false)],
             extra: [
               ...(c.reason === null ? [] : [this.line(c.reason, t.foreground)]),
@@ -2569,7 +2599,10 @@ export default class MakibaScreen extends View {
     if (d !== null && d.kind === "line") out.push(this.line(d.text, t.muted));
     if (d !== null && d.kind === "confirm") {
       const runs = rangeTypedWords(this.rangeState.snap, this.rangeInput.value());
-      const starts = d.wouldStart.map((w) => div().pl(INDENT.entry).child(this.line(w, t.muted)));
+      const starts = d.wouldStart.flatMap((w, k) => {
+        const fold = this.summaryFold("would_start", `${id}:${d.sources[k].ref}`, [[d.sources[k], `proposal.would_start[${k}]`]]);
+        return this.detailLines(this.line(w, t.muted), fold).map((x) => div().pl(INDENT.entry).child(x));
+      });
       out.push(
         confirmUnderRule(v_flex, t.border, above, [
           [
@@ -2711,6 +2744,15 @@ export default class MakibaScreen extends View {
     return out;
   }
 
+  // A task's or an Issue's fold, read from its entry in ranges[].items (Issue #167).
+  itemSummary(rangeId, it) {
+    const g = (this.state.shownModel?.ranges ?? []).findIndex((x) => x?.id === rangeId);
+    const j = it.itemIndex ?? -1;
+    if (g < 0 || j < 0) return null;
+    const e = this.state.shownModel.ranges[g].items?.[j];
+    return this.summaryFold("item", `${rangeId}:${e?.issue}`, [[e, `ranges[${g}].items[${j}]`]]);
+  }
+
   // An open task's Open on GitHub (Issue #122, pr-open.js taskPage): the
   // control, or the lines that say why its pull request is not opened; both
   // empty for a task with no pull request in the model, and for an Issue of
@@ -2727,11 +2769,12 @@ export default class MakibaScreen extends View {
   taskLine(rangeId, it) {
     const t = theme();
     const line = this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground));
+    const under = this.detailLines(line, this.itemSummary(rangeId, it));
     const open = this.taskOpen(rangeId, it);
-    if (open.control === null && open.why.length === 0) return line;
+    if (open.control === null && open.why.length === 0 && under.length === 1) return under[0];
     return v_flex()
       .gap(SPACE.lines)
-      .child(line)
+      .children(under)
       .children(open.why.map((x) => this.line(x, t.blocked)))
       .children(this.footer([open.control]));
   }
@@ -2769,6 +2812,14 @@ export default class MakibaScreen extends View {
     return this.heading(ready.heading);
   }
 
+  // The keys' cursor on a ready row's fold reveals its row (revealCursor).
+  readySummary(n) {
+    const e = this.state.shownModel?.ready?.rows?.[n];
+    const fold = this.summaryFold("ready", e?.ref, [[e, `ready.rows[${n}]`]]);
+    if (fold.control !== null) this.readyFolds.set(fold.id, n);
+    return fold;
+  }
+
   readyRow(r) {
     const t = theme();
     const all = this.readyRows();
@@ -2778,14 +2829,14 @@ export default class MakibaScreen extends View {
     const marks = r.n === 0 ? all.marks : [];
     if (e.row !== null) {
       const entry = this.state.shownModel.ready.rows[r.n];
-      return this.cardRow(e.row, { one: r.control !== null ? this.control(r.control.id, r.control.label, false) : null, extra: [
+      return this.cardRow(e.row, { one: r.control !== null ? this.control(r.control.id, r.control.label, false) : null, fold: this.readySummary(r.n), extra: [
         ...this.keptWords(e.row, "ready", entry),
         ...(r.why !== null ? [this.line(r.why, t.muted)] : []),
       ] });
     }
     const today = v_flex()
       .gap(SPACE.lines)
-      .child(this.line(r.text, t.foreground))
+      .children(this.detailLines(this.line(r.text, t.foreground), this.readySummary(r.n)))
       .when(r.why !== null, (el) => el.child(this.line(r.why, t.muted)))
       .children(this.footer(r.control !== null ? [this.control(r.control.id, r.control.label, false)] : []));
     return marks.length === 0 ? today : v_flex().gap(SPACE.rows).children(marks.map((m) => this.line(m, t.blocked))).child(today);
@@ -2843,7 +2894,8 @@ export default class MakibaScreen extends View {
   // one request on one handle (Issue #66, reveal.js readyReveal): the rows'
   // box in one column, else the column whose direct child the row is.
   revealCursor() {
-    const at = readyReveal({ ...this.readyPlace, row: readyRowAt(this.lineControls, this.keyCursor) });
+    const row = readyRowAt(this.lineControls, this.keyCursor) ?? this.readyFolds.get(this.lineControls[this.keyCursor]?.id) ?? null;
+    const at = readyReveal({ ...this.readyPlace, row });
     if (at !== null) this.revealHandle[at.area].scroll_to_item(at.index);
     // A line of the full range list (Issue #57) is scrolled into its box,
     // while the list stands in one (Issue #74, boxes.js rangeListReveal).
@@ -2989,7 +3041,7 @@ export default class MakibaScreen extends View {
 
   // A three-layer row: bold title, small monospace detail (and the bar)
   // on the left; the state tag, the age and the row's control at the right end.
-  row3(row, right = null, extra = []) {
+  row3(row, right = null, extra = [], fold = null) {
     const t = theme();
     const tag = this.tag(row.state, row.stateWords);
     const bar = this.bar(row.bar);
@@ -3007,7 +3059,7 @@ export default class MakibaScreen extends View {
               .min_w(0)
               .gap(SPACE.lines)
               .child(div().min_w(0).font_weight(600).child(row.title))
-              .when(row.detail !== null, (el) => el.child(div().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(row.detail))),
+              .children(this.detailLines(row.detail === null ? null : div().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(row.detail), fold)),
           )
           .when(bar !== null, (el) => el.child(div().flex_none().child(bar)))
           .child(
@@ -3029,7 +3081,7 @@ export default class MakibaScreen extends View {
   // (`after`: a confirmation, the last act's outcome). `one`: the only
   // action of an Issue to start, a pull request or a failure, at the right
   // end of the label's line, on a line of its own there when it does not fit.
-  cardRow(row, { one = null, foot = [], extra = [], after = [] } = {}) {
+  cardRow(row, { one = null, fold = null, foot = [], extra = [], after = [] } = {}) {
     const t = theme();
     const tag = this.tag(row.state, row.stateWords);
     const bar = this.bar(row.bar);
@@ -3043,7 +3095,7 @@ export default class MakibaScreen extends View {
       .gap(SPACE.rows)
       .children(labelRow(h_flex, div, left, one))
       .child(div().w_full().min_w(0).font_weight(600).child(row.title))
-      .when(row.detail !== null, (el) => el.child(div().w_full().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(row.detail)))
+      .children(this.detailLines(row.detail === null ? null : div().when(fold === null, (el) => el.w_full()).min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(row.detail), fold))
       .children(extra)
       .children(this.footer(foot))
       .children(after);
@@ -3055,6 +3107,77 @@ export default class MakibaScreen extends View {
     if (issue === undefined) return [];
     if (issue.marks.length > 0) return issue.marks.map((x) => this.line(x, t.blocked));
     return [div().w_full().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(issueLine(issue, said))];
+  }
+
+  // The fold of an entry whose title is in the person's words (Issue #167,
+  // summary.js): {control, lines}. The control goes at the end of the
+  // entry's detail line, the lines (marks, and what is open) under it. The
+  // control is registered here, so this is called where it is drawn.
+  summaryFold(place, key, places) {
+    const t = theme();
+    const { pairs, marks } = readSummary(places);
+    const lines = marks.map((x) => this.line(x, t.blocked));
+    if (pairs.length === 0) return { control: null, lines };
+    const id = summaryId(place, key, pairs, this.summaryDrawn);
+    const open = this.summaryFolds.includes(id);
+    const control = this.control(id, summaryLabel(this.state.model), open);
+    if (open) for (const p of pairs) lines.push(...(p.summary === null ? [] : [this.line(p.summary, t.foreground)]), this.line(p.original, t.muted));
+    return { control, id, lines };
+  }
+
+  // An entry's detail line with its fold at its end, then what the fold
+  // draws under it. With no detail line (el null) the fold has its own.
+  detailLines(el, fold) {
+    const line = el === null ? [] : [el];
+    if (fold === null) return line;
+    if (fold.control === null) return [...line, ...fold.lines];
+    const end = div().flex_none().child(fold.control);
+    return [h_flex().min_w(0).gap(SPACE.pieces).items_end().children(line).child(end), ...fold.lines];
+  }
+
+  answerSummary(id) {
+    const list = this.state.shownModel?.answers?.entries ?? [];
+    const k = list.findIndex((x) => x !== null && typeof x === "object" && x.id === id);
+    if (k < 0) return null;
+    const at = `answers.entries[${k}]`;
+    return this.summaryFold("answer", id, [[list[k], at], [list[k].issue, `${at}.issue`]]);
+  }
+
+  mergeSummary(i) {
+    const e = this.state.shownModel?.merges?.[i];
+    return this.summaryFold("merge", e?.id ?? e?.pr, [[e?.card, `merges[${i}].card`], [e?.issue, `merges[${i}].issue`]]);
+  }
+
+  handSummary(i) {
+    const e = this.state.shownModel?.hand_merges?.[i];
+    return this.summaryFold("hand", `${e?.repo}#${e?.pr}`, [[e, `hand_merges[${i}]`]]);
+  }
+
+  prSummary(i) {
+    const e = this.state.shownModel?.pull_requests?.[i];
+    return this.summaryFold("pr", `${e?.repo}#${e?.pr}`, [[e, `pull_requests[${i}]`]]);
+  }
+
+  oneOffSummary(i) {
+    const e = this.state.shownModel?.one_off?.[i];
+    return this.summaryFold("one_off", e?.task_id, [[e, `one_off[${i}]`]]);
+  }
+
+  failureSummary(i) {
+    const e = this.state.shownModel?.failures?.shown?.[i];
+    return this.summaryFold("failure", e?.task_id ?? e?.ref, [[e, `failures.shown[${i}]`]]);
+  }
+
+  prLines(i, el) {
+    return this.detailLines(el, this.prSummary(i));
+  }
+
+  oneOffLines(i, el) {
+    return this.detailLines(el, this.oneOffSummary(i));
+  }
+
+  failureLines(i, el) {
+    return this.detailLines(el, this.failureSummary(i));
   }
 
   // A card's footer row (Issue #126): its actions at the right end; none, no row.
@@ -3213,7 +3336,7 @@ export default class MakibaScreen extends View {
           const r = prs.rows[i];
           // Issue #109: Open on GitHub, or why the row has no such control.
           const open = r.open && r.open.ok === true ? this.control(r.open.id, PR_OPEN_WORDS.open, false) : null;
-          return this.cardRow(row, { one: open, extra: [
+          return this.cardRow(row, { one: open, fold: this.prSummary(i), extra: [
             ...this.keptWords(row, "pull_requests", m.pull_requests[i], diagnostics(r.left, r.words)),
             ...diagnostics(r.left, r.words).map((x) => this.line(x, t.blocked)),
             ...(r.said || []).map((x) => this.line(x, t.muted)),
@@ -3241,12 +3364,13 @@ export default class MakibaScreen extends View {
             "one_off",
             got.rows.map((row, i) => {
               const r = o.rows[i];
+              const fold = this.oneOffSummary(i);
               return this.row3(row, null, [
                 ...this.keptWords(row, "one_off", m.one_off[i], diagnostics(r.text, r.words)),
                 ...diagnostics(r.text, r.words).map((x) => this.line(x, t.blocked)),
                 ...(r.history !== null ? [this.line(r.history, t.muted)] : []),
                 ...r.marks.map((x) => this.line(x, t.muted)),
-              ]);
+              ], fold);
             }),
             this.line(String(o.heading), t.foreground),
             String(o.heading),
@@ -3259,18 +3383,22 @@ export default class MakibaScreen extends View {
         const got = rowsOf("failures");
         if (got.rows === null || !f || f.ok !== true || f.hidden || f.rows.length !== got.rows.length) return fallback(got);
         const rows = f.rows.map((r, i) => {
+          // One action stands on the label's line, over the fold; more stand
+          // in the foot, under it: the keys walk them as they are drawn.
+          const first = r.controls.length === 1 ? null : this.failureSummary(i);
           const controls = r.controls.map((c) =>
             c.press !== null
               ? this.control(c.press, c.label, false)
               : div().flex_none().text_xs().text_color(t.muted).child(String(c.label)),
           );
+          const fold = first ?? this.failureSummary(i);
           const extra = [
             ...this.keptWords(got.rows[i], "failures", m.failures.shown[i], diagnostics(r.head, r.text)),
             ...diagnostics(r.head, r.text).map((x) => this.line(x, t.blocked)),
             ...(r.reason !== null ? [this.line(r.reason, t.muted)] : []),
             ...r.marks.map((x) => this.line(x, t.blocked)),
           ];
-          return this.cardRow(got.rows[i], controls.length === 1 ? { one: controls[0], extra } : { foot: controls, extra });
+          return this.cardRow(got.rows[i], controls.length === 1 ? { one: controls[0], fold, extra } : { foot: controls, fold, extra });
         });
         const heading = f.heading !== null ? this.marked("failed", this.line(String(f.heading), t.blocked)) : null;
         // The part's own card, as today's drawer gives it its box
@@ -3294,7 +3422,7 @@ export default class MakibaScreen extends View {
           const k = entries.findIndex((x) => x !== null && typeof x === "object" && x.id === c.id);
           if (k < 0) return null;
           return card(v_flex(), t).child(
-            this.cardRow(got.rows[k], { foot: this.actFooter(c.id, this.control(`discuss:${c.id}`, s.cards.words.discuss, false)), extra: [
+            this.cardRow(got.rows[k], { fold: this.answerSummary(c.id), foot: this.actFooter(c.id, this.control(`discuss:${c.id}`, s.cards.words.discuss, false)), extra: [
               ...this.issueLines(c.issue, [got.rows[k]?.title]),
               ...this.keptWords(got.rows[k], "answers", entries[k], diagnostics(c.heading)),
               ...diagnostics(c.heading).map((x) => this.line(x, t.blocked)),
@@ -3334,6 +3462,7 @@ export default class MakibaScreen extends View {
             // Issue #122: Open on GitHub on an open task, or why it has none.
             const open = this.taskOpen(r.id, it);
             // The reader's mark of an Issue it cannot read stays under the row.
+            const fold = this.itemSummary(r.id, it);
             const extra = [
               ...this.keptWords(e.row, "range_item", m.ranges[k].items[j], it.unreadable ? [it.text] : []),
               ...(it.unreadable ? [this.line(it.text, t.blocked)] : []),
@@ -3342,7 +3471,7 @@ export default class MakibaScreen extends View {
             // Issue #126: an open task (range-card.js gives it a key) has its
             // one action on the label's line; an Issue of a group has none
             // and keeps its row.
-            const el = Object.hasOwn(it, "key") ? this.cardRow(e.row, { one: open.control, extra }) : this.row3(e.row, null, extra);
+            const el = Object.hasOwn(it, "key") ? this.cardRow(e.row, { one: open.control, fold, extra }) : this.row3(e.row, null, extra, fold);
             return div().pl(pad + INDENT.row).child(el);
           };
           return v_flex()
@@ -3469,6 +3598,8 @@ export default class MakibaScreen extends View {
   render(_cx) {
     const t = theme();
     this.lineControls = [];
+    this.summaryDrawn = new Map();
+    this.readyFolds = new Map();
     this.talkDrawn = false;
     // While the panel is open its line (Half, Whole, Close) is drawn first,
     // so it stays on screen when Whole leaves the screen KEEP_PX tall.

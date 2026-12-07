@@ -679,7 +679,9 @@ export default class MakibaScreen extends View {
       sendsOut: Array.isArray(this.sendState.out) ? this.sendState.out.length : 0,
       // The range approval (Issue #96) and the merge approval (Issue #103):
       // confirming, checking, running or owed its read.
-      others: [this.rangeState, this.mergeState, this.talkState],
+      // The field of #137 holds reads back only while it is drawn: a failed
+      // read hides it, and the next good one shows it again with its text.
+      others: [this.rangeState, this.mergeState, ...(this.state.phase === "ok" ? [this.talkState] : [])],
     };
   }
 

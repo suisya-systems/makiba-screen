@@ -1481,8 +1481,12 @@ export default class MakibaScreen extends View {
     const wrap = id.startsWith("pick:") || id.startsWith("side-");
     // Issue #126: a card's actions are outlined, its one primary act solid
     // (look.js controlLook); an answer card's is its recommended answer
-    // (Issue #99, acts.js answerCardLook).
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, answerCardLook(id, this.state.acts) ?? controlLook(id));
+    // (Issue #99, acts.js answerCardLook), but while the card's "Discuss it
+    // first" field is open, whose Send is the filled one (Issue #137).
+    const open = this.talkState.target;
+    const talking = open !== null && open.kind === "discuss" && actAction(id)?.id === open.n;
+    const own = talking ? null : answerCardLook(id, this.state.acts);
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, own ?? controlLook(id));
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's

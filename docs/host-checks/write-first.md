@@ -61,3 +61,8 @@ the **wsl** machine and press **Refresh**. Below, "the log" is what `cat
    question with a pair of double quotes in it and click **Send**. The
    secretary receives one message, "Question <id>: " and your words exactly;
    the conversation panel opens and the card is marked as being discussed.
+8. With the recording of acts.md, check 12 (three questions, recommended
+   yes, no and neither), **Answer yes** of the first card is filled. Click
+   its **Discuss it first**: **Answer yes** is outlined and only **Send** is
+   filled in that card; the second card's **Answer no** stays filled. Click
+   **Cancel**: **Answer yes** is filled again.

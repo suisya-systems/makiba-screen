@@ -26,7 +26,7 @@ the real `makiba` program. In columns, press the pull requests entry among
 the sidebar's views to show the part in the centre.
 
 1. With the stand-in, press Refresh, with the window narrow (one column).
-   Each of the four pull request rows has **Open on GitHub** at its right.
+   Each of the four pull request rows has **Open on GitHub** at the right end of its first line.
    Click the one on loom#1205: the system browser opens
    `https://github.com/example-org/loom/pull/1205`, and nothing else
    opens. The screen does not change and shows no sent or failed line.

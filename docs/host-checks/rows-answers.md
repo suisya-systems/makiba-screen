@@ -11,11 +11,11 @@ draws the same parts as today from a model without them (the checks of
 each part's own file).
 
 1. The part's heading is the model's "Needs you" with a grey count pill
-   "1". The answer card's first line is a row in three layers: the title in
-   bold; under it a small monospace detail line, readable in both themes;
-   at the right end a round state tag with its mark and the model's words,
-   and the age in small monospace; the tag is the filled yellow-green
-   "Needs you", and **Discuss it first** stands at the right end. Under it
-   the question, scrolling in its own box when long.
+   "1". The answer card's first line has the round state tag with its mark
+   and the model's words, the filled yellow-green "Needs you", and the age
+   in small monospace. Under it the title in bold, across the card; then a
+   small monospace detail line, readable in both themes; then the question,
+   scrolling in its own box when long; and at the card's foot, at the right,
+   **Discuss it first**.
 2. A press of **Discuss it first** shows the model's Discussing words under
    the question, as today (cards-and-ranges.md).

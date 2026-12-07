@@ -8,12 +8,14 @@
 // A row: `ref · title`, then `words · who_words · age`, both in the blocked
 // colour only when the row is unattended; the marks of what the frame could
 // not read, in the blocked colour; the reason, muted; then the row's
-// controls. A control that presses (act.ask_look, failures.js) is the
+// controls at the right (Issue #126). A control that presses (act.ask_look, failures.js) is the
 // screen's own control (screen.control), so the keys reach it and its press
 // goes through pressControl, the screen's one send path. The others are
 // labels with no click and no place in the keys' list. Under the rows, the
 // fold lines (failures.js fold: "N more" muted, "N stuck (...)" and any mark
 // blocked). A null heading draws no heading.
+
+import { actionRow } from "./card-actions.js";
 
 // Issue #65: the state's mark before the words, when the screen
 // draws marks (the stand-ins of the tests do not).
@@ -34,8 +36,7 @@ export function renderFailures(screen, failures, ui) {
     return screen.line(`Failures unreadable: ${error}`, t.blocked);
   }
   if (failures.hidden) return div();
-  const label = (text) =>
-    div().px(8).py(4).rounded(4).border(1).border_color(t.border).text_color(t.muted).child(String(text));
+  const label = (text) => div().text_color(t.muted).child(String(text));
   const row = (r) => {
     const color = r.blocked ? t.blocked : t.foreground;
     return v_flex()
@@ -44,15 +45,7 @@ export function renderFailures(screen, failures, ui) {
       .when(r.text !== null, (el) => el.child(screen.line(r.text, color)))
       .children(r.marks.map((m) => screen.line(m, t.blocked)))
       .when(r.reason !== null, (el) => el.child(screen.line(r.reason, t.muted)))
-      .when(r.controls.length > 0, (el) =>
-        el.child(
-          h_flex()
-            .gap(4)
-            .flex_wrap()
-            .items_center()
-            .children(r.controls.map((c) => (c.press !== null ? screen.control(c.press, c.label, false) : label(c.label)))),
-        ),
-      );
+      .children(actionRow(h_flex, r.controls.map((c) => (c.press !== null ? screen.control(c.press, c.label, false) : label(c.label)))));
   };
   return v_flex()
     .gap(4)

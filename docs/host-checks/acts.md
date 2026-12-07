@@ -83,8 +83,8 @@ column.
 
 1. With `stand-in-answer`, press Refresh, with the window narrow (one
    column). On the card "A question · Stand-in title 2.", under "Stand-in
-   question 5." and the "Discuss it first" button, two buttons read
-   **Answer yes** and **Answer no**. The foot (the card with the
+   question 5." and after the "Discuss it first" button, at the right, two
+   buttons read **Answer yes** and **Answer no**. The foot (the card with the
    secretary's line) has no "Answered entry" line. Switch herdr-app between a
    light and a dark theme: the buttons read the same in both. Widen the
    window to three columns: the card is in the centre column, with the same

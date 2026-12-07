@@ -98,6 +98,9 @@ types keys.
     OWNER/NAME#N or a number only, never record text), the model's words
     for them, and the screen's Sent and Discussing memories, plain
     JavaScript tested under node.
+  - `confirm-space.js` — the spacing of every confirmation.
+  - `card-actions.js` — where a card's buttons stand: at the right end of
+    the label's line, or in a row at the card's foot (Issue #126).
   - `ready.js` — the ready part (`model.ready`): its rows in the model's
     order, each with an "Ask to start" button whose message `cards.js`
     builds, plain JavaScript tested under node.
@@ -106,7 +109,7 @@ types keys.
     press, and what is shown after it, plain JavaScript tested under node.
   - `restart.js` — the constant line shown under a binary_replaced row of
     the organization band, telling the person to type `makiba down`, then
-    `makiba up`, in their login shell, and the Restart control beside it:
+    `makiba up`, in their login shell, and the Restart control under it:
     the argument vector of `makiba restart`, one run per confirmed press,
     the control's state (confirmation, run, outcome, the one read after) and
     what it draws. Plain JavaScript tested under node.

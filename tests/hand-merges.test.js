@@ -134,8 +134,8 @@ const url = (pr) => `https://github.com/example-org/loom/pull/${pr}`;
 
 for (const lang of Object.keys(LANGS)) {
   const W = LANGS[lang];
-  const first = [`${W.ask}: example-org/loom#1205 Title 3`, W.tag, W.age, OPEN, W.why, W.next];
-  const second = [`${W.ask}: example-org/loom#1211`, W.tag, W.age, OPEN, W.told, W.next];
+  const first = [W.tag, W.age, `${W.ask}: example-org/loom#1205 Title 3`, W.why, W.next, OPEN];
+  const second = [W.tag, W.age, `${W.ask}: example-org/loom#1211`, W.told, W.next, OPEN];
 
   for (const width of WIDTHS) {
     test(`${lang}, width ${width}: each entry has its card, with its lines and only Open on GitHub`, async () => {
@@ -157,7 +157,7 @@ for (const lang of Object.keys(LANGS)) {
       const { render } = await open(d, width);
       const root = render();
       const answer = at(root, (n) => n.own?.id === `control-discuss:${d.model.answers.entries[0].id}`);
-      const card = at(root, (n) => n.text === first[0]);
+      const card = at(root, (n) => n.text === first[2]);
       const merge = at(root, (n) => n.text === mergeTitle);
       const range = at(root, (n) => /^control-change:/.test(n.own?.id ?? ""));
       assert.ok(answer >= 0 && answer < card && card < merge && merge < range, `${[answer, card, merge, range]}`);
@@ -217,9 +217,9 @@ for (const width of WIDTHS) {
     const s = await open(withEntries("en", [bad, bare, odd, 3]), width);
     const root = s.render();
     assert.deepEqual(linesOf(root, "en"), [
-      [`${W.ask}: Title 3`, W.tag, W.age, W.why, W.next, 'Not opened: repo is not OWNER/NAME · "a/b/c"'],
-      [`${W.ask}: example-org/loom#7`, OPEN, W.next, "not in the model: hand_merges[1].title", "not in the model: hand_merges[1].reason", "not in the model: hand_merges[1].row"],
-      [`${W.ask}: example-org/loom#1205`, OPEN, W.next, "not readable: hand_merges[2].title", "not readable: hand_merges[2].reason", 'not readable: hand_merges[2].row.state = "odd"'],
+      [W.tag, W.age, `${W.ask}: Title 3`, W.why, W.next, 'Not opened: repo is not OWNER/NAME · "a/b/c"'],
+      [`${W.ask}: example-org/loom#7`, W.next, "not in the model: hand_merges[1].title", "not in the model: hand_merges[1].reason", "not in the model: hand_merges[1].row", OPEN],
+      [`${W.ask}: example-org/loom#1205`, W.next, "not readable: hand_merges[2].title", "not readable: hand_merges[2].reason", 'not readable: hand_merges[2].row.state = "odd"', OPEN],
       [W.ask, W.next, "not readable: hand_merges[3]"],
     ]);
     await s.reread(withEntries("en", {}));
@@ -251,7 +251,7 @@ test("the card's control and the pull request row's, of one pull request, both o
 test("1440 px: the project filter hides another project's card; a sidebar view keeps the cards", async () => {
   const d = withEntries("en", [entry("en", { project: "loom-2", pr: 1 }), entry("en", { project: "loom-3", pr: 2 }), entry("en", { project: null, pr: 3 })]);
   const s = await open(d, 1440);
-  const firsts = () => linesOf(s.render(), "en").map((x) => x[0]);
+  const firsts = () => linesOf(s.render(), "en").map((x) => x[2]);
   const line = (n) => `${LANGS.en.ask}: example-org/loom#${n} Title 3`;
   assert.deepEqual(firsts(), [1, 2, 3].map(line));
   s.handler("side-view:pull_requests")();

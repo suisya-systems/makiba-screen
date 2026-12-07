@@ -256,6 +256,8 @@ test("1440 px: the project filter hides another project's card; a sidebar view k
   assert.deepEqual(firsts(), [1, 2, 3].map(line));
   s.handler("side-view:pull_requests")();
   assert.deepEqual(firsts(), [1, 2, 3].map(line));
+  s.handler("side-projects:menu")();
+  s.render();
   s.handler(`side-project:${d.model.projects.findIndex((p) => p.slug === "loom-3")}`)();
   assert.deepEqual(firsts(), [2, 3].map(line));
 });

@@ -130,9 +130,9 @@ test("projectAction reads only its own ids", () => {
   assert.equal(projectSlugAt(projects, 9), null);
 });
 
-test("activeSlug: filtered in columns, everything in the one column (wide, narrow, wide)", () => {
+test("activeSlug: filtered at every width (wide, narrow, wide)", () => {
   const f = { slug: "loom" };
-  assert.deepEqual(["three", "one", "two"].map((m) => activeSlug(f, m)), ["loom", null, "loom"]);
+  assert.deepEqual(["three", "one", "two"].map((m) => activeSlug(f, m)), ["loom", "loom", "loom"]);
   assert.equal(activeSlug(FILTER_START, "three"), null);
 });
 

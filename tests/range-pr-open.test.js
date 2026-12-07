@@ -193,6 +193,8 @@ test("under a project filter that leaves the ranges whole, a task still opens a 
   delete rangeOf(d, 87).budget_words;
   const s = await range88(d, 1440);
   const n = modelOf(d).projects.findIndex((p) => p.slug === "loom-2");
+  s.click("side-projects:menu");
+  s.render();
   s.click(`side-project:${n}`);
   s.render();
   assert.equal(s.screen.state.slug, "loom-2");

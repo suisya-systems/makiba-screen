@@ -100,6 +100,6 @@ test("projects leaves the not-drawn-yet list and is drawn by the screen", () => 
   assert.deepEqual([...PROJECT_PARTS], ["projects"]);
   assert.ok(mainSource.includes("!PROJECT_PARTS.includes(p.name)"), "projects is not a placeholder");
   assert.ok(mainSource.includes("projects: readProjects(out.answer.model)"), "the model's projects are read");
-  assert.ok(mainSource.includes(".child(projectsElement(s.projects))"), "the projects band is drawn");
+  assert.ok(mainSource.includes(".child(this.renderProjectMenu())"), "the projects band is drawn");
   assert.ok(viewSource.includes("projectsLines(projects)"), "the view draws projectsLines");
 });

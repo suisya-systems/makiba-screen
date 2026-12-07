@@ -26,7 +26,9 @@ for an answer is exactly `makiba answer <id> yes` (or `no`), an "Answer yes"
 (or "Answer no") control opens a confirmation in the card; only the
 person's press of its "Send yes" (or "Send no") runs `makiba answer <id>
 yes|no` (the makiba program through the same prefix and machine, then
-`answer`, the entry's checked id and the constant answer, nothing else)
+`answer`, the entry's checked id and the constant answer, then, only when
+the person typed a note in the confirmation's field (Issue #100), `--note`
+and that one-line text as one argument, nothing else)
 once, one run at a time and never retried; when it ends, the screen reads
 `makiba screen model` once and shows makiba's first line in the answered
 card under its buttons (at the top of the answers part once the card is no
@@ -114,6 +116,10 @@ types keys.
     per confirmed press, the act's state (confirmation, run, outcome, the
     one read after) and what an answer card draws for it. Plain JavaScript
     tested under node.
+  - `answer-note.js` — the optional note of an answer (Issue #100): which
+    text is sent, the one addition it makes to the argument vector and its
+    gate, the line under its field, and the note kept when its answer
+    failed. Plain JavaScript tested under node.
   - `range-approve.js` — approving a proposed range on the person's press
     (Issue #96): which ranges offer it (their approve control and proposal
     readable within the bounds the act runs, else a visible mark), the

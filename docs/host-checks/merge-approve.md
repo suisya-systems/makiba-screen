@@ -19,6 +19,7 @@ the foot under the secretary's line. What `makiba merge approve` prints on
 standard output (the entry's text) is never shown. While a merge check or
 approval is out, no Answer or range Approve button is drawn, and while an
 answer or a range approval runs, no merge Approve button is drawn.
+The confirmation of an entry with makiba's plain words is in merge-card.md.
 
 Measured before it was built (H0 item 3, on the host, outside any sandbox,
 with makiba 0.1.0, `hc exec` without `--on`): `makiba merge approve 999999

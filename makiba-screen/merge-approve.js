@@ -20,6 +20,7 @@
 // After the run the outcome is shown in the entry's card (or at the head of
 // the merge cards when it is no longer drawn) and the model is read once.
 import { planVerb } from "./answer.js";
+import { readMergeCard, sameMergeCard } from "./merge-card.js";
 import { exitDetail, rejectionDetail } from "./send.js";
 
 /** Each run's cap in ms (as acts.js ACT_TIMEOUT_MS). */
@@ -139,6 +140,7 @@ export function readMergeApprovals(model) {
       marks.push({ id: e.id, index, text: `not readable: ${at}.${bad}` });
       return;
     }
+    const { card } = readMergeCard(merges, index);
     offers.push(
       Object.freeze({
         id: e.id,
@@ -152,6 +154,8 @@ export function readMergeApprovals(model) {
         reason: e.reason,
         warnings: Object.freeze([...e.warnings]),
         approval: e.approval,
+        // Issue #123: the words the confirmation shows, when the model sends them.
+        ...(card === null ? {} : { card }),
       }),
     );
   });
@@ -215,6 +219,7 @@ function isOffer(o) {
 export function sameOffer(a, b) {
   if (!isOffer(a) || !isOffer(b)) return false;
   for (const k of ["id", "words", "typeWords", "repo", "pr", "head", "method", "verdict", "reason", "approval"]) if (a[k] !== b[k]) return false;
+  if (!sameMergeCard(a.card, b.card)) return false;
   if (a.warnings.length !== b.warnings.length) return false;
   return a.warnings.every((w, i) => w === b.warnings[i]);
 }
@@ -543,14 +548,19 @@ export function mergeApproveDraw(state, id, offer, otherBusy = false) {
     let note = null;
     if (s.note && s.note.kind === "not_id") note = { text: notIdText(id), tone: "blocked" };
     else if (s.note && s.note.kind === "check_failed") note = { text: `${W.checkFailed}${s.note.detail}`, tone: "blocked" };
+    // Issue #123: with the model's card words, the card's first line is the
+    // confirmation's, the head is short and the verdict is the gate line; the
+    // reason and the warnings are the card's two folds (main.js).
+    const plain = p.card !== undefined;
     return {
       kind: "confirm",
-      title: confirmLine(id),
+      ...(plain ? { card: p.card } : {}),
+      title: plain ? null : confirmLine(id),
       fields: [
         { label: W.pr, values: [`${p.repo}#${p.pr}`] },
-        { label: W.head, values: [p.head] },
+        { label: W.head, values: [plain ? p.head.slice(0, 12) : p.head] },
         { label: W.method, values: [p.method] },
-        { label: W.verdict, values: [p.verdict] },
+        { label: W.verdict, values: [plain ? p.card.gate : p.verdict] },
       ],
       reason: p.reason,
       warnings: { label: W.warnings, values: p.warnings.length > 0 ? [...p.warnings] : [W.none] },

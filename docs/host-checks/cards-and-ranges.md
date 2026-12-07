@@ -10,18 +10,20 @@ record names. To see them, use the stand-in (stand-in.md) with
    more than 160 characters stands in a box about 96 px high that scrolls
    (check 7); a shorter one is plain text. No `makiba answer` line is
    drawn.
-2. `answer.discuss` opens the conversation panel at a quarter, like Open, and
-   sends "Question <entry id>:" to the secretary (see send.md, check 1);
+2. `answer.discuss` opens a field (write-first.md) and sends nothing. Write
+   a text and press its Send: the screen sends "Question <entry id>:
+   <your text>" to the secretary and, once that went through, opens the
+   conversation panel at a quarter, like Open;
    the card then shows `answer.discussing`. The mark goes when the panel
    is closed (Close, or its pane closed or moved with herdr-app's controls)
    and, at a Refresh, when the entry is no longer listed. With the panel
-   already open, the press keeps the panel as it is and marks the card.
+   already open, the send keeps the panel as it is and marks the card.
    With no secretary's terminal to show, nothing opens and nothing is
-   marked; the line is still sent.
+   marked; the message is still sent.
 3. Each range is one row: "Approved work #N · <state> · <budget>", with a
-   button `range.change` on a range that has not ended. It opens the
-   panel at a quarter, like Open, marks nothing, and sends "About approved
-   work #<N>:" to the secretary (see send.md, check 1).
+   button `range.change` on a range that has not ended. It opens a
+   field in the same way; its Send sends "About approved work #<N>: <your
+   text>", then opens the panel at a quarter, like Open, and marks nothing.
 4. A band row of a task (the row has a task id) has a button
    `act.ask_look`. Pressing it opens nothing and sends "Please look at
    <task id>." to the secretary (see send.md, check 1). A band row with no

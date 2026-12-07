@@ -12,7 +12,9 @@
 // run. The argument vector is the makiba program (through the prefix and on
 // the machine the person set, as `makiba screen model` is run), the
 // constants `send` and `secretary`, and the message as one argument: no
-// shell line, no other verb, recipient or option. Nothing is sent without a
+// shell line, no other verb, recipient or option. answer.discuss and
+// range.change carry the person's own text after their template (Issue
+// #137), written in a field the press opens (talk.js). Nothing is sent without a
 // press: not on render, refresh, timer or focus.
 import { planVerb, RUN_TIMEOUT_MS } from "./answer.js";
 import { discussMessage, changeMessage } from "./cards.js";
@@ -36,6 +38,41 @@ const MESSAGES = [
   /^About approved work #[1-9][0-9]{0,9}:$/,
 ];
 const MESSAGE_CAP = 160;
+
+// Issue #137: the two templates that carry the person's own text.
+const BODY_TEMPLATES = [/^Question [1-9][0-9]{0,9}:$/, /^About approved work #[1-9][0-9]{0,9}:$/];
+/** The longest text the person may send, in characters. */
+export const BODY_CAP = 2000;
+
+/** The person's text as one line: line breaks and control characters become spaces. */
+export function cleanBody(text) {
+  return typeof text === "string" ? text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").trim() : "";
+}
+
+/** A message of one of those two templates and the person's text, or null. */
+export function bodyMessage(template, text) {
+  const body = cleanBody(text);
+  if (typeof template !== "string" || !BODY_TEMPLATES.some((re) => re.test(template))) return null;
+  return body === "" || body.length > BODY_CAP ? null : Object.freeze({ template, body });
+}
+
+/** A message as the one argument sent (a fixed template, or a template and the person's text), or null. */
+export function messageText(m) {
+  if (isSendMessage(m)) return m;
+  const got = m !== null && typeof m === "object" ? bodyMessage(m.template, m.body) : null;
+  return got === null ? null : `${got.template} ${got.body}`;
+}
+
+// The person's text goes only where no shell reads it: no prefix, or
+// exactly wsl.exe, options that take a value, then -e or --exec.
+function shellFree(prefix) {
+  const p = prefix ?? [];
+  if (!Array.isArray(p)) return false;
+  if (p.length === 0) return true;
+  if (!/(?:^|[\\/])wsl(?:\.exe)?$/i.test(p[0]) || !["-e", "--exec"].includes(p[p.length - 1])) return false;
+  const options = p.slice(1, -1);
+  return options.length % 2 === 0 && options.every((x, i) => i % 2 === 1 || ["-d", "--distribution", "-u", "--user", "--cd"].includes(x));
+}
 
 /** Whether a message is exactly one of the four fixed templates with its token. */
 export function isSendMessage(m) {
@@ -69,8 +106,12 @@ export function pressMessage({ cards, ready } = {}, action) {
  * @returns {{ok: true, run: {program: string, args: string[], on: string|null}} | {ok: false, error: string}}
  */
 export function planSend(settings, message) {
-  if (!isSendMessage(message)) return { ok: false, error: "not a message the screen sends" };
-  return planVerb(settings, [...SEND_ARGS, message]);
+  const text = messageText(message);
+  if (text === null) return { ok: false, error: "not a message the screen sends" };
+  if (typeof message !== "string" && !shellFree(settings && settings.prefix)) {
+    return { ok: false, error: "your own text is sent only with an empty prefix or wsl.exe -e" };
+  }
+  return planVerb(settings, [...SEND_ARGS, text]);
 }
 
 /**
@@ -82,17 +123,17 @@ export function createSender({ exec, settings, timeout = RUN_TIMEOUT_MS }) {
     /** @returns {Promise<{ok: boolean, message: string|null, refused?: boolean, error?: string}>} */
     async send(message) {
       const plan = planSend(settings(), message);
-      if (!plan.ok) return { ok: false, refused: true, message: isSendMessage(message) ? message : null, error: plan.error };
+      if (!plan.ok) return { ok: false, refused: true, message: messageText(message), error: plan.error, detail: plan.error };
       const { run } = plan;
       const opts = { timeout };
       if (run.on !== null) opts.on = run.on;
       try {
         const result = await exec(run.program, run.args, opts);
         const ok = !!result && result.code === 0;
-        return ok ? { ok, message } : { ok, message, detail: exitDetail(result) };
+        return ok ? { ok, message: messageText(message) } : { ok, message: messageText(message), detail: exitDetail(result) };
       } catch (err) {
         const error = err && typeof err.message === "string" ? err.message : String(err);
-        return { ok: false, message, error, detail: rejectionDetail(error) };
+        return { ok: false, message: messageText(message), error, detail: rejectionDetail(error) };
       }
     },
   };
@@ -164,9 +205,10 @@ export function sendReduce(state, event) {
   const s = state || SEND_START;
   if (!event || typeof event !== "object") return { state: s, commands: [] };
   if (event.type === "press") {
-    if (!isSendMessage(event.message)) return { state: s, commands: [] };
+    const text = messageText(event.message);
+    if (text === null) return { state: s, commands: [] };
     const id = s.nextId;
-    const entry = { id, message: event.message, conv: event.conv ?? null, revision: s.revision };
+    const entry = { id, message: text, conv: event.conv ?? null, revision: s.revision };
     return {
       state: { ...s, nextId: id + 1, last: id, out: [...s.out, entry] },
       commands: [{ id, message: event.message }],
@@ -192,7 +234,7 @@ export function sendReduce(state, event) {
 // A word of the model with "{text}" in it, filled with the message; else
 // the record name and the message.
 function fill(template, record, message) {
-  if (typeof template === "string" && template.split("{text}").length === 2) return template.replace("{text}", message);
+  if (typeof template === "string" && template.split("{text}").length === 2) return template.replace("{text}", () => message);
   return `${record}: ${message}`;
 }
 

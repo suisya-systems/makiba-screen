@@ -244,6 +244,16 @@ export function approveLine(snap) {
   return `makiba range approve ${snap.id} --read ${snap.read} --mode ${snap.mode}`;
 }
 
+/**
+ * The words of the line the approval runs, shown under the id field while it
+ * holds exactly the range's id (Issue #140), or null. Display only: what runs
+ * is still approveVector's, after `makiba screen confirm`.
+ * @returns {string[]|null}
+ */
+export function rangeTypedWords(snap, typed) {
+  return isOffer(snap) && typed === String(snap.id) ? [...approveLine(snap).split(" "), "--yes"] : null;
+}
+
 /** The control passed to `makiba screen confirm`, built from the snapshot only. */
 export function confirmControl(snap) {
   return JSON.stringify({ key: "range.approve", confirm: { act: "approve", id: String(snap.id), read_id: snap.read, mode: snap.mode } });

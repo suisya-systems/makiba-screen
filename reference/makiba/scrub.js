@@ -23,11 +23,11 @@ const ENUM = new Set([
 // Project names (one name space with the name part of a repo or ref).
 const NAME = new Set(["project", "projects", "slug", "organization", "needs_you_in", "shared_with"]);
 const PERSON = new Set(["approved_by", "merged_by"]);
-const TITLE = new Set(["title", "pr_title"]);
+const TITLE = new Set(["title", "pr_title", "original"]);
 const TEXT = new Set([
   "question", "why", "background", "if_yes", "if_no", "recommend",
   "recommended_answer", "stop_line", "yes", "no", "detail", "line", "reason",
-  "brief_head", "end", "hold", "resume",
+  "brief_head", "end", "hold", "resume", "summary",
 ]);
 const TIME = new Set(["since", "approved_at", "scanned_at", "occurred_at"]);
 const FIXED = { name: "secretary" };

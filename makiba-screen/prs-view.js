@@ -45,11 +45,13 @@ export function renderPullRequests(screen, prs, ui) {
   const controls = typeof screen.control === "function";
   const open = (r) => (controls && r.open && r.open.ok === true ? [screen.control(r.open.id, PR_OPEN_WORDS.open, false)] : []);
   const notOpened = (r) => (controls && r.open && r.open.ok === false ? r.open.why : []);
-  const row = (r) =>
+  // Issue #167: the fold at the end of `ref · title`, when the screen draws folds.
+  const under = (i, el) => (typeof screen.prLines === "function" ? screen.prLines(i, el) : [el]);
+  const row = (r, i) =>
     v_flex()
       .gap(SPACE.lines)
       .children(labelRow(h_flex, div, [marked(screen, r.look, screen.line(r.words, r.blocked ? t.blocked : t.muted), h_flex)], open(r)[0] ?? null))
-      .child(screen.line(r.left, t.foreground))
+      .children(under(i, screen.line(r.left, t.foreground)))
       .children((r.said || []).map((s) => screen.line(s, t.muted)))
       .children(r.marks.map((m) => screen.line(m, t.blocked)))
       .children(notOpened(r).map((m) => screen.line(m, t.blocked)));

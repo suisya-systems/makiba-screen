@@ -38,11 +38,14 @@ export function renderFailures(screen, failures, ui) {
   }
   if (failures.hidden) return div();
   const label = (text) => div().text_color(t.muted).child(String(text));
-  const row = (r) => {
+  // Issue #167: the fold at the end of the row's first line, when the screen
+  // draws folds (the stand-ins of the tests do not).
+  const under = (i, el) => (typeof screen.failureLines === "function" ? screen.failureLines(i, el) : el === null ? [] : [el]);
+  const row = (r, i) => {
     const color = r.blocked ? t.blocked : t.foreground;
     return v_flex()
       .gap(SPACE.lines)
-      .when(r.head !== null, (el) => el.child(marked(screen, r.blocked ? "unattended" : "failed", screen.line(r.head, color), h_flex)))
+      .children(under(i, r.head === null ? null : marked(screen, r.blocked ? "unattended" : "failed", screen.line(r.head, color), h_flex)))
       .when(r.text !== null, (el) => el.child(screen.line(r.text, color)))
       .children(r.marks.map((m) => screen.line(m, t.blocked)))
       .when(r.reason !== null, (el) => el.child(screen.line(r.reason, t.muted)))

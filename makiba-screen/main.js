@@ -164,6 +164,7 @@ import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
 import { ROW_PIECES, unsaid } from "./row-words.js";
 import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint, fieldPaint } from "./look.js";
+import { INDENT, SPACE, barCell, card, pressable, roundLabel } from "./parts.js";
 import { actionRow, labelRow } from "./card-actions.js";
 import { CONFIRM_SPACE, confirmGroups, confirmUnderRule } from "./confirm-space.js";
 import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
@@ -266,10 +267,6 @@ const MONO = "Geist Mono";
 const CELL_PX = 9;
 const GAP_WORDS = 2 * CELL_PX;
 
-// Round 3 spacing: between cards and columns, and between the items
-// inside a card (the left column's entries among them).
-const GAP_CARDS = 16;
-const GAP_ITEMS = 8;
 // A heading's weight (body text is at the regular 400).
 const HEADING_WEIGHT = 600;
 
@@ -297,11 +294,6 @@ function scrollWithBar(id, area) {
     .min_h_0()
     .child(area)
     .when(bar !== undefined, (el) => el.child(bar.vertical(id).absolute().inset_0().mode("always")));
-}
-
-// A part drawn as a card on the ground (Issue #65).
-function card(el, t) {
-  return el.p(12).rounded_lg().border(1).border_color(t.border).bg(t.background ?? t.surface).shadow_sm();
 }
 
 // The parts of the one column (Issue #65, round 3: each part a card on the
@@ -1420,7 +1412,7 @@ export default class MakibaScreen extends View {
   // The field under a control (Issue #137, talkDraw): the message's
   // beginning, the field, a note, Cancel and Send; or the line while out. `above`: the gap its
   // parent leaves.
-  talkLines(kind, n, above = 4) {
+  talkLines(kind, n, above = SPACE.rows) {
     const t = theme();
     const d = talkDraw(this.talkState, kind, n, modelLanguage(this.state.model));
     if (d === null) return [];
@@ -1519,20 +1511,13 @@ export default class MakibaScreen extends View {
     // paper, paper on ink), an outlined one with an ink border on the
     // card's ground; the others with a faint border (look.js buttonPaint).
     const paint = buttonPaint(t, look, selected, cursor);
-    return div()
-      .id(id)
+    return pressable(div().id(id), paint)
       .when(wrap, (el) => el.min_w(0))
       .px(paint.px)
       // Issue #126: a card's action is compact: the body's text size in a
       // 20 px line, so it stands as tall as a state tag.
-      .when(look !== null, (el) => el.py(1).line_height(1.25).cursor_pointer())
-      .when(look === null, (el) => el.py(4))
-      // Issue #126: what can be pressed is a rectangle with rounded corners;
-      // the round shape is the state labels' (tag, pill).
-      .rounded(6)
-      .border(paint.border)
-      .border_color(paint.borderColor)
-      .bg(paint.bg)
+      .when(look !== null, (el) => el.py(SPACE.hair).line_height(1.25).cursor_pointer())
+      .when(look === null, (el) => el.py(SPACE.rows))
       .text_color(paint.text)
       .when(paint.hover === "bg", (el) => el.hover((s) => s.bg(t.hover)))
       .when(paint.hover === "opacity", (el) => el.hover((s) => s.opacity(0.85)))
@@ -1545,17 +1530,12 @@ export default class MakibaScreen extends View {
   // a click anywhere in the box gives the field the keyboard.
   field(id, state, focused) {
     const paint = fieldPaint(theme(), focused);
-    return div()
-      .id(id)
+    return pressable(div().id(id), paint)
       .w_full()
       .min_w(0)
       .min_h(32)
       .px(paint.px)
       .py(paint.py)
-      .rounded(6)
-      .border(paint.border)
-      .border_color(paint.borderColor)
-      .bg(paint.bg)
       .cursor_text()
       .child(Input.new(state))
       .on_click(() => {
@@ -1569,7 +1549,7 @@ export default class MakibaScreen extends View {
 
   renderSettings() {
     return v_flex()
-      .gap(4)
+      .gap(SPACE.rows)
       .child(this.label("makiba program (absolute path)"))
       .child(Input.new(this.programInput))
       .child(this.label("prefix (JSON array, or empty)"))
@@ -1577,7 +1557,7 @@ export default class MakibaScreen extends View {
       .child(this.label("machine"))
       .child(
         h_flex()
-          .gap(4)
+          .gap(SPACE.rows)
           .flex_wrap()
           .children(
             machineList().map((m, i) =>
@@ -1612,7 +1592,7 @@ export default class MakibaScreen extends View {
       const loading = div().text_color(t.muted).child("Loading…");
       if (!restartShown && !actShown && !rangeShown && !mergeShown) return loading;
       return v_flex()
-        .gap(4)
+        .gap(SPACE.rows)
         .child(loading)
         .when(restartShown, (el) => el.child(this.renderRestartLine()))
         .when(actShown, (el) => el.child(this.renderActLine()))
@@ -1621,7 +1601,7 @@ export default class MakibaScreen extends View {
     }
     if (s.phase === "error") {
       return v_flex()
-        .gap(4)
+        .gap(SPACE.rows)
         .child(div().text_color(t.blocked).font_semibold().child("Could not read makiba screen model"))
         .child(this.text("error-message", plain(s.message)))
         .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)))
@@ -1637,7 +1617,7 @@ export default class MakibaScreen extends View {
     // (control()), in the order built.
     const withMerges = (el) => {
       const merges = [...this.handMergeCards(), ...this.mergeCards(), ...this.waitingCards()];
-      return merges.length > 0 ? el.child(v_flex().gap(6).children(merges), OWN_BOXES) : el;
+      return merges.length > 0 ? el.child(v_flex().gap(SPACE.cards).children(merges), OWN_BOXES) : el;
     };
     // Issue #65: in one column too, each part is drawn in rows when the
     // model sends them (drawn); the module drawers below go through it, as
@@ -1646,14 +1626,14 @@ export default class MakibaScreen extends View {
     const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff));
     const renderPullRequests = (screen, prs, ui) => this.drawn("pull_requests", () => drawPullRequests(screen, prs, ui));
     const viewsElement = (views, colours) => drawViews(views, colours, (r) => this.issueListRow(r));
-    return cardStack(v_flex().gap(GAP_CARDS), t)
+    return cardStack(v_flex().gap(SPACE.cards), t)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords), OWN_BOXES))
       .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }), OWN_BOXES)
       // The secretary's line, the send line and the panel's line share one
       // card, as the centre's foot in columns (renderColumns, layout.js FOOT).
       .child(
         card(v_flex(), t)
-          .gap(GAP_ITEMS)
+          .gap(SPACE.pieces)
           .child(this.renderSecretaryLine(view.secretary))
           .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
           .when(this.restartState.shown !== null, (el) => el.child(this.renderRestartLine()))
@@ -1673,7 +1653,7 @@ export default class MakibaScreen extends View {
       .child(renderPullRequests(this, s.prs, { div, v_flex, h_flex, theme: t }))
       .child(viewsElement(s.views, t))
       .child(projectsElement(s.projects))
-      .child(v_flex().gap(2).children(parts), OWN_BOXES)
+      .child(v_flex().gap(SPACE.lines).children(parts), OWN_BOXES)
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`), OWN_BOXES).el;
   }
 
@@ -1699,7 +1679,14 @@ export default class MakibaScreen extends View {
     const el = this.drawn(name, () => this.todayPart(name));
     // Issue #97: the pending merges' cards, after the answer cards.
     const merges = name === "answers" ? [...this.handMergeCards(), ...this.mergeCards(), ...this.waitingCards()] : [];
-    return merges.length === 0 ? el : v_flex().gap(6).child(el).children(merges);
+    if (merges.length === 0) return el;
+    // No answer waits and nothing stands on top: no empty space over the cards.
+    const a = s.cards.answers;
+    const none = a.ok && a.cards.length === 0 && (this.partRows("answers") ?? []).length === 0 && this.actTopLines([]).length === 0;
+    return v_flex()
+      .gap(SPACE.cards)
+      .children(none ? [] : [el])
+      .children(merges);
   }
 
   // A part in rows when the model sends them for every entry
@@ -1712,7 +1699,7 @@ export default class MakibaScreen extends View {
     const el = this.todayAs(name, today);
     if (marks.length === 0) return el;
     return v_flex()
-      .gap(4)
+      .gap(SPACE.rows)
       .children(marks.map((m) => this.line(m, theme().blocked)))
       .child(el);
   }
@@ -1765,7 +1752,7 @@ export default class MakibaScreen extends View {
       case "history":
         return this.renderHistory();
       case "placeholders":
-        return v_flex().gap(2).children(this.placeholderLines(view));
+        return v_flex().gap(SPACE.lines).children(this.placeholderLines(view));
       case "ran":
         return this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`);
       case "secretary":
@@ -1780,7 +1767,7 @@ export default class MakibaScreen extends View {
         // The last merge approval's outcome (#103) too.
         if (this.restartState.shown === null && this.actState.shown === null && this.rangeState.shown === null && this.mergeState.shown === null) return this.renderSendFoot(s.cards.words);
         return v_flex()
-          .gap(2)
+          .gap(SPACE.lines)
           .when(this.sendState.shown !== null, (el) => el.child(this.renderSendFoot(s.cards.words)))
           .when(this.restartState.shown !== null, (el) => el.child(this.renderRestartLine()))
           .when(this.actState.shown !== null, (el) => el.child(this.renderActLine()))
@@ -1829,7 +1816,7 @@ export default class MakibaScreen extends View {
     return v_flex()
       .flex_1()
       .min_h_0()
-      .gap(GAP_CARDS)
+      .gap(SPACE.cards)
       .when(band !== null, (el) => el.child(band))
       .child(
         // items_stretch: gpui-base's h_flex centres its children across the
@@ -1840,16 +1827,16 @@ export default class MakibaScreen extends View {
           .flex_1()
           .min_h_0()
           .items_stretch()
-          .gap(GAP_CARDS)
+          .gap(SPACE.cards)
           .child(
-            v_flex().id("sidebar").w(SIDEBAR_PX).flex_none().min_h_0().gap(GAP_CARDS).overflow_y_scrollbar().children(built.sidebar),
+            v_flex().id("sidebar").w(SIDEBAR_PX).flex_none().min_h_0().gap(SPACE.cards).overflow_y_scrollbar().children(built.sidebar),
           )
           .child(
             v_flex()
               .flex_1()
               .min_w(0)
               .min_h_0()
-              .gap(GAP_CARDS)
+              .gap(SPACE.cards)
               .child(
                 scrollWithBar(
                   "centre-scroll",
@@ -1857,13 +1844,13 @@ export default class MakibaScreen extends View {
                     .id("centre-scroll")
                     .flex_1()
                     .min_h_0()
-                    .gap(GAP_CARDS)
+                    .gap(SPACE.cards)
                     .overflow_y_scroll()
                     .track_scroll(this.bodyScroll)
                     .children(built.centre),
                 ),
               )
-              .when(built.foot.length > 0, (el) => el.child(card(v_flex(), t).flex_none().gap(GAP_ITEMS).children(built.foot))),
+              .when(built.foot.length > 0, (el) => el.child(card(v_flex(), t).flex_none().gap(SPACE.pieces).children(built.foot))),
           )
           .when(mode === "three", (el) =>
             el.child(
@@ -1872,7 +1859,7 @@ export default class MakibaScreen extends View {
                 .w(WATCH_PX)
                 .flex_none()
                 .min_h_0()
-                .gap(GAP_CARDS)
+                .gap(SPACE.cards)
                 .overflow_y_scrollbar()
                 .track_scroll(this.watchScroll)
                 .children(built.watch),
@@ -1887,7 +1874,7 @@ export default class MakibaScreen extends View {
   wholeOrg(name, element) {
     const s = this.state;
     if (s.slug === null || !s.unfiltered.includes(name)) return element;
-    return v_flex().gap(4).child(this.line(wholeOrgLabel(s.model), theme().muted)).child(element);
+    return v_flex().gap(SPACE.rows).child(this.line(wholeOrgLabel(s.model), theme().muted)).child(element);
   }
 
   // The sidebar's project entries (Issue #69, project-filter.js
@@ -1899,21 +1886,21 @@ export default class MakibaScreen extends View {
     const spans = (list) =>
       h_flex()
         .min_w(0)
-        .gap(6)
+        .gap(SPACE.label)
         .flex_wrap()
         .children(list.map((p, i) => projectSpan(p, i, list, t)));
     return v_flex()
-      .gap(GAP_ITEMS)
+      .gap(SPACE.pieces)
       .children(
         projectEntries(this.state.projects, this.filter).map((r) => {
           const line = r.kind === "control" ? this.projectLine(r.id) : null;
           if (line !== null && line.ok) {
             const kept = diagnostics(...r.spans.map((x) => x.text));
             const el = this.control(r.id, this.lineLabel(line), r.selected);
-            return kept.length === 0 ? el : v_flex().gap(2).child(el).children(kept.map((x) => this.line(x, t.blocked)));
+            return kept.length === 0 ? el : v_flex().gap(SPACE.lines).child(el).children(kept.map((x) => this.line(x, t.blocked)));
           }
           const today = r.kind === "control" ? this.control(r.id, spans(r.spans), r.selected) : spans(r.spans);
-          return line === null ? today : v_flex().gap(2).child(today).child(this.line(line.mark, t.blocked));
+          return line === null ? today : v_flex().gap(SPACE.lines).child(today).child(this.line(line.mark, t.blocked));
         }),
       );
   }
@@ -1929,7 +1916,7 @@ export default class MakibaScreen extends View {
     // the range part (and its error) stays reachable while a view is shown.
     if (!got.ok) return this.control("side-ranges", div().min_w(0).text_color(t.blocked).child(got.text), this.centre.kind === "range");
     return v_flex()
-      .gap(GAP_ITEMS)
+      .gap(SPACE.pieces)
       .children(
         got.entries.map((e) => {
           const g = s.model && Array.isArray(s.model.ranges) ? s.model.ranges.find((x) => x !== null && typeof x === "object" && x.id === e.id) : null;
@@ -1937,10 +1924,10 @@ export default class MakibaScreen extends View {
           if (line !== null && line.ok) {
             const kept = diagnostics(e.text);
             const el = this.control(`side-range:${e.id}`, this.lineLabel(line), e.selected);
-            return kept.length === 0 ? el : v_flex().gap(2).child(el).children(kept.map((x) => this.line(x, t.blocked)));
+            return kept.length === 0 ? el : v_flex().gap(SPACE.lines).child(el).children(kept.map((x) => this.line(x, t.blocked)));
           }
           const today = this.marked(rangeLook(e.status), this.control(`side-range:${e.id}`, e.text, e.selected));
-          return line === null ? today : v_flex().gap(2).child(today).child(this.line(line.mark, t.blocked));
+          return line === null ? today : v_flex().gap(SPACE.lines).child(today).child(this.line(line.mark, t.blocked));
         }),
       );
   }
@@ -1964,18 +1951,18 @@ export default class MakibaScreen extends View {
       rows.splice(at, 0, { kind: "text", left: { text: wholeOrgLabel(this.state.model), color: t.muted }, right: null });
     }
     return v_flex()
-      .gap(GAP_ITEMS)
+      .gap(SPACE.pieces)
       .children(
         rows.map((r) => {
           if (r.kind === "control") {
             // The count at the entry's right edge, as the views band draws it.
-            const label = h_flex().w_full().justify_between().gap(8).child(text(r.left)).when(r.right !== null, (el) => el.child(text(r.right)));
+            const label = h_flex().w_full().justify_between().gap(SPACE.pieces).child(text(r.left)).when(r.right !== null, (el) => el.child(text(r.right)));
             return this.control(r.id, label, r.selected);
           }
           if (r.kind === "heading") return this.heading(r.left.text);
           if (r.kind === "list") return this.issueListRow(r);
           if (r.right === null) return text(r.left);
-          return h_flex().justify_between().gap(8).child(text(r.left)).child(text(r.right));
+          return h_flex().justify_between().gap(SPACE.pieces).child(text(r.left)).child(text(r.right));
         }),
       );
   }
@@ -1986,17 +1973,17 @@ export default class MakibaScreen extends View {
   issueListRow(r) {
     const t = theme();
     const open = this.issueLists.includes(r.list.id);
-    const button = div().min_w(0).pl(12).child(h_flex().min_w(0).child(this.control(r.list.id, String(r.left.text), open)));
+    const button = div().min_w(0).pl(INDENT.entry).child(h_flex().min_w(0).child(this.control(r.list.id, String(r.left.text), open)));
     if (!open) return button;
     return v_flex()
       .min_w(0)
-      .gap(4)
+      .gap(SPACE.rows)
       .child(button)
       .children(
         r.list.entries.map((e) =>
           v_flex()
             .min_w(0)
-            .pl(28)
+            .pl(INDENT.nested)
             .child(this.line(e.text, e.unreadable ? t.blocked : t.foreground))
             .when(e.why !== null, (el) => el.child(this.line(e.why.text, e.why.unreadable ? t.blocked : t.muted))),
         ),
@@ -2014,12 +2001,12 @@ export default class MakibaScreen extends View {
     const head = s.views && s.views.ok === true && s.views.tail.length > 0 ? s.views.tail[0] : null;
     const piece = (p) => div().min_w(0).text_color(p.color).child(String(p.text));
     return v_flex()
-      .gap(4)
+      .gap(SPACE.rows)
       .when(head !== null, (el) => el.child(div().font_semibold().text_color(viewToneColor(head.tone, t)).child(String(head.text))))
       .when(v.guide !== null, (el) => el.child(piece(v.guide)))
       .child(
         h_flex()
-          .gap(4)
+          .gap(SPACE.rows)
           .flex_wrap()
           .children(v.controls.map((c) => this.control(c.id, c.label, c.selected))),
       )
@@ -2028,8 +2015,8 @@ export default class MakibaScreen extends View {
         v.lines.map((l) =>
           h_flex()
             .justify_between()
-            .gap(8)
-            .child(h_flex().min_w(0).gap(8).flex_wrap().children(l.left.map(piece)))
+            .gap(SPACE.pieces)
+            .child(h_flex().min_w(0).gap(SPACE.pieces).flex_wrap().children(l.left.map(piece)))
             .when(l.right !== null, (el) => el.child(div().flex_none().text_color(l.right.color).child(String(l.right.text)))),
         ),
       );
@@ -2043,7 +2030,7 @@ export default class MakibaScreen extends View {
     const tiles = this.state.phase === "ok" ? readTiles(this.state.model) : null;
     if (tiles !== null) return this.renderTiles(top, tiles);
     return h_flex()
-      .gap(8)
+      .gap(SPACE.pieces)
       .flex_wrap()
       .children(
         top.segments.map((seg) =>
@@ -2074,25 +2061,20 @@ export default class MakibaScreen extends View {
   renderBand(band, asks, lookWords) {
     const t = theme();
     if (!band.ok) return this.line(`Band unreadable: ${band.error}`, t.blocked);
-    return v_flex()
-      .gap(2)
-      .p(10)
-      .rounded_lg()
-      .border(1)
-      .border_color(t.blocked)
-      .bg(t.background ?? t.surface)
+    return card(v_flex(), t, t.blocked)
+      .gap(SPACE.lines)
       .child(this.marked("failed", div().font_semibold().text_color(t.blocked).child(String(band.heading))))
       .children(
         band.rows.map((r, i) => {
           const row =
             typeof asks[i] === "string"
-              ? v_flex().gap(4).child(this.marked(failureLook(r.unattended), this.line(r.text, t.blocked))).children(this.footer([this.control(`ask:${i}`, lookWords[i], false)]))
+              ? v_flex().gap(SPACE.rows).child(this.marked(failureLook(r.unattended), this.line(r.text, t.blocked))).children(this.footer([this.control(`ask:${i}`, lookWords[i], false)]))
               : this.marked(failureLook(r.unattended), this.line(r.text, t.blocked));
           const hint = restartHint(r);
           if (hint === null) return row;
           // Issue #75: the Restart control on the first binary_replaced row only.
-          if (band.rows.findIndex((x) => restartHint(x) !== null) !== i) return v_flex().gap(2).child(row).child(this.line(hint, t.muted));
-          return v_flex().gap(2).child(row).child(this.renderRestartControls(hint));
+          if (band.rows.findIndex((x) => restartHint(x) !== null) !== i) return v_flex().gap(SPACE.lines).child(row).child(this.line(hint, t.muted));
+          return v_flex().gap(SPACE.lines).child(row).child(this.renderRestartControls(hint));
         }),
       )
       .when(band.moreWords !== null, (el) => el.child(this.line(band.moreWords, t.blocked)));
@@ -2106,7 +2088,7 @@ export default class MakibaScreen extends View {
     const t = theme();
     const drawn = restartControls(this.restartState);
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
-    if (drawn.text === null) return v_flex().gap(4).child(this.line(hint, t.muted)).children(this.footer(controls));
+    if (drawn.text === null) return v_flex().gap(SPACE.rows).child(this.line(hint, t.muted)).children(this.footer(controls));
     const color = this.restartState.phase === "confirming" ? t.foreground : t.muted;
     return confirmGroups(v_flex, [[this.line(hint, t.muted), this.line(drawn.text, color)], this.confirmButtons(controls)]);
   }
@@ -2138,7 +2120,7 @@ export default class MakibaScreen extends View {
     const shown = this.sendState.shown;
     const detail = sendDetailText(shown);
     return v_flex()
-      .gap(2)
+      .gap(SPACE.lines)
       .child(this.line(sendShownText(shown, words), shown.ok ? theme().muted : theme().blocked))
       .when(detail !== null, (el) => el.child(this.line(detail, theme().muted)));
   }
@@ -2187,7 +2169,7 @@ export default class MakibaScreen extends View {
       const after = [...this.mergeActLines(c, d), ...(shown !== null && shown.id === c.id ? [this.renderMergeShownLine()] : [])];
       if (c.row !== null) return card(v_flex(), t).child(this.cardRow(c.row, { foot: [label], extra: lines, after }));
       return card(v_flex(), t)
-        .gap(4)
+        .gap(SPACE.rows)
         .when(c.heading !== null, (el) => el.child(this.marked("needs_you", div().font_semibold().child(c.heading))))
         .children(lines)
         .children(this.footer([label]))
@@ -2211,7 +2193,7 @@ export default class MakibaScreen extends View {
     return [
       ...line,
       this.line(c.plain.gate, t.foreground),
-      ...(heads.length > 0 ? [h_flex().gap(4).items_center().flex_wrap().children(heads)] : []),
+      ...(heads.length > 0 ? [h_flex().gap(SPACE.rows).items_center().flex_wrap().children(heads)] : []),
       ...warnings.lines,
       ...reason.lines,
     ];
@@ -2248,10 +2230,10 @@ export default class MakibaScreen extends View {
     if (d.kind === "line") return [this.line(d.text, t.muted)];
     const field = (f) =>
       h_flex()
-        .gap(8)
+        .gap(SPACE.pieces)
         .items_start()
         .child(div().flex_none().w(120).text_color(t.muted).child(f.label))
-        .child(v_flex().min_w(0).gap(2).children(f.values.map((v) => (typeof v === "string" ? div().min_w(0).font_family(MONO).text_color(t.foreground).child(v) : v))));
+        .child(v_flex().min_w(0).gap(SPACE.lines).children(f.values.map((v) => (typeof v === "string" ? div().min_w(0).font_family(MONO).text_color(t.foreground).child(v) : v))));
     const approval =
       d.approval === null
         ? []
@@ -2262,14 +2244,14 @@ export default class MakibaScreen extends View {
     const warnings = plain ? this.mergeFold(c, "warnings") : null;
     const said = plain
       ? [
-          field(warnings.head.length > 0 ? { label: d.warnings.label, values: [h_flex().gap(4).items_center().children(warnings.head)] } : d.warnings),
+          field(warnings.head.length > 0 ? { label: d.warnings.label, values: [h_flex().gap(SPACE.rows).items_center().children(warnings.head)] } : d.warnings),
           ...warnings.lines,
           ...((reason) => [...(reason.head.length > 0 ? [h_flex().children(reason.head)] : []), ...reason.lines])(this.mergeFold(c, "reason")),
         ]
       : [this.line(d.reason, t.muted), field(d.warnings)];
     const runs = mergeTypedWords(id, this.mergeInput.value());
     return [
-      confirmUnderRule(v_flex, t.border, 4, [
+      confirmUnderRule(v_flex, t.border, SPACE.rows, [
         [...(d.title !== null ? [this.line(d.title, t.foreground)] : []), ...d.fields.map(field), ...said],
         approval,
         [
@@ -2299,21 +2281,15 @@ export default class MakibaScreen extends View {
     const top = this.actTopLines(answers.ok ? answers.cards : []);
     if (!answers.ok) {
       const unreadable = this.line(`Answers unreadable: ${answers.error}`, t.blocked);
-      return top.length === 0 ? unreadable : v_flex().gap(6).children(top).child(unreadable);
+      return top.length === 0 ? unreadable : v_flex().gap(SPACE.cards).children(top).child(unreadable);
     }
     return v_flex()
-      .gap(6)
+      .gap(SPACE.cards)
       .children(top)
       .children(
         answers.cards.map((c) =>
-          v_flex()
-            .gap(4)
-            .p(10)
-            .rounded_lg()
-            .border(1)
-            .border_color(t.border)
-            .bg(t.background ?? t.surface)
-            .shadow_sm()
+          card(v_flex(), t)
+            .gap(SPACE.rows)
             .child(this.marked("needs_you", div().font_semibold().child(c.heading)))
             // Issue #74: a long question stands in a box of fixed height
             // that scrolls (boxes.js questionBoxed); a short one, plain.
@@ -2363,7 +2339,7 @@ export default class MakibaScreen extends View {
     const rec = drawn.recommended ? [this.line(drawn.recommended, t.foreground)] : [];
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
     // Both cards that draw this leave 4 px between their lines.
-    return [confirmUnderRule(v_flex, t.border, 4, [[this.line(drawn.text, t.foreground), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
+    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
   }
 
   // The optional note in an answer's confirmation (Issue #100): its label,
@@ -2463,7 +2439,7 @@ export default class MakibaScreen extends View {
   // words, the id field, a refused check's line, Cancel and Send approval),
   // or the line while the check or the run is out; then the last outcome
   // when it belongs to this range. `above`: the gap its parent leaves.
-  rangeActLines(id, above = 4) {
+  rangeActLines(id, above = SPACE.rows) {
     const t = theme();
     const s = this.state;
     const out = [];
@@ -2473,12 +2449,12 @@ export default class MakibaScreen extends View {
     const tone = (x) => (x === "blocked" ? t.blocked : x === "muted" ? t.muted : t.foreground);
     if (d !== null && d.kind === "line") out.push(this.line(d.text, t.muted));
     if (d !== null && d.kind === "confirm") {
-      const starts = d.wouldStart.map((w) => div().pl(12).child(this.line(w, t.muted)));
+      const starts = d.wouldStart.map((w) => div().pl(INDENT.entry).child(this.line(w, t.muted)));
       out.push(
         confirmUnderRule(v_flex, t.border, above, [
           [
             ...d.lines.map((l) => this.line(l.text, tone(l.tone))),
-            ...(d.boxed ? [v_flex().id(`range-approve-list-${id}`).gap(2).h(96).overflow_y_scrollbar().children(starts)] : starts),
+            ...(d.boxed ? [v_flex().id(`range-approve-list-${id}`).gap(SPACE.lines).h(96).overflow_y_scrollbar().children(starts)] : starts),
             ...d.after.map((l) => this.line(l.text, tone(l.tone))),
           ],
           [this.line(d.typeWords, t.foreground), this.field("field-range", this.rangeInput, this.rangeHasKeys), ...(d.note !== null ? [this.line(d.note.text, tone(d.note.tone))] : [])],
@@ -2539,13 +2515,13 @@ export default class MakibaScreen extends View {
     // Issue #96: the range rows drawn, for where the last approval's outcome stands.
     const drawnIds = listOpen ? ranges.selected.map((r) => r.id) : [...ranges.selected.map((r) => r.id), ...ranges.others.filter((o) => !o.mark).map((o) => o.id)];
     return v_flex()
-      .gap(4)
+      .gap(SPACE.rows)
       .children(this.rangeTopLines(drawnIds))
       .children([...ranges.partMarks, ...ranges.selectedMarks].map((w) => this.line(w, t.blocked)))
       .children(
         ranges.selected.map((r) => {
           return v_flex()
-            .gap(2)
+            .gap(SPACE.lines)
             .child(this.marked(rangeLook(r.status), this.line(r.text, t.foreground)))
             .child(this.line(r.project, t.muted))
             .when(this.cellBar(r.cells) !== null, (el) => el.child(this.cellBar(r.cells)))
@@ -2553,8 +2529,8 @@ export default class MakibaScreen extends View {
             // Issue #106: the open tasks, then the model's groups, folded.
             .children(this.rangeCardLines(r.card, (it, pad) => div().pl(pad).child(this.taskLine(r.id, it))))
             .children(this.rangeFooter(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
-            .children(this.talkLines("change", r.id, 2))
-            .children(this.rangeRowLines(r.id, 2));
+            .children(this.talkLines("change", r.id, SPACE.lines))
+            .children(this.rangeRowLines(r.id, SPACE.lines));
         }),
       )
       // Issue #74: more than RANGE_LIST_BOX_LINES lines stand in a box of
@@ -2562,7 +2538,7 @@ export default class MakibaScreen extends View {
       // child k, for revealCursor); a box capped by max_h alone never
       // scrolls on the host (Issue #66). Fewer lines stand with no box.
       .when(listOpen && rangeListBoxed(list), (el) =>
-        el.child(v_flex().id("range-list").gap(4).h(240).overflow_y_scrollbar().track_scroll(this.rangeListScroll).children(lines())),
+        el.child(v_flex().id("range-list").gap(SPACE.rows).h(240).overflow_y_scrollbar().track_scroll(this.rangeListScroll).children(lines())),
       )
       .when(listOpen && !rangeListBoxed(list), (el) => el.children(lines()))
       .when(!listOpen, (el) =>
@@ -2572,13 +2548,13 @@ export default class MakibaScreen extends View {
             // Issue #96: "Ask to change it" and Approve exactly this, then the act's lines.
             const change = () => (o.change ? this.control(`change:${o.id}`, o.changeWords, false) : null);
             return v_flex()
-              .gap(2)
+              .gap(SPACE.lines)
               .child(left)
-              .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted))))
-              .when(this.cellBar(o.cells) !== null, (el) => el.child(div().pl(12).child(this.cellBar(o.cells))))
+              .when(o.open !== null, (el) => el.child(div().pl(INDENT.entry).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted))))
+              .when(this.cellBar(o.cells) !== null, (el) => el.child(div().pl(INDENT.entry).child(this.cellBar(o.cells))))
               .children(o.mark ? this.footer([change()]) : this.rangeFooter(o.id, change()))
-              .when(o.change === true, (el) => el.children(this.talkLines("change", o.id, 2).map((x) => div().pl(12).child(x))))
-              .when(!o.mark, (el) => el.children(this.rangeRowLines(o.id, 2).map((x) => div().pl(12).child(x))));
+              .when(o.change === true, (el) => el.children(this.talkLines("change", o.id, SPACE.lines).map((x) => div().pl(INDENT.entry).child(x))))
+              .when(!o.mark, (el) => el.children(this.rangeRowLines(o.id, SPACE.lines).map((x) => div().pl(INDENT.entry).child(x))));
           }),
         ),
       )
@@ -2598,14 +2574,14 @@ export default class MakibaScreen extends View {
   rangeCardLines(card, entry) {
     const t = theme();
     if (!card || typeof card !== "object") return [];
-    const out = card.active.map((it) => entry(it, 12));
+    const out = card.active.map((it) => entry(it, INDENT.entry));
     for (const g of card.groups) {
       const open = this.rangeFolds.includes(g.id);
-      out.push(div().pl(12).child(h_flex().child(this.control(g.id, g.text, open))));
-      if (open) for (const it of g.items) out.push(entry(it, 28));
+      out.push(div().pl(INDENT.entry).child(h_flex().child(this.control(g.id, g.text, open))));
+      if (open) for (const it of g.items) out.push(entry(it, INDENT.nested));
     }
     // Issues in no readable group: one line each, never hidden.
-    for (const it of Array.isArray(card.loose) ? card.loose : []) out.push(entry(it, 12));
+    for (const it of Array.isArray(card.loose) ? card.loose : []) out.push(entry(it, INDENT.entry));
     for (const m of card.marks) out.push(this.line(m, t.blocked));
     return out;
   }
@@ -2629,7 +2605,7 @@ export default class MakibaScreen extends View {
     const open = this.taskOpen(rangeId, it);
     if (open.control === null && open.why.length === 0) return line;
     return v_flex()
-      .gap(2)
+      .gap(SPACE.lines)
       .child(line)
       .children(open.why.map((x) => this.line(x, t.blocked)))
       .children(this.footer([open.control]));
@@ -2647,10 +2623,10 @@ export default class MakibaScreen extends View {
     if (!ready.ok) return this.readyUnreadable(ready);
     const rows = ready.rows.map((r) => this.readyRow(r));
     return v_flex()
-      .gap(4)
+      .gap(SPACE.rows)
       .when(ready.heading !== null, (el) => el.child(this.readyHeading(ready)))
       .when(readyBoxed(ready), (el) =>
-        el.child(v_flex().id("ready-rows").gap(4).h(320).overflow_y_scrollbar().track_scroll(this.readyScroll).children(rows)),
+        el.child(v_flex().id("ready-rows").gap(SPACE.rows).h(320).overflow_y_scrollbar().track_scroll(this.readyScroll).children(rows)),
       )
       .when(!readyBoxed(ready), (el) => el.children(rows))
       .children(ready.moreWords.map((w) => this.line(w, t.muted)));
@@ -2683,11 +2659,11 @@ export default class MakibaScreen extends View {
       ] });
     }
     const today = v_flex()
-      .gap(2)
+      .gap(SPACE.lines)
       .child(this.line(r.text, t.foreground))
       .when(r.why !== null, (el) => el.child(this.line(r.why, t.muted)))
       .children(this.footer(r.control !== null ? [this.control(r.control.id, r.control.label, false)] : []));
-    return marks.length === 0 ? today : v_flex().gap(4).children(marks.map((m) => this.line(m, t.blocked))).child(today);
+    return marks.length === 0 ? today : v_flex().gap(SPACE.rows).children(marks.map((m) => this.line(m, t.blocked))).child(today);
   }
 
   // A part's rows (structure.js entryRows), read once per shown model: a
@@ -2776,14 +2752,14 @@ export default class MakibaScreen extends View {
     if (line.kind === "none") return div();
     if (line.kind === "in_terminal") {
       if (typeof line.error !== "string") return this.line(line.text, t.muted);
-      return v_flex().gap(2).child(this.line(line.text, t.muted)).child(this.line(line.error, t.blocked));
+      return v_flex().gap(SPACE.lines).child(this.line(line.text, t.muted)).child(this.line(line.error, t.blocked));
     }
     return v_flex()
       .id("panel-line")
-      .gap(4)
+      .gap(SPACE.rows)
       .child(
         h_flex()
-          .gap(4)
+          .gap(SPACE.rows)
           .children(line.controls.map((c) => this.control(c.id, c.label, c.selected))),
       )
       .when(this.panelState.error !== null, (el) => el.child(this.line(this.panelState.error, t.blocked)));
@@ -2834,11 +2810,10 @@ export default class MakibaScreen extends View {
     return card(el, t);
   }
 
-  // A needs-you count (Issue #65): the words in a round pill of
-  // the theme's accent.
+  // A needs-you count (Issue #65): the words in the filled round label.
   pill(el) {
     const t = theme();
-    return div().flex_none().px(8).rounded_full().bg(t.accent_ground).text_color(t.accent_foreground).child(el);
+    return roundLabel(div(), t, "filled").child(el);
   }
 
   // A range's Issues as a thin bar (Issue #65): one cell per
@@ -2847,15 +2822,15 @@ export default class MakibaScreen extends View {
     const t = theme();
     if (!Array.isArray(cells) || cells.length === 0) return null;
     return h_flex()
-      .gap(2)
+      .gap(SPACE.lines)
       .flex_wrap()
-      .children(cells.map((c) => div().w(4).h(14).rounded(1).bg(cellColor(c, t))));
+      .children(cells.map((c) => barCell(div(), 14, cellColor(c, t))));
   }
 
   // A line with its state's mark before it, or the line alone.
   marked(key, el) {
     const m = this.mark(key);
-    return m === null ? el : h_flex().min_w(0).gap(4).items_start().child(m).child(el);
+    return m === null ? el : h_flex().min_w(0).gap(SPACE.rows).items_start().child(m).child(el);
   }
 
   // ---- Issue #65 (widened): the reference's structure ----
@@ -2867,18 +2842,11 @@ export default class MakibaScreen extends View {
     const look = tagLook(state);
     if (look === null || typeof words !== "string") return null;
     if (look.strong) {
-      return div().flex_none().px(10).py(2).rounded_full().bg(t.accent_ground).text_color(t.accent_foreground).text_xs().font_weight(600).child(words);
+      return roundLabel(div(), t, "filled").child(words);
     }
-    return h_flex()
-      .flex_none()
-      .gap(6)
+    return roundLabel(h_flex(), t, "outlined")
+      .gap(SPACE.label)
       .items_center()
-      .px(10)
-      .py(2)
-      .rounded_full()
-      .border(1)
-      .border_color(t.border)
-      .text_xs()
       .child(div().text_color(t[look.color] ?? t.foreground).child(look.mark))
       .child(div().text_color(t.foreground).child(words));
   }
@@ -2888,9 +2856,9 @@ export default class MakibaScreen extends View {
     const t = theme();
     if (!Array.isArray(keys) || keys.length === 0) return null;
     return h_flex()
-      .gap(2)
+      .gap(SPACE.lines)
       .items_end()
-      .children(keys.map((k) => div().w(4).h(16).rounded(1).bg(k === null ? t.input ?? t.border : t[tagLook(k).color] ?? t.foreground)));
+      .children(keys.map((k) => barCell(div(), 16, k === null ? t.input ?? t.border : t[tagLook(k).color] ?? t.foreground)));
   }
 
   // A three-layer row: bold title, small monospace detail (and the bar)
@@ -2901,17 +2869,17 @@ export default class MakibaScreen extends View {
     const bar = this.bar(row.bar);
     return v_flex()
       .w_full()
-      .gap(4)
+      .gap(SPACE.rows)
       .child(
         h_flex()
           .w_full()
-          .gap(12)
+          .gap(SPACE.blocks)
           .items_center()
           .child(
             v_flex()
               .flex_1()
               .min_w(0)
-              .gap(2)
+              .gap(SPACE.lines)
               .child(div().min_w(0).font_weight(600).child(row.title))
               .when(row.detail !== null, (el) => el.child(div().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(row.detail))),
           )
@@ -2919,7 +2887,7 @@ export default class MakibaScreen extends View {
           .child(
             h_flex()
               .flex_none()
-              .gap(8)
+              .gap(SPACE.pieces)
               .items_center()
               .when(tag !== null, (el) => el.child(tag))
               .when(row.age !== null, (el) => el.child(div().font_family(MONO).text_xs().text_color(t.muted).child(row.age)))
@@ -2946,7 +2914,7 @@ export default class MakibaScreen extends View {
     ];
     return v_flex()
       .w_full()
-      .gap(4)
+      .gap(SPACE.rows)
       .children(labelRow(h_flex, div, left, one))
       .child(div().w_full().min_w(0).font_weight(600).child(row.title))
       .when(row.detail !== null, (el) => el.child(div().w_full().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(row.detail)))
@@ -2978,11 +2946,11 @@ export default class MakibaScreen extends View {
   partHead(h) {
     const t = theme();
     return h_flex()
-      .gap(8)
+      .gap(SPACE.pieces)
       .items_center()
       .child(div().text_size(15).font_weight(600).child(h.words))
       .when(h.count !== null, (el) =>
-        el.child(div().px(8).rounded_full().bg(t.hover).font_family(MONO).text_xs().text_color(t.muted).child(String(h.count))),
+        el.child(roundLabel(div(), t, "count").child(String(h.count))),
       );
   }
 
@@ -2995,12 +2963,12 @@ export default class MakibaScreen extends View {
       line.count === null
         ? null
         : look !== null && look.strong
-          ? div().flex_none().px(8).rounded_full().bg(t.accent_ground).text_color(t.accent_foreground).text_xs().font_weight(600).child(String(line.count))
+          ? roundLabel(div(), t, "filled").child(String(line.count))
           : div().flex_none().font_family(MONO).text_xs().text_color(t.muted).child(String(line.count));
     return h_flex()
       .w_full()
       .min_w(0)
-      .gap(8)
+      .gap(SPACE.pieces)
       .items_center()
       .when(look !== null && !look.strong, (el) => el.child(div().flex_none().text_color(t[look.color] ?? t.foreground).child(look.mark)))
       .child(div().flex_1().min_w(0).child(line.name))
@@ -3020,10 +2988,10 @@ export default class MakibaScreen extends View {
     const org = top.segments.find((x) => x.key === "organization");
     const updated = readUpdated(this.state.model);
     return v_flex()
-      .gap(12)
+      .gap(SPACE.blocks)
       .child(
         h_flex()
-          .gap(12)
+          .gap(SPACE.blocks)
           .items_end()
           .child(div().text_2xl().font_weight(600).child(org ? org.text : ""))
           .when(updated !== null, (el) => el.child(div().font_family(MONO).text_xs().text_color(t.muted).child(updated))),
@@ -3032,7 +3000,7 @@ export default class MakibaScreen extends View {
       // segments (top.js), with their colours.
       .child(
         h_flex()
-          .gap(12)
+          .gap(SPACE.blocks)
           .children(
             top.segments
               .filter((seg) => seg.key === "running" || seg.key === "unattended" || seg.mark)
@@ -3041,7 +3009,7 @@ export default class MakibaScreen extends View {
       )
       .child(
         h_flex()
-          .gap(GAP_CARDS)
+          .gap(SPACE.cards)
           .flex_wrap()
           .children(
             tiles.map((x) => {
@@ -3053,10 +3021,10 @@ export default class MakibaScreen extends View {
               return card(v_flex(), t)
                 .flex_auto()
                 .min_w(160)
-                .gap(4)
+                .gap(SPACE.rows)
                 .child(
                   h_flex()
-                    .gap(6)
+                    .gap(SPACE.label)
                     .items_center()
                     .when(look !== null, (el) => el.child(div().text_color(t[look.color] ?? t.foreground).child(look.mark)))
                     .child(div().font_family(MONO).text_size(16).font_weight(500).text_color(t.detail).child(x.words)),
@@ -3095,7 +3063,7 @@ export default class MakibaScreen extends View {
     const list = (part, children, today = null, todayText = null) => {
       const h = head(part);
       return v_flex()
-        .gap(12)
+        .gap(part === "answers" ? SPACE.cards : SPACE.blocks)
         .when(h !== null, (el) => el.child(h))
         .when(h !== null, (el) => el.children(diagnostics(todayText).map((x) => this.line(x, t.blocked))))
         .when(h === null && today !== null, (el) => el.child(today))
@@ -3224,7 +3192,7 @@ export default class MakibaScreen extends View {
             const e = (j >= 0 && items[j]) || { row: null, mark: null };
             if (e.row === null) {
               return div()
-                .pl(pad + 4)
+                .pl(pad + INDENT.row)
                 .child(this.taskLine(r.id, it))
                 .when(e.mark !== null, (el) => el.child(this.line(e.mark, t.blocked)));
             }
@@ -3240,10 +3208,10 @@ export default class MakibaScreen extends View {
             // one action on the label's line; an Issue of a group has none
             // and keeps its row.
             const el = Object.hasOwn(it, "key") ? this.cardRow(e.row, { one: open.control, extra }) : this.row3(e.row, null, extra);
-            return div().pl(pad + 4).child(el);
+            return div().pl(pad + INDENT.row).child(el);
           };
           return v_flex()
-            .gap(10)
+            .gap(SPACE.blocks)
             .child(
               this.cardRow(
                 got.rows[k],
@@ -3259,8 +3227,8 @@ export default class MakibaScreen extends View {
             .children(this.rangeCardLines(r.card, itemEl))
             // Issue #126: the footer row; under it (#96) the confirmation, the line while out, the outcome.
             .children(this.rangeFooter(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
-            .children(this.talkLines("change", r.id, 10))
-            .children(this.rangeRowLines(r.id, 10));
+            .children(this.talkLines("change", r.id, SPACE.blocks))
+            .children(this.rangeRowLines(r.id, SPACE.blocks));
         });
         const others = o.others.map((x) => {
           const k = x.id !== null && !x.mark ? at(x.id) : -1;
@@ -3269,15 +3237,15 @@ export default class MakibaScreen extends View {
           // Issue #96: "Ask to change it" and Approve exactly this, then the act's lines.
           const change = () => (x.change ? this.control(`change:${x.id}`, x.changeWords, false) : null);
           return v_flex()
-            .gap(2)
+            .gap(SPACE.lines)
             .child(div().w_full().min_w(0).child(pick))
-            .children(this.keptWords(got.rows[k], "other_range", m.ranges[k], diagnostics(x.text)).map((w) => div().pl(12).child(w)))
-            .children(rowTotals(m.ranges[k], got.rows[k]).map((w) => div().pl(12).child(this.line(w, t.muted))))
-            .children(diagnostics(x.text).map((d) => div().pl(12).child(this.line(d, t.blocked))))
-            .when(x.open !== null, (el) => el.child(div().pl(12).child(this.line(x.open.text, x.open.mark ? t.blocked : t.muted))))
+            .children(this.keptWords(got.rows[k], "other_range", m.ranges[k], diagnostics(x.text)).map((w) => div().pl(INDENT.entry).child(w)))
+            .children(rowTotals(m.ranges[k], got.rows[k]).map((w) => div().pl(INDENT.entry).child(this.line(w, t.muted))))
+            .children(diagnostics(x.text).map((d) => div().pl(INDENT.entry).child(this.line(d, t.blocked))))
+            .when(x.open !== null, (el) => el.child(div().pl(INDENT.entry).child(this.line(x.open.text, x.open.mark ? t.blocked : t.muted))))
             .children(this.rangeFooter(x.id, change()))
-            .children(this.talkLines("change", x.id, 2).map((w) => div().pl(12).child(w)))
-            .children(this.rangeRowLines(x.id, 2).map((w) => div().pl(12).child(w)));
+            .children(this.talkLines("change", x.id, SPACE.lines).map((w) => div().pl(INDENT.entry).child(w)))
+            .children(this.rangeRowLines(x.id, SPACE.lines).map((w) => div().pl(INDENT.entry).child(w)));
         });
         return {
           el: this.wholeOrg(
@@ -3383,14 +3351,14 @@ export default class MakibaScreen extends View {
         cx.notify();
       })
       .size_full()
-      .p(GAP_CARDS)
-      .gap(GAP_CARDS)
+      .p(SPACE.cards)
+      .gap(SPACE.cards)
       .bg(groundColor(t))
       .text_color(t.foreground)
       .when(panelOnTop !== null, (el) => el.child(panelOnTop))
       .child(
         h_flex()
-          .gap(8)
+          .gap(SPACE.pieces)
           .items_center()
           .child(div().font_semibold().child("makiba screen"))
           .child(
@@ -3411,7 +3379,7 @@ export default class MakibaScreen extends View {
               .id("body-scroll")
               .flex_1()
               .min_h_0()
-              .gap(GAP_CARDS)
+              .gap(SPACE.cards)
               .overflow_y_scroll()
               .track_scroll(this.bodyScroll)
               .child(card(v_flex(), t).child(this.renderSettings()))

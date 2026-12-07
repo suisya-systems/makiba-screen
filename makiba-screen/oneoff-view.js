@@ -4,6 +4,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { theme as hostTheme } from "herdr";
 import { screenTheme } from "./look.js";
+import { SPACE } from "./parts.js";
 
 function theme() {
   return screenTheme(hostTheme());
@@ -15,7 +16,7 @@ import { lookOf, markColor, oneOffLook } from "./look.js";
 function marked(key, el, t) {
   const look = lookOf(key);
   if (look === null) return el;
-  return h_flex().min_w(0).gap(4).child(div().flex_none().text_color(markColor(key, t)).child(look.mark)).child(el);
+  return h_flex().min_w(0).gap(SPACE.rows).child(div().flex_none().text_color(markColor(key, t)).child(look.mark)).child(el);
 }
 
 // Model text as plain text (never markdown), wrapping in the panel's width.
@@ -37,18 +38,18 @@ export function renderOneOff(oneOff) {
     return line(`one_off: ${oneOff && typeof oneOff.error === "string" ? oneOff.error : "unreadable"}`, t.blocked);
   }
   return v_flex()
-    .gap(4)
+    .gap(SPACE.rows)
     .child(div().font_family("Geist Mono").text_xs().font_weight(600).text_color(t.foreground).child(String(oneOff.heading)))
     .when(oneOff.empty !== null, (el) => el.child(line(oneOff.empty, t.muted)))
     .children(
       oneOff.rows.map((r) =>
         v_flex()
-          .gap(2)
+          .gap(SPACE.lines)
           .child(line(r.text, r.words === null ? (t[TONE_COLORS[r.tone]] ?? t.foreground) : t.foreground))
           .when(r.words !== null, (el) =>
             el.child(
               h_flex()
-                .gap(8)
+                .gap(SPACE.pieces)
                 .justify_between()
                 .child(marked(oneOffLook(r.tone), line(r.words, (t[TONE_COLORS[r.tone]] ?? t.foreground)), t))
                 .when(r.age !== null, (row) => row.child(line(r.age, t.muted))),
@@ -57,7 +58,7 @@ export function renderOneOff(oneOff) {
           .when(r.kind !== null || r.history !== null, (el) =>
             el.child(
               h_flex()
-                .gap(8)
+                .gap(SPACE.pieces)
                 .when(r.kind !== null, (row) => row.child(line(r.kind, t.muted)))
                 .when(r.history !== null, (row) => row.child(line(r.history, t.muted))),
             ),

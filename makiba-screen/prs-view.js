@@ -21,13 +21,14 @@
 // "Not opened: ..." lines in the blocked colour.
 import { NOT_IN } from "./prs.js";
 import { labelRow } from "./card-actions.js";
+import { SPACE } from "./parts.js";
 import { PR_OPEN_WORDS } from "./pr-open.js";
 
 // Issue #65: the state's mark before the words, when the screen
 // draws marks (the stand-ins of the tests do not).
 function marked(screen, look, el, h_flex) {
   const m = typeof screen.mark === "function" ? screen.mark(look) : null;
-  return m === null ? el : h_flex().min_w(0).gap(4).child(m).child(el);
+  return m === null ? el : h_flex().min_w(0).gap(SPACE.rows).child(m).child(el);
 }
 
 /**
@@ -46,14 +47,14 @@ export function renderPullRequests(screen, prs, ui) {
   const notOpened = (r) => (controls && r.open && r.open.ok === false ? r.open.why : []);
   const row = (r) =>
     v_flex()
-      .gap(2)
+      .gap(SPACE.lines)
       .children(labelRow(h_flex, div, [marked(screen, r.look, screen.line(r.words, r.blocked ? t.blocked : t.muted), h_flex)], open(r)[0] ?? null))
       .child(screen.line(r.left, t.foreground))
       .children((r.said || []).map((s) => screen.line(s, t.muted)))
       .children(r.marks.map((m) => screen.line(m, t.blocked)))
       .children(notOpened(r).map((m) => screen.line(m, t.blocked)));
   return v_flex()
-    .gap(4)
+    .gap(SPACE.rows)
     .child(
       div()
         .font_family("Geist Mono")

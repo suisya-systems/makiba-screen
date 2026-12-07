@@ -44,7 +44,9 @@
 // failures-view.js) is drawn under the organization band; its
 // act.ask_look sends as the band's does.
 // The views band (Issue #31, read in views.js, drawn by views-view.js): each
-// view's count and its failed or needs-you mark; the entries are not controls.
+// view's count and its failed or needs-you mark; the entries are not controls,
+// but the issues entry's two lines open their lists in place (Issue #107,
+// issue-lists.js): the screen's own state, it sends nothing.
 // The Task history view (Issue #70, history.js): in columns the sidebar's
 // Task history entry shows the task ids of the model; the person's press of
 // one runs the read verb `makiba screen history --task <id>` once (and once
@@ -105,7 +107,8 @@ import { PR_PARTS } from "./prs.js";
 import { renderPullRequests } from "./prs-view.js";
 import { prOpenAction, openPress, taskPage, PR_OPEN_WORDS } from "./pr-open.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
-import { viewsElement } from "./views-view.js";
+import { viewsElement as drawViews } from "./views-view.js";
+import { issueListAction } from "./issue-lists.js";
 import { PICK_START, pickReduce, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
 import { foldAction, foldToggle } from "./range-card.js";
 import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
@@ -488,6 +491,9 @@ export default class MakibaScreen extends View {
     // The groups of a range card opened in place (Issue #106, range-card.js
     // foldToggle): the screen's own state; it sends nothing.
     this.rangeFolds = [];
+    // The issues entry's lists opened in place (Issue #107, issue-lists.js):
+    // the screen's own state; it sends nothing. A Refresh keeps it.
+    this.issueLists = [];
     // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
     this.cursorAim = null;
     this.rangeListScroll = ScrollHandle.new();
@@ -569,6 +575,7 @@ export default class MakibaScreen extends View {
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
     this.pickPrev = null;
     this.centre = centreReduce(this.centre, { type: "settings_changed" });
+    this.issueLists = [];
     this.history = historyReduce(this.history, { type: "settings_changed" }).state;
     this.filter = filterReduce(this.filter, { type: "settings_changed" });
     this.dispatch({ type: "settings_changed" }, cx);
@@ -1213,6 +1220,14 @@ export default class MakibaScreen extends View {
       cx.notify();
       return;
     }
+    // A line of the issues entry (Issue #107): opens or folds its list in
+    // place; the screen's own state only, nothing is sent.
+    const list = issueListAction(id);
+    if (list !== null) {
+      this.issueLists = foldToggle(this.issueLists, list.id);
+      cx.notify();
+      return;
+    }
     const action = controlAction(id);
     if (action === null) return;
     // A pick of a range line, or "and N more ranges" (Issue #57): the
@@ -1522,6 +1537,7 @@ export default class MakibaScreen extends View {
     const renderFailures = (screen, failures, ui) => this.drawn("failures", () => drawFailures(screen, failures, ui));
     const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff));
     const renderPullRequests = (screen, prs, ui) => this.drawn("pull_requests", () => drawPullRequests(screen, prs, ui));
+    const viewsElement = (views, colours) => drawViews(views, colours, (r) => this.issueListRow(r));
     return cardStack(v_flex().gap(GAP_CARDS), t)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords), OWN_BOXES))
       .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }), OWN_BOXES)
@@ -1823,7 +1839,8 @@ export default class MakibaScreen extends View {
 
   // The sidebar's views (Issue #63, sidebar.js viewEntries): each view a
   // control with its name and count, the selected one highlighted; the
-  // heading, the marks, the issues entry's lines and Task history are text.
+  // heading and the marks are text; the issues entry's lines are buttons that
+  // open their lists (Issue #107), or text when the model sends no list.
   renderViewEntries() {
     const t = theme();
     // Issue #65: needs you as an accent pill, failed with its mark.
@@ -1848,9 +1865,33 @@ export default class MakibaScreen extends View {
             return this.control(r.id, label, r.selected);
           }
           if (r.kind === "heading") return this.heading(r.left.text);
+          if (r.kind === "list") return this.issueListRow(r);
           if (r.right === null) return text(r.left);
           return h_flex().justify_between().gap(8).child(text(r.left)).child(text(r.right));
         }),
+      );
+  }
+
+  // A line of the issues entry that opens a list (Issue #107,
+  // issue-lists.js): its button, then, while it is open, every entry of the
+  // list as text, each with the model's reason in grey under it.
+  issueListRow(r) {
+    const t = theme();
+    const open = this.issueLists.includes(r.list.id);
+    const button = div().min_w(0).pl(12).child(h_flex().min_w(0).child(this.control(r.list.id, String(r.left.text), open)));
+    if (!open) return button;
+    return v_flex()
+      .min_w(0)
+      .gap(4)
+      .child(button)
+      .children(
+        r.list.entries.map((e) =>
+          v_flex()
+            .min_w(0)
+            .pl(28)
+            .child(this.line(e.text, e.unreadable ? t.blocked : t.foreground))
+            .when(e.why !== null, (el) => el.child(this.line(e.why.text, e.why.unreadable ? t.blocked : t.muted))),
+        ),
       );
   }
 

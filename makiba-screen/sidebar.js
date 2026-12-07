@@ -157,11 +157,12 @@ export function rangeEntries(ranges, band, centre) {
  * The views entries as the sidebar draws them, from views.js readViews():
  * the heading (text), one row per view (a control for a key of VIEW_PARTS,
  * selected when the centre shows it; a text row for any other key), each
- * view's mark and extra lines (text), then the tail: the Task history entry,
+ * view's mark and extra lines (text, or a list line when the model sends the
+ * list it opens, Issue #107), then the tail: the Task history entry,
  * the control `side-history` (Issue #70), selected while the centre shows it.
  * Each text comes with its colour. An unreadable part is one marked row.
- * @returns {{kind: "heading"|"text"|"control", id?: string, left: {text: string, color: string},
- *   right: {text: string, color: string}|null, selected?: boolean}[]}
+ * @returns {{kind: "heading"|"text"|"control"|"list", id?: string, left: {text: string, color: string},
+ *   right: {text: string, color: string}|null, selected?: boolean, list?: object}[]}
  */
 export function viewEntries(views, centre, t) {
   // Issue #65: the mark's state rides on the piece, not enumerable,
@@ -193,7 +194,7 @@ export function viewEntries(views, centre, t) {
       rows.push({ kind: "text", left: c(e.name), right: c(e.count) });
     }
     if (e.mark !== null) rows.push({ kind: "text", left: c(e.mark), right: null });
-    for (const x of e.extras) rows.push({ kind: "text", left: c(x), right: null });
+    for (const x of e.extras) rows.push(x.list ? { kind: "list", left: c(x), right: null, list: x.list } : { kind: "text", left: c(x), right: null });
   }
   for (const x of views.tail) rows.push({ kind: "control", id: HISTORY_ID, left: c(x), right: null, selected: historySel });
   return rows;

@@ -25,6 +25,7 @@
 // projects_words.heading ("All repositories") as its label. No new words
 // (D2-a).
 
+import { labelledModel } from "./range-label.js";
 import { cardsView, readRanges } from "./cards.js";
 import { readFailures } from "./failures.js";
 import { readReady } from "./ready.js";
@@ -282,7 +283,8 @@ export function wholeOrgLabel(model) {
  *   merges: object, unfiltered: string[], model: object, slug: string|null}}
  */
 export function shownParts(model, { slug = null, pickId = null, pickPrev = null } = {}) {
-  const picked = pickedModel(model, pickId, pickPrev);
+  // Issue #150: a range that ended with tasks still open is told apart on its label.
+  const picked = pickedModel(labelledModel(model), pickId, pickPrev);
   const active = isSlug(slug) ? slug : null;
   const { model: shown, unfiltered } = filterModel(picked, active);
   const cards = cardsView(shown);

@@ -62,8 +62,8 @@ export function secretaryLook(state) {
   return pick(SECRETARY, state);
 }
 
-const RANGE = Object.freeze({ active: "in_progress", ended: "ended", proposed: "proposed", paused: "paused" });
-/** A range (ranges[].status). */
+const RANGE = Object.freeze({ active: "in_progress", ended: "ended", proposed: "proposed", paused: "paused", ended_open: "in_progress" });
+/** A range (ranges[].status; ended_open: ended with tasks still open, cards.js, Issue #150). */
 export function rangeLook(status) {
   return pick(RANGE, status);
 }

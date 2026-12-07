@@ -138,7 +138,7 @@ import {
   readRangeApprovals,
 } from "./range-approve.js";
 import { readWaitingRanges } from "./range-waiting.js";
-import { handMergeAction, readHandMerges } from "./hand-merges.js";
+import { handMergeAction, readHandMerges, modelLanguage } from "./hand-merges.js";
 import { mergeFoldAction, mergeFolds } from "./merge-card.js";
 import {
   MERGE_APPROVE_START,
@@ -157,6 +157,7 @@ import {
 } from "./merge-approve.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
 import { toneColor as viewToneColor } from "./views.js";
+import { ENDED_OPEN_WORDS, labelledRange } from "./range-label.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
 import { ROW_PIECES, unsaid } from "./row-words.js";
 import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint, fieldPaint } from "./look.js";
@@ -1831,7 +1832,7 @@ export default class MakibaScreen extends View {
       .children(
         got.entries.map((e) => {
           const g = s.model && Array.isArray(s.model.ranges) ? s.model.ranges.find((x) => x !== null && typeof x === "object" && x.id === e.id) : null;
-          const line = g ? readLine(g, `ranges[id ${e.id}]`) : null;
+          const line = g ? readLine(labelledRange(g, ENDED_OPEN_WORDS[modelLanguage(s.model)]), `ranges[id ${e.id}]`) : null;
           if (line !== null && line.ok) {
             const kept = diagnostics(e.text);
             const el = this.control(`side-range:${e.id}`, this.lineLabel(line), e.selected);

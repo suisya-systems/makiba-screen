@@ -158,3 +158,19 @@ column.
     Answer no, then Send no; wait two minutes and press **Refresh**: the
     "Answer failed: …" lines in the card and the foot are still there; a
     press of **Answer yes** or **Answer no** removes them.
+12. The recommended answer (Issue #99). Make a copy of the fixture with
+    three questions, recommended yes, no and neither, from the top of the
+    repository:
+    `python3 -c "import json,sys;d=json.load(open(sys.argv[1]));e=d['model']['answers']['entries'];b=e[0];e[:]=[{**b,'id':i,'question':f'Recommended {r}?','recommended_answer':r,'lines':{a:f'makiba answer {i} {a}' for a in ('yes','no')}} for i,r in ((307,'yes'),(308,'no'),(309,None))];json.dump(d,open(sys.argv[2],'w'))" tests/fixtures/model-interface-2-answers-ranges.json /abs/path/answers-recommended.json`,
+    and point `stand-in-answer`'s `cat` line at that copy. Press Refresh,
+    in one column, then in three columns, in a light and a dark theme. All
+    three cards have **Discuss it first**, **Answer yes** and **Answer no**
+    in that order. On "Recommended yes?" only **Answer yes** is filled, on
+    "Recommended no?" only **Answer no**, and on "Recommended None?" none.
+13. With the same copy, click **Answer no** on "Recommended yes?": the
+    confirmation reads "Answer entry 307: no", right under it "Recommended:
+    yes", and **Send no** is the card's only filled button; the other cards
+    look as before. Press **Enter** (the keys are on **Cancel**): the
+    confirmation closes, nothing ran and **Answer yes** is filled again.
+    Click **Answer yes** on "Recommended None?": no "Recommended:" line in
+    its confirmation; click **Cancel**.

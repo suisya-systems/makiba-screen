@@ -44,7 +44,9 @@
 // failures-view.js) is drawn under the organization band; its
 // act.ask_look sends as the band's does.
 // The views band (Issue #31, read in views.js, drawn by views-view.js): each
-// view's count and its failed or needs-you mark; the entries are not controls.
+// view's count and its failed or needs-you mark; the entries are not controls,
+// but the issues entry's two lines open their lists in place (Issue #107,
+// issue-lists.js): the screen's own state, it sends nothing.
 // The Task history view (Issue #70, history.js): in columns the sidebar's
 // Task history entry shows the task ids of the model; the person's press of
 // one runs the read verb `makiba screen history --task <id>` once (and once
@@ -109,7 +111,8 @@ import { PR_PARTS } from "./prs.js";
 import { renderPullRequests } from "./prs-view.js";
 import { prOpenAction, openPress, taskPage, PR_OPEN_WORDS } from "./pr-open.js";
 import { VIEWS_PARTS, readViews } from "./views.js";
-import { viewsElement } from "./views-view.js";
+import { viewsElement as drawViews } from "./views-view.js";
+import { issueListAction } from "./issue-lists.js";
 import { PICK_START, pickReduce, rangeList, rangeListRowAt, shownSelected, pickAim, drawCursor } from "./range-pick.js";
 import { foldAction, foldToggle } from "./range-card.js";
 import { layoutMode, layoutRegions, partShown, BUILD_ORDER, SIDEBAR_PX, WATCH_PX } from "./layout.js";
@@ -124,7 +127,7 @@ import {
   RESTART_START,
 } from "./restart.js";
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote, NOTE_WORDS } from "./answer-note.js";
-import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerOffer, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
+import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import {
   RANGE_APPROVE_START,
   createRangeApprover,
@@ -140,6 +143,7 @@ import {
 } from "./range-approve.js";
 import { readWaitingRanges } from "./range-waiting.js";
 import { handMergeAction, modelLanguage, readHandMerges } from "./hand-merges.js";
+import { mergeFoldAction, mergeFolds } from "./merge-card.js";
 import {
   MERGE_APPROVE_START,
   createMergeApprover,
@@ -506,6 +510,9 @@ export default class MakibaScreen extends View {
     // The groups of a range card opened in place (Issue #106, range-card.js
     // foldToggle): the screen's own state; it sends nothing.
     this.rangeFolds = [];
+    // The issues entry's lists opened in place (Issue #107, issue-lists.js):
+    // the screen's own state; it sends nothing. A Refresh keeps it.
+    this.issueLists = [];
     // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
     this.cursorAim = null;
     this.rangeListScroll = ScrollHandle.new();
@@ -588,6 +595,7 @@ export default class MakibaScreen extends View {
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
     this.pickPrev = null;
     this.centre = centreReduce(this.centre, { type: "settings_changed" });
+    this.issueLists = [];
     this.history = historyReduce(this.history, { type: "settings_changed" }).state;
     this.filter = filterReduce(this.filter, { type: "settings_changed" });
     this.dispatch({ type: "settings_changed" }, cx);
@@ -1235,9 +1243,18 @@ export default class MakibaScreen extends View {
     }
     // A group of the range card (Issue #106): opens or folds its Issues in
     // place; the screen's own state only, nothing is sent.
-    const fold = foldAction(id);
+    // So does a merge card's fold (Issue #123).
+    const fold = foldAction(id) ?? mergeFoldAction(id);
     if (fold !== null) {
       this.rangeFolds = foldToggle(this.rangeFolds, fold.id);
+      cx.notify();
+      return;
+    }
+    // A line of the issues entry (Issue #107): opens or folds its list in
+    // place; the screen's own state only, nothing is sent.
+    const list = issueListAction(id);
+    if (list !== null) {
+      this.issueLists = foldToggle(this.issueLists, list.id);
       cx.notify();
       return;
     }
@@ -1463,8 +1480,9 @@ export default class MakibaScreen extends View {
     // A sidebar entry (#63) wraps too, in the sidebar's narrow column.
     const wrap = id.startsWith("pick:") || id.startsWith("side-");
     // Issue #126: a card's actions are outlined, its one primary act solid
-    // (look.js controlLook).
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, controlLook(id));
+    // (look.js controlLook); an answer card's is its recommended answer
+    // (Issue #99, acts.js answerCardLook).
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, answerCardLook(id, this.state.acts) ?? controlLook(id));
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's
@@ -1623,6 +1641,7 @@ export default class MakibaScreen extends View {
     const renderFailures = (screen, failures, ui) => this.drawn("failures", () => drawFailures(screen, failures, ui));
     const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff));
     const renderPullRequests = (screen, prs, ui) => this.drawn("pull_requests", () => drawPullRequests(screen, prs, ui));
+    const viewsElement = (views, colours) => drawViews(views, colours, (r) => this.issueListRow(r));
     return cardStack(v_flex().gap(GAP_CARDS), t)
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords), OWN_BOXES))
       .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }), OWN_BOXES)
@@ -1924,7 +1943,8 @@ export default class MakibaScreen extends View {
 
   // The sidebar's views (Issue #63, sidebar.js viewEntries): each view a
   // control with its name and count, the selected one highlighted; the
-  // heading, the marks, the issues entry's lines and Task history are text.
+  // heading and the marks are text; the issues entry's lines are buttons that
+  // open their lists (Issue #107), or text when the model sends no list.
   renderViewEntries() {
     const t = theme();
     // Issue #65: needs you as an accent pill, failed with its mark.
@@ -1949,9 +1969,33 @@ export default class MakibaScreen extends View {
             return this.control(r.id, label, r.selected);
           }
           if (r.kind === "heading") return this.heading(r.left.text);
+          if (r.kind === "list") return this.issueListRow(r);
           if (r.right === null) return text(r.left);
           return h_flex().justify_between().gap(8).child(text(r.left)).child(text(r.right));
         }),
+      );
+  }
+
+  // A line of the issues entry that opens a list (Issue #107,
+  // issue-lists.js): its button, then, while it is open, every entry of the
+  // list as text, each with the model's reason in grey under it.
+  issueListRow(r) {
+    const t = theme();
+    const open = this.issueLists.includes(r.list.id);
+    const button = div().min_w(0).pl(12).child(h_flex().min_w(0).child(this.control(r.list.id, String(r.left.text), open)));
+    if (!open) return button;
+    return v_flex()
+      .min_w(0)
+      .gap(4)
+      .child(button)
+      .children(
+        r.list.entries.map((e) =>
+          v_flex()
+            .min_w(0)
+            .pl(28)
+            .child(this.line(e.text, e.unreadable ? t.blocked : t.foreground))
+            .when(e.why !== null, (el) => el.child(this.line(e.why.text, e.why.unreadable ? t.blocked : t.muted))),
+        ),
       );
   }
 
@@ -2132,13 +2176,11 @@ export default class MakibaScreen extends View {
       const label = d !== null && d.kind === "button" ? this.control(d.control.id, d.control.words, false) : quiet;
       const lines = [
         ...(c.rowMark !== null ? [this.line(c.rowMark, t.blocked)] : []),
-        ...(c.line !== null ? [this.line(c.line, t.foreground)] : []),
-        ...(c.reason !== null ? [this.line(c.reason, t.muted)] : []),
-        ...c.warnings.map((w) => this.line(w, t.blocked)),
+        ...this.mergeSaid(c, d),
         ...c.marks.map((x) => this.line(x, t.blocked)),
         ...act.marks.map((x) => this.line(x, t.blocked)),
       ];
-      const after = [...this.mergeActLines(c.id, d), ...(shown !== null && shown.id === c.id ? [this.renderMergeShownLine()] : [])];
+      const after = [...this.mergeActLines(c, d), ...(shown !== null && shown.id === c.id ? [this.renderMergeShownLine()] : [])];
       if (c.row !== null) return card(v_flex(), t).child(this.cardRow(c.row, { foot: [label], extra: lines, after }));
       return card(v_flex(), t)
         .gap(4)
@@ -2150,6 +2192,44 @@ export default class MakibaScreen extends View {
     return [...top, ...cards];
   }
 
+  // What a merge card says under its first lines. With the model's card words
+  // (Issue #123, c.plain): OWNER/NAME#N · method, the gate line, and the two
+  // folds; nothing while its confirmation is open, which says the same.
+  // Without them: the gate's reason and each warning.
+  mergeSaid(c, d) {
+    const t = theme();
+    const line = c.line !== null ? [this.line(c.line, t.foreground)] : [];
+    if (c.plain === undefined) return [...line, ...(c.reason !== null ? [this.line(c.reason, t.muted)] : []), ...c.warnings.map((w) => this.line(w, t.blocked))];
+    if (d !== null && d.kind === "confirm") return [];
+    const warnings = this.mergeFold(c, "warnings");
+    const reason = this.mergeFold(c, "reason");
+    const heads = [...warnings.head, ...reason.head];
+    return [
+      ...line,
+      this.line(c.plain.gate, t.foreground),
+      ...(heads.length > 0 ? [h_flex().gap(4).items_center().flex_wrap().children(heads)] : []),
+      ...warnings.lines,
+      ...reason.lines,
+    ];
+  }
+
+  // One fold of a merge card (Issue #123): the warnings, after the mark of
+  // what needs a look, or the gate's full text. `head`: its control, and
+  // nothing when there is nothing to open; `lines`: what it opens, while it
+  // is open. A press changes only what the screen shows (rangeFolds).
+  mergeFold(c, name) {
+    const t = theme();
+    const texts = name === "warnings" ? c.warnings : c.reason !== null ? [c.reason] : [];
+    if (texts.length === 0) return { head: [], lines: [] };
+    const id = mergeFolds(c.id)[name];
+    const open = this.rangeFolds.includes(id);
+    const control = this.control(id, c.plain[name], open);
+    return {
+      head: name === "warnings" ? [this.mark("unattended"), control] : [control],
+      lines: open ? texts.map((x) => this.line(x, name === "warnings" ? t.blocked : t.muted)) : [],
+    };
+  }
+
   // What stands in a merge card for the act (Issue #103, merge-approve.js
   // mergeApproveDraw): the line while the check or the run is out, or the
   // confirmation (its first line, the pull request, the full head, the
@@ -2157,8 +2237,9 @@ export default class MakibaScreen extends View {
   // in a box that scrolls when long, the type words, the id field, the line
   // it runs while the field holds exactly the id (Issue #136), a refused
   // check's line, Cancel and Send approval).
-  mergeActLines(id, d) {
+  mergeActLines(c, d) {
     const t = theme();
+    const id = c.id;
     if (d === null || d.kind === "button") return [];
     if (d.kind === "line") return [this.line(d.text, t.muted)];
     const field = (f) =>
@@ -2166,15 +2247,26 @@ export default class MakibaScreen extends View {
         .gap(8)
         .items_start()
         .child(div().flex_none().w(120).text_color(t.muted).child(f.label))
-        .child(v_flex().min_w(0).gap(2).children(f.values.map((v) => div().min_w(0).font_family(MONO).text_color(t.foreground).child(v))));
+        .child(v_flex().min_w(0).gap(2).children(f.values.map((v) => (typeof v === "string" ? div().min_w(0).font_family(MONO).text_color(t.foreground).child(v) : v))));
     const approval =
       d.approval === null
         ? []
         : [questionBoxed(d.approval) ? div().id(`merge-approval-${id}`).h(96).overflow_y_scrollbar().child(this.line(d.approval, t.foreground)) : this.line(d.approval, t.foreground)];
+    // Issue #123: with the model's card words, the reason and the warnings
+    // are the card's folds here, each once; else in full, as before.
+    const plain = d.card !== undefined && c.plain !== undefined;
+    const warnings = plain ? this.mergeFold(c, "warnings") : null;
+    const said = plain
+      ? [
+          field(warnings.head.length > 0 ? { label: d.warnings.label, values: [h_flex().gap(4).items_center().children(warnings.head)] } : d.warnings),
+          ...warnings.lines,
+          ...((reason) => [...(reason.head.length > 0 ? [h_flex().children(reason.head)] : []), ...reason.lines])(this.mergeFold(c, "reason")),
+        ]
+      : [this.line(d.reason, t.muted), field(d.warnings)];
     const runs = mergeTypedWords(id, this.mergeInput.value());
     return [
       confirmUnderRule(v_flex, t.border, 4, [
-        [this.line(d.title, t.foreground), ...d.fields.map(field), this.line(d.reason, t.muted), field(d.warnings)],
+        [...(d.title !== null ? [this.line(d.title, t.foreground)] : []), ...d.fields.map(field), ...said],
         approval,
         [
           this.line(d.typeWords, t.foreground),
@@ -2239,7 +2331,7 @@ export default class MakibaScreen extends View {
     // Issue #96: no Answer button while a range check or approval is out.
     // Issue #103: nor while a merge check or approval is out.
     const offered = s.phase === "ok" && !rangeApproveBusy(this.rangeState) && !mergeApproveBusy(this.mergeState) ? answerOffer(s.acts, id) : null;
-    return actControls(this.actState, id, offered);
+    return actControls(this.actState, id, offered, answerRecommended(s.acts, id));
   }
 
   // An answer card's footer row (Issue #126): "Discuss it first", then
@@ -2251,7 +2343,7 @@ export default class MakibaScreen extends View {
   }
 
   // Under an answer card's footer row: the confirmation (its line, the
-  // question, the note, Cancel first, then Send) or the line while the run is out;
+  // recommended answer, the question, the note, Cancel first, then Send) or the line while the run is out;
   // then the last answer's outcome when it was this entry's.
   actLines(id, question) {
     const t = theme();
@@ -2263,9 +2355,11 @@ export default class MakibaScreen extends View {
       typeof question === "string"
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
         : [];
+    // Issue #99: which answer the secretary recommends.
+    const rec = drawn.recommended ? [this.line(drawn.recommended, t.foreground)] : [];
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
     // Both cards that draw this leave 4 px between their lines.
-    return [confirmUnderRule(v_flex, t.border, 4, [[this.line(drawn.text, t.foreground), ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
+    return [confirmUnderRule(v_flex, t.border, 4, [[this.line(drawn.text, t.foreground), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
   }
 
   // The optional note in an answer's confirmation (Issue #100): its label,

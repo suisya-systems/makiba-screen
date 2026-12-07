@@ -12,7 +12,9 @@ view, the read of a task you press: history.md).
    words (for example "Approved work #88 · in progress · 4 of 5 tasks
    started"; in Japanese "まとめて任せた仕事 #88 · 進行中 · ..."), then the
    views ("Views", and Failures, Issues to start, One-off tasks and Pull
-   requests as buttons, each with its count), then "Task history" as a
+   requests as buttons, each with its count, and under Issues to start its
+   two lines as buttons that open their lists, issue-lists.md), then "Task
+   history" as a
    button with no count (its view is in history.md), then the program,
    prefix and machine fields. The range that the
    middle column shows as selected has its button highlighted; no other
@@ -49,4 +51,5 @@ view, the read of a task you press: history.md).
    stays on that entry.
 9. Below 1024 px the screen is as before this change: the views and
    projects are plain text at the bottom of the one column, every part is
-   stacked, and nothing in them is a button.
+   stacked, and nothing in them is a button but the two lines under
+   "Issues to start" (issue-lists.md).

@@ -14,8 +14,11 @@
 // "not readable: merges[i].f"); the card is never dropped. A field the
 // producer may send as null (repo, pr, method, reason, approve) draws
 // nothing. An older makiba that sends no `merges` draws no card.
+// An entry with `card` (Issue #123, merge-card.js) has its words in `plain`:
+// its first line says what is asked, in the place of the row's title.
 import { readRow } from "./structure.js";
 import { unsaid } from "./row-words.js";
+import { mergeAskLine, readMergeCard } from "./merge-card.js";
 
 /** The model part this module draws. */
 export const MERGES_PARTS = Object.freeze(["merges"]);
@@ -76,7 +79,7 @@ function approveWords(e, at, marks) {
   return a.words;
 }
 
-function readCard(e, i) {
+function readCard(e, i, list) {
   const at = `merges[${i}]`;
   if (!isPlainObject(e)) {
     return { id: null, project: null, row: null, rowMark: null, heading: null, ref: null, line: null, reason: null, warnings: [], approve: null, marks: [notReadable(at)] };
@@ -104,17 +107,23 @@ function readCard(e, i) {
   const approve = approveWords(e, at, marks);
   const ref = repo !== null && pr !== null ? `${repo}#${pr}` : null;
   const r = readRow(e, at);
-  const row = r !== null && r.ok ? r : null;
+  const got = r !== null && r.ok ? r : null;
+  const { card: plain, marks: cardMarks } = readMergeCard(list, i);
+  marks.push(...cardMarks);
+  const asked = plain === null ? null : mergeAskLine(plain);
+  const row = got !== null && asked !== null ? { ...got, title: asked } : got;
   const rowMark = r !== null && !r.ok ? r.mark : null;
   // Today's line: OWNER/NAME#N · method; under a row, only what the row does not say.
-  const pieces = [ref, method];
+  // Under #123's first line, the model's own row title is one of those words.
+  const said = got !== null && plain !== null && got.title !== plain.title ? [got.title] : [];
+  const pieces = [...new Set([...said, ref, method])];
   const line = row !== null ? unsaid(row, pieces) : pieces.filter((p) => p !== null).join(" · ") || null;
   // The heading where no row is drawn: the pull request, else the entry's number.
-  const heading = ref ?? (id !== null ? `#${id}` : null);
+  const heading = asked ?? ref ?? (id !== null ? `#${id}` : null);
   // The project the filter reads (project-filter.js, rule K keeps a card
   // whose project cannot be read): a missing or unreadable one is a mark.
   const project = textOrNull(e, "project", at, marks);
-  return { id, project, row, rowMark, heading, ref, line, reason, warnings, approve, marks };
+  return { id, project, row, rowMark, heading, ref, line, reason, warnings, approve, marks, ...(plain === null ? {} : { plain }) };
 }
 
 /**
@@ -125,5 +134,5 @@ function readCard(e, i) {
 export function readMerges(model) {
   if (!own(model, "merges")) return { ok: true, cards: [] };
   if (!Array.isArray(model.merges)) return { ok: false, error: notReadable("merges") };
-  return { ok: true, cards: model.merges.map(readCard) };
+  return { ok: true, cards: model.merges.map((e, i) => readCard(e, i, model.merges)) };
 }

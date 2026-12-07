@@ -36,6 +36,8 @@ export const ACT_WORDS = Object.freeze({
   // The success, in words from what the screen sent, never makiba's stdout (#118).
   ok: (id, answer) => `Answered entry ${id}: ${answer}.`,
   failed: "Answer failed: ",
+  // The secretary's recommended answer, in the confirmation (#99).
+  recommended: Object.freeze({ yes: "Recommended: yes", no: "Recommended: no" }),
 });
 
 /** "Answer entry <id>: yes|no", the confirmation's line. */
@@ -71,7 +73,10 @@ export function answerLine(id, answer) {
  * Which answers each entry of the model offers (model.answers.entries): an
  * answer is offered only when the entry's id is a number and its line is
  * exactly `makiba answer <id> <answer>`. An unreadable entry offers nothing.
- * @returns {{id: number, yes: boolean, no: boolean}[]}
+ * With it, the answer the secretary recommends (recommended_answer), null
+ * when it is neither "yes" nor "no" (#99): it marks a button, and never
+ * decides what is offered or sent.
+ * @returns {{id: number, yes: boolean, no: boolean, recommended: "yes"|"no"|null}[]}
  */
 export function readAnswerActs(model) {
   const a = isPlainObject(model) ? model.answers : undefined;
@@ -81,7 +86,7 @@ export function readAnswerActs(model) {
     if (!isPlainObject(e) || !isEntryId(e.id)) continue;
     if (out.some((x) => x.id === e.id)) continue;
     const lines = isPlainObject(e.lines) ? e.lines : {};
-    out.push({ id: e.id, yes: lines.yes === answerLine(e.id, "yes"), no: lines.no === answerLine(e.id, "no") });
+    out.push({ id: e.id, yes: lines.yes === answerLine(e.id, "yes"), no: lines.no === answerLine(e.id, "no"), recommended: isAnswer(e.recommended_answer) ? e.recommended_answer : null });
   }
   return out;
 }
@@ -103,6 +108,24 @@ export function answerOffer(acts, id) {
   if (!Array.isArray(acts)) return null;
   const o = acts.find((x) => isPlainObject(x) && x.id === id);
   return o ? { yes: o.yes === true, no: o.no === true } : null;
+}
+
+/** The answer the model recommends for one entry, or null (#99). */
+export function answerRecommended(acts, id) {
+  if (!Array.isArray(acts)) return null;
+  const o = acts.find((x) => isPlainObject(x) && x.id === id);
+  return o && isAnswer(o.recommended) ? o.recommended : null;
+}
+
+/**
+ * The look of an answer card's control: "solid" for the recommended
+ * answer's button (#99), so the card's one filled button is the act the
+ * secretary recommends; null for every other control, whose look is look.js
+ * controlLook's.
+ */
+export function answerCardLook(id, acts) {
+  const a = actAction(id);
+  return a !== null && a.type === "press" && answerRecommended(acts, a.id) === a.answer ? "solid" : null;
 }
 
 /** Whether args is exactly ["answer", "<id>", "yes"|"no"]: the only vector the screen runs here. */
@@ -288,13 +311,16 @@ export function actReduce(state, event) {
  * @param {object} state the act memory
  * @param {number} id the card's entry id
  * @param {{yes: boolean, no: boolean}|null} offer answerOffer's
- * @returns {{text: string|null, controls: {id: string, words: string}[]}}
+ * @param {"yes"|"no"|null} recommended answerRecommended's (#99): the
+ *   confirmation says it
+ * @returns {{text: string|null, recommended?: string|null, controls: {id: string, words: string}[]}}
  */
-export function actControls(state, id, offer) {
+export function actControls(state, id, offer, recommended = null) {
   const s = state && typeof state === "object" ? state : ACT_START;
   if (s.phase === "confirming" && s.id === id) {
     return {
       text: confirmText(id, s.answer),
+      recommended: isAnswer(recommended) ? ACT_WORDS.recommended[recommended] : null,
       controls: [
         { id: "act-cancel", words: ACT_WORDS.cancel },
         { id: "act-yes", words: ACT_WORDS.send[s.answer] },

@@ -31,7 +31,11 @@ real `makiba`.
 1. The field looks like a field. Click **Answer yes**. Under "Note
    (optional)" is an empty box as wide as the confirmation's text: a grey
    border on all four sides, slightly rounded corners, and inside it a
-   slightly different ground from the card's. Click at the box's right end:
+   slightly different ground from the card's. Nothing touches: there is a
+   small space between "Note (optional)" and the box, a wider one, about the
+   same each time, above and below the dividing line, above "Note
+   (optional)" and between the box and the buttons, and **Cancel** and
+   **Send yes** stand clearly apart. Click at the box's right end:
    its border turns bold, in the text's colour (near-black in a light theme,
    near-white in a dark one), and the text cursor blinks at the left. Type
    `a`: it stands inside the box, not touching the border. Press **Tab**:

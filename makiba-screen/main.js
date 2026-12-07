@@ -156,6 +156,7 @@ import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
 import { ROW_PIECES, unsaid } from "./row-words.js";
 import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint, fieldPaint } from "./look.js";
+import { CONFIRM_SPACE, confirmUnderRule } from "./confirm-space.js";
 import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
 import {
   FILTER_START,
@@ -2156,14 +2157,15 @@ export default class MakibaScreen extends View {
     const offered = s.phase === "ok" && !rangeApproveBusy(this.rangeState) && !mergeApproveBusy(this.mergeState) ? answerOffer(s.acts, id) : null;
     const drawn = actControls(this.actState, id, offered);
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
-    const buttons = controls.length > 0 ? [h_flex().gap(4).items_center().flex_wrap().children(controls)] : [];
+    const buttons = controls.length > 0 ? [h_flex().gap(drawn.text === null ? 4 : CONFIRM_SPACE.buttons).items_center().flex_wrap().children(controls)] : [];
     if (drawn.text === null) return buttons;
     if (this.actState.phase !== "confirming") return [this.line(drawn.text, t.muted)];
     const q =
       typeof question === "string"
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
         : [];
-    return [v_flex().gap(2).pt(6).border_t(1).border_color(t.border).child(this.line(drawn.text, t.foreground)).children(q).children(this.noteLines()).children(buttons)];
+    // Both cards that draw this leave 4 px between their lines.
+    return [confirmUnderRule(v_flex, t.border, 4, [[this.line(drawn.text, t.foreground), ...q], this.noteLines(), buttons])];
   }
 
   // The optional note in an answer's confirmation (Issue #100): its label,

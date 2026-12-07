@@ -192,7 +192,7 @@ export function readRangeApprovals(model) {
         read: c.read_id,
         mode: c.mode,
         readAt: p.read_at,
-        wouldStart: Object.freeze(p.would_start.map((w) => Object.freeze({ ref: w.ref, title: w.title, detail: w.detail, ...(Object.hasOwn(w, "original") ? { original: w.original, summary: w.summary } : {}) }))),
+        wouldStart: Object.freeze(p.would_start.map((w) => Object.freeze({ ref: w.ref, title: w.title, detail: w.detail, ...(Object.hasOwn(w, "original") ? { original: w.original } : {}), ...(Object.hasOwn(w, "summary") ? { summary: w.summary } : {}) }))),
         notNow: p.not_now.length,
         replaces: p.replaces,
       }),
@@ -236,7 +236,8 @@ export function sameOffer(a, b) {
   if (a.id !== b.id || a.read !== b.read || a.mode !== b.mode || a.readAt !== b.readAt) return false;
   if (a.typeWords !== b.typeWords || a.words !== b.words || a.notNow !== b.notNow || a.replaces !== b.replaces) return false;
   if (a.wouldStart.length !== b.wouldStart.length) return false;
-  return a.wouldStart.every((w, i) => w.ref === b.wouldStart[i].ref && w.title === b.wouldStart[i].title && w.detail === b.wouldStart[i].detail);
+  // Issue #167: `original` and `summary` are shown too, in each Issue's fold.
+  return a.wouldStart.every((w, i) => ["ref", "title", "detail", "original", "summary"].every((k) => w[k] === b.wouldStart[i][k]));
 }
 
 /** The line `makiba screen confirm` must give for a snapshot. */

@@ -16,8 +16,8 @@ wider, so zoom also moves the screen between the layouts.
 2. Widened to about 1440 px, the screen shows, across its whole width,
    the header (makiba screen, Refresh), the top line, and the band of the
    whole organization when there is a fault. Under them stand three
-   columns: on the left a narrow column (about 248 px) with the projects
-   ("All repositories" and one entry per project), the views (each name
+   columns: on the left a narrow column (about 248 px) with the project
+   dropdown (project-menu.md), the views (each name
    with its count on the right) and, at its foot, the program, prefix and
    machine fields; on the right a column of about 360 px with the failures
    band and, under it, the ready part with its "Ask to start" buttons; in

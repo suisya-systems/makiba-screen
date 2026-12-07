@@ -60,7 +60,7 @@ read). Check 6 uses the real `makiba` program.
 4. Widen the window to three columns: the four cards are in the centre
    column, right under the answer card, in the same order, with the same
    lines.
-5. In three columns, press the project entry "loom-3" in the left column:
+5. In three columns, choose "loom-3" in the left column's project dropdown:
    the cards of 512, 514 and 515 stay (515 names no project, so it is kept
    under every filter); the card "example-org/loom-2#1219" is gone. Press
    "loom-2": 513 and 515 stay. Press "All repositories": all four are back.

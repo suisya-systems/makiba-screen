@@ -1,19 +1,20 @@
 # Project filter
 
-The left column's project entries filter the screen to one repository
-(Issue #69), with the real `makiba` program. Make the screen about 1440 px
-wide first, as layout.md says. Nothing in this part sends anything or runs
-a makiba verb other than the Refresh you press. Since this change the
-projects at the top of the left column are buttons, not text as
-sidebar.md, check 1 still says.
+The project entries filter the screen to one repository (Issue #69), with
+the real `makiba` program. Make the screen about 1440 px wide first, as
+layout.md says. Since Issue #108 the entries are in the list of the project
+dropdown (project-menu.md): open it before each press of a project or of
+"All repositories" below. Nothing in this part sends anything or runs a
+makiba verb other than the Refresh you press.
 
-1. The left column starts with "All repositories" (in Japanese
-   "すべてのリポジトリ") and one button per project, each with the
-   project's name and its repository (or the words for a project with no
-   repository). "All repositories" is highlighted; nothing is filtered:
-   the screen shows what it showed before this change.
-2. Press the button of a project that has ranges and pull requests: its
-   button is highlighted and "All repositories" is not. On top of the
+1. The left column starts with the dropdown, reading "All repositories" (in
+   Japanese "すべてのリポジトリ"). Its list has "All repositories" and one
+   button per project, each with the project's name and its repository (or
+   the words for a project with no repository). "All repositories" is
+   highlighted; nothing is filtered.
+2. Press the button of a project that has ranges and pull requests: the
+   dropdown reads its name, and in the list its button is highlighted and
+   "All repositories" is not. On top of the
    middle column a line in the accent colour shows that project's name and
    repository. The range entries in the left column and the range part in
    the middle column show only that project's ranges, all of them, with no
@@ -40,10 +41,9 @@ sidebar.md, check 1 still says.
 6. Press "All repositories": everything is shown again as in check 1.
 7. Filter to a project again, then press Refresh: the same project stays
    filtered after the read. Change the program field: the screen asks for
-   a Refresh; after it, "All repositories" is highlighted again.
+   a Refresh; after it, the dropdown reads "All
+   repositories" again.
 8. Filter to a project, then make the window narrower than 1024 px: the
-   one column shows every part unfiltered, with the projects as text at
-   the bottom. Make it wide again: the same project is filtered again.
-9. Keyboard: Tab reaches "All repositories" and each project button among
-   the left column's entries; Enter on one filters as a press does, and
-   the bold border stays on that entry.
+   one column shows the same project's parts (project-menu.md, check 13).
+   Make it wide again: the same project is filtered.
+9. Keyboard: the dropdown's keys are project-menu.md, checks 6 to 9.

@@ -1,12 +1,12 @@
-// The project filter (Issue #69): the sidebar's project entries filter the
-// screen to one repository.
+// The project filter (Issue #69): the project entries filter the screen to
+// one repository.
 //
 // Plain JavaScript with no herdr-app import, so it runs under node (see
-// tests/project-filter.test.js). In the column layouts (layout.js, 1024 px
-// and wider) the sidebar's "All repositories" and each readable project row
-// are controls; a press sets the filter, the screen's own state: it sends
-// nothing and runs no verb. The one column (below 1024 px) draws everything
-// unfiltered; the filter is kept for when the screen is wide again.
+// tests/project-filter.test.js). "All repositories" and each readable
+// project row are controls of the project dropdown (Issue #108,
+// project-menu.js); a press sets the filter, the screen's own state: it
+// sends nothing and runs no verb. The filter holds at every width (before
+// #108 the one column, below 1024 px, drew everything unfiltered).
 //
 // The filter acts on a copy of the model (filterModel), and every existing
 // reader reads the copy (shownParts), so the drawing and every press read
@@ -106,9 +106,8 @@ export function projectSlugAt(projects, n) {
   return e && !e.unreadable && isSlug(e.slug) ? e.slug : null;
 }
 
-/** The slug the parts are filtered by: the filter's in the column layouts, none in the one column. */
-export function activeSlug(filter, mode) {
-  if (mode !== "two" && mode !== "three") return null;
+/** The slug the parts are filtered by, at every width: the filter's, or none. */
+export function activeSlug(filter) {
   return isPlainObject(filter) && isSlug(filter.slug) ? filter.slug : null;
 }
 

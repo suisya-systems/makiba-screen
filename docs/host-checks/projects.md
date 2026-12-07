@@ -1,6 +1,7 @@
 # Projects part
 
-The projects part.
+The projects part: the entries of the project dropdown's list
+(project-menu.md).
 
 1. With the real `makiba` rebuilt at or after makiba #1192 (3e1262d), the
    projects part starts with the model's heading ("All repositories", or

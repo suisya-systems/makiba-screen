@@ -159,13 +159,17 @@ types keys.
     an older makiba does not send, and the rows the view draws with their
     colours, plain
     JavaScript tested under node; `views-view.js` draws those rows.
-  - `project-filter.js` — the project filter (Issue #69): in the column
-    layouts the sidebar's "All repositories" and project entries are
+  - `project-filter.js` — the project filter (Issue #69): at every width
+    "All repositories" and the project entries are
     controls that filter the parts carrying a project to one repository
     (the band of the whole organization and the top line never), the
     screen's own state that sends nothing; the parts drawn and pressed are
     read through one derivation (`shownParts`), plain JavaScript tested
     under node.
+  - `project-menu.js` — the project dropdown (Issue #108): the one control
+    that stands for the project entries, which entry it shows, when its
+    list scrolls and what the keys do while it is open. Plain JavaScript
+    tested under node.
   - `merges.js` — the pending merges (`model.merges`, Issue #97): each
     open merge entry read into a card drawn after the answer cards (the
     model's row, OWNER/NAME#N · method, the gate's reason, each warning,

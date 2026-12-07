@@ -195,8 +195,9 @@ types keys.
     tested under node.
   - `merge-card.js` — a pending merge in makiba's plain words
     (`model.merges[].card`, Issue #123): the words the card and its
-    confirmation show and the ids of its two folds. Plain JavaScript tested
-    under node.
+    confirmation show, what approving and refusing do among them (the
+    confirmation only, each beside makiba's label, Issue #168), and the ids
+    of its two folds. Plain JavaScript tested under node.
   - `layout.js` — the screen's columns at its width (three columns from
     1200 px, two from 1024 px, one below), which part goes in which column
     and the order they are built in, plain JavaScript tested under node.

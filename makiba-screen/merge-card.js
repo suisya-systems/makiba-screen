@@ -22,7 +22,7 @@ function isText(v) {
  * The card words of entry i of model.merges.
  * @param {unknown[]} merges the whole list (an id named twice has no fold)
  * @returns {{card: null | Readonly<{title: string|null, ask: string, gate: string,
- *   warnings: string|null, reason: string}>, marks: string[]}}
+ *   warnings: string|null, reason: string, ifYes?: string, ifNo?: string}>, marks: string[]}}
  */
 export function readMergeCard(merges, i) {
   const e = merges[i];
@@ -43,6 +43,14 @@ export function readMergeCard(merges, i) {
   // Null exactly when the entry has no warning: a count never hides a list.
   const warnings = field("warnings_words", (v) => (some === null ? v === null || isText(v) : some ? isText(v) : v === null));
   const reason = field("reason_words", isText);
+  // Issue #168 (makiba#1552): what approving and refusing do, read in the
+  // confirmation only. Not sent or null: nothing is said, and no mark.
+  const follows = {};
+  for (const [name, k] of [["ifYes", "if_yes_words"], ["ifNo", "if_no_words"]]) {
+    if (!Object.hasOwn(c, k) || c[k] === null) continue;
+    if (isText(c[k])) follows[name] = c[k];
+    else marks.push(`not readable: ${at}.${k}`);
+  }
   const usable =
     marks.length === 0 &&
     ask !== null &&
@@ -50,13 +58,13 @@ export function readMergeCard(merges, i) {
     Number.isInteger(e.id) &&
     ENTRY_ID.test(String(e.id)) &&
     merges.filter((x) => isPlainObject(x) && x.id === e.id).length === 1;
-  return { card: usable ? Object.freeze({ title, ask, gate, warnings, reason }) : null, marks };
+  return { card: usable ? Object.freeze({ title, ask, gate, warnings, reason, ...follows }) : null, marks };
 }
 
 /** Whether two offers' cards (undefined: none) say the same. */
 export function sameMergeCard(a, b) {
   if (a === undefined || b === undefined) return a === b;
-  return ["title", "ask", "gate", "warnings", "reason"].every((k) => a[k] === b[k]);
+  return ["title", "ask", "gate", "warnings", "reason", "ifYes", "ifNo"].every((k) => a[k] === b[k]);
 }
 
 /** The card's first line: what is asked, with the pull request's title. */

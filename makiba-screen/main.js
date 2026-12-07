@@ -89,6 +89,9 @@ import {
   markDiscussing,
   controlAction,
   readAnswers,
+  readRanges,
+  discussMessage,
+  changeMessage,
   totalWordsOf,
 } from "./cards.js";
 import { READY_PARTS, readyRowAt } from "./ready.js";
@@ -99,6 +102,7 @@ import { FAILURES_PARTS } from "./failures.js";
 import { renderFailures } from "./failures-view.js";
 import { PROJECT_PARTS, readProjects } from "./projects.js";
 import { projectsElement, span as projectSpan } from "./projects-view.js";
+import { TALK_START, talkAction, talkDraw, talkReduce } from "./talk.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 import { toneColor, BODY_SCROLL_INDEX } from "./top.js";
 import { PR_PARTS } from "./prs.js";
@@ -135,7 +139,7 @@ import {
   readRangeApprovals,
 } from "./range-approve.js";
 import { readWaitingRanges } from "./range-waiting.js";
-import { handMergeAction, readHandMerges } from "./hand-merges.js";
+import { handMergeAction, modelLanguage, readHandMerges } from "./hand-merges.js";
 import {
   MERGE_APPROVE_START,
   createMergeApprover,
@@ -412,6 +416,18 @@ export default class MakibaScreen extends View {
     });
     // Issue #136: typing redraws, so the line the id runs comes and goes; it runs nothing.
     this.mergeInput.on("change", (_e, cx) => cx.notify());
+    // Writing to the secretary (Issue #137, talk.js): the field's text, and whether the field holds the keyboard.
+    this.talkState = TALK_START;
+    this.talkInput = InputState.new({ placeholder: "" });
+    this.talkHasKeys = false;
+    this.talkInput.on("focus", (_e, cx) => {
+      this.talkHasKeys = true;
+      cx.notify();
+    });
+    this.talkInput.on("blur", (_e, cx) => {
+      this.talkHasKeys = false;
+      cx.notify();
+    });
     // The Task history view (Issue #70): the read of one task's history, run
     // only from historyEvent, and the view's own state (history.js).
     this.historyReader = createHistoryReader({ exec, settings: () => this.runSettings });
@@ -565,6 +581,7 @@ export default class MakibaScreen extends View {
     const mergeChanged = mergeApproveReduce(this.mergeState, { type: "settings_changed" });
     this.mergeState = mergeChanged.state;
     this.mergeRun(mergeChanged.commands, cx);
+    this.talkEvent({ type: "settings_changed" });
     this.sent = null;
     this.discussing = [];
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
@@ -662,7 +679,7 @@ export default class MakibaScreen extends View {
       sendsOut: Array.isArray(this.sendState.out) ? this.sendState.out.length : 0,
       // The range approval (Issue #96) and the merge approval (Issue #103):
       // confirming, checking, running or owed its read.
-      others: [this.rangeState, this.mergeState],
+      others: [this.rangeState, this.mergeState, this.talkState],
     };
   }
 
@@ -780,6 +797,11 @@ export default class MakibaScreen extends View {
     } else {
       this.dispatch({ type: "refresh_failed" }, cx);
     }
+    // The field closes once its question or its range is gone (#137).
+    if (out.answer.ok) {
+      const live = { discuss: readAnswers(out.answer.model), change: readRanges(out.answer.model) };
+      this.talkEvent({ type: "read", live: (x) => (x.kind === "discuss" ? discussMessage(live.discuss, x.n) : changeMessage(live.change, x.n)) !== null });
+    }
     // A confirmation closes once no binary_replaced row is drawn (#75).
     const hasRow = out.answer.ok && bandHasRestartRow(this.state.view.band);
     this.restartState = restartReduce(this.restartState, { type: "read", hasRow }).state;
@@ -838,6 +860,7 @@ export default class MakibaScreen extends View {
     const opened = out.state.phase === "confirming" && (this.actState.phase !== "confirming" || this.actState.id !== out.state.id || this.actState.answer !== out.state.answer);
     this.actState = out.state;
     if (opened) {
+      this.talkEvent({ type: "leave", text: String(this.talkInput.value() ?? "") });
       this.cursorAim = { id: "act-cancel", inList: false };
       // Issue #100: a confirmation opens with no note, or with the one kept
       // when this very answer failed.
@@ -1214,7 +1237,14 @@ export default class MakibaScreen extends View {
       cx.notify();
       return;
     }
-    const action = controlAction(id);
+    // Cancel under "Discuss it first" or "Ask to change it" (Issue #137).
+    const talk = talkAction(id);
+    if (talk === "cancel") {
+      this.talkEvent({ type: "cancel" });
+      cx.notify();
+      return;
+    }
+    const action = talk === "send" ? this.talkState.target : controlAction(id);
     if (action === null) return;
     // A pick of a range line, or "and N more ranges" (Issue #57): the
     // screen's own state only; nothing is sent and no verb is run.
@@ -1236,13 +1266,17 @@ export default class MakibaScreen extends View {
       this.pressPanel(action.id, cx);
       return;
     }
-    if (action.kind === "discuss" || action.kind === "change") {
-      this.pressPanel("open", cx);
-      if (action.kind === "discuss") this.discussing = markDiscussing(this.discussing, action.n, panelHeld(this.panelState));
+    // Discuss and change only open their field (Issue #137).
+    if (talk === null && (action.kind === "discuss" || action.kind === "change")) {
+      this.talkOpen(action);
+      cx.notify();
+      return;
     }
     const s = this.state;
     if (s.phase === "ok") {
-      const message = pressMessage({ cards: s.cards, ready: s.ready }, action);
+      let message = pressMessage({ cards: s.cards, ready: s.ready }, action);
+      // The field's Send: the template with the person's text, or nothing.
+      if (talk === "send") message = this.talkEvent({ type: "send", template: message, text: String(this.talkInput.value() ?? "") }).message;
       if (message !== null) this.sendPressed(message, cx);
       if (action.kind === "start") this.revealBody();
     }
@@ -1327,6 +1361,62 @@ export default class MakibaScreen extends View {
     s.slug = parts.slug;
   }
 
+  // One event into the field's memory (Issue #137, talk.js). The root takes
+  // the keyboard back from the field once it is no longer drawn.
+  talkEvent(event) {
+    const out = talkReduce(this.talkState, event);
+    this.talkState = out.state;
+    if (out.state.phase !== "confirming" && this.talkHasKeys) {
+      this.talkHasKeys = false;
+      this.focus.focus();
+    }
+    return out;
+  }
+
+  // A press of "Discuss it first" or "Ask to change it" (Issue #137): the
+  // field opens under it and takes the keyboard; nothing is sent. It and an
+  // answer's confirmation close each other: one filled button in a card (#126).
+  talkOpen(target) {
+    if (this.actState.phase === "confirming") {
+      this.actState = actReduce(this.actState, { type: "cancel" }).state;
+      this.noteKeysBack();
+    }
+    const out = this.talkEvent({ type: "open", target: { kind: target.kind, n: target.n }, text: String(this.talkInput.value() ?? "") });
+    if (out.state.phase !== "confirming") return;
+    if (out.fill !== null) this.talkInput.set_value(out.fill);
+    this.talkInput.focus();
+    this.talkHasKeys = true;
+    this.cursorAim = { id: "talk-send", inList: false };
+  }
+
+  // The message the person wrote went out (Issue #137): the panel opens, as
+  // Open does, and a card is marked Discussing while the panel is held.
+  talkSent(action, cx) {
+    this.pressPanel("open", cx);
+    if (action.kind === "discuss") this.discussing = markDiscussing(this.discussing, action.n, panelHeld(this.panelState));
+  }
+
+  // The field under a control (Issue #137, talkDraw): the message's
+  // beginning, the field, a note, Cancel and Send; or the line while out. `above`: the gap its
+  // parent leaves.
+  talkLines(kind, n, above = 4) {
+    const t = theme();
+    const d = talkDraw(this.talkState, kind, n, modelLanguage(this.state.model));
+    if (d === null) return [];
+    if (d.kind === "line") return [this.line(d.text, t.muted)];
+    const s = this.state;
+    return [
+      confirmUnderRule(v_flex, t.border, above, [
+        [
+          this.line(pressMessage({ cards: s.cards, ready: s.ready }, { kind, n }) ?? "", t.muted),
+          this.field("field-talk", this.talkInput, this.talkHasKeys),
+          ...(d.note !== null ? [this.line(d.note, t.blocked)] : []),
+        ],
+        this.confirmButtons(d.controls.map((c) => this.control(c.id, c.words, false))),
+      ]),
+    ];
+  }
+
   // The only place the screen sends (Issue #17), called only from
   // pressControl: one `makiba send secretary <message>` per press, never
   // during herdr-app's check. Its result is shown under the secretary's line;
@@ -1337,12 +1427,15 @@ export default class MakibaScreen extends View {
     const conv = s.phase === "ok" ? s.cards.conv : null;
     const out = sendReduce(this.sendState, { type: "press", message, conv });
     this.sendState = out.state;
+    const talk = typeof message === "string" ? null : this.talkState.n;
     for (const command of out.commands) {
       cx.spawn(async (cx) => {
         const result = await this.sender.send(command.message);
         const done = sendReduce(this.sendState, { type: "done", id: command.id, ok: result.ok === true, detail: result.detail });
         this.sendState = done.state;
         if (done.sent !== undefined) this.sent = sentStart(done.sent);
+        const wrote = talk === null ? null : this.talkEvent({ type: "done", n: talk, ok: result.ok === true }).sent;
+        if (wrote !== null) this.talkSent(wrote, cx);
         cx.notify();
       });
     }
@@ -2129,6 +2222,7 @@ export default class MakibaScreen extends View {
             .when(!questionBoxed(c.question), (el) => el.child(this.line(c.question, t.foreground)))
             .when(this.discussing.includes(c.id), (el) => el.child(this.line(words.discussing, t.muted)))
             .children(this.footer(this.actFooter(c.id, this.control(`discuss:${c.id}`, words.discuss, false))))
+            .children(this.talkLines("discuss", c.id))
             .children(this.actLines(c.id, c.question)),
         ),
       );
@@ -2356,6 +2450,7 @@ export default class MakibaScreen extends View {
             // Issue #106: the open tasks, then the model's groups, folded.
             .children(this.rangeCardLines(r.card, (it, pad) => div().pl(pad).child(this.taskLine(r.id, it))))
             .children(this.rangeFooter(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
+            .children(this.talkLines("change", r.id, 2))
             .children(this.rangeRowLines(r.id, 2));
         }),
       )
@@ -2379,6 +2474,7 @@ export default class MakibaScreen extends View {
               .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted))))
               .when(this.cellBar(o.cells) !== null, (el) => el.child(div().pl(12).child(this.cellBar(o.cells))))
               .children(o.mark ? this.footer([change()]) : this.rangeFooter(o.id, change()))
+              .when(o.change === true, (el) => el.children(this.talkLines("change", o.id, 2).map((x) => div().pl(12).child(x))))
               .when(!o.mark, (el) => el.children(this.rangeRowLines(o.id, 2).map((x) => div().pl(12).child(x))));
           }),
         ),
@@ -3001,7 +3097,7 @@ export default class MakibaScreen extends View {
                 ? div().id(`question-${c.id}`).h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground))
                 : this.line(c.question, t.foreground),
               ...(this.discussing.includes(c.id) ? [this.line(s.cards.words.discussing, t.muted)] : []),
-            ], after: this.actLines(c.id, c.question) }),
+            ], after: [...this.talkLines("discuss", c.id), ...this.actLines(c.id, c.question)] }),
           );
         });
         if (cards.some((x) => x === null)) return fallback({ marks: ["not in the model: an answer card's entry"] });
@@ -3060,6 +3156,7 @@ export default class MakibaScreen extends View {
             .children(this.rangeCardLines(r.card, itemEl))
             // Issue #126: the footer row; under it (#96) the confirmation, the line while out, the outcome.
             .children(this.rangeFooter(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
+            .children(this.talkLines("change", r.id, 10))
             .children(this.rangeRowLines(r.id, 10));
         });
         const others = o.others.map((x) => {
@@ -3076,6 +3173,7 @@ export default class MakibaScreen extends View {
             .children(diagnostics(x.text).map((d) => div().pl(12).child(this.line(d, t.blocked))))
             .when(x.open !== null, (el) => el.child(div().pl(12).child(this.line(x.open.text, x.open.mark ? t.blocked : t.muted))))
             .children(this.rangeFooter(x.id, change()))
+            .children(this.talkLines("change", x.id, 2).map((w) => div().pl(12).child(w)))
             .children(this.rangeRowLines(x.id, 2).map((w) => div().pl(12).child(w)));
         });
         return {

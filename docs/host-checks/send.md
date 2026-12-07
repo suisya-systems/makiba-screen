@@ -6,12 +6,13 @@ the base running. With the stand-in (stand-in.md), a press runs
 the screen shows the line as sent while nothing reaches the secretary:
 checks 1 and 2 with the real program.
 
-1. Each press of `act.ask_look`, `answer.discuss`, `range.change` or "Ask
-   to start" (click, Enter or Space on the bordered one) sends exactly one
-   message, which the secretary receives once (see it in the secretary's
-   terminal, or in the conversation panel): "Please look at <task id>.",
-   "Question <entry id>:", "About approved work #<N>:" or "Please take up
-   <OWNER/NAME>#<N>.". Pressing twice sends twice.
+1. Each press of `act.ask_look` or "Ask to start" (click, Enter or Space
+   on the bordered one) sends exactly one message, which the secretary
+   receives once (see it in the secretary's terminal, or in the
+   conversation panel): "Please look at <task id>." or "Please take up
+   <OWNER/NAME>#<N>.". Pressing twice sends twice. `answer.discuss` and
+   `range.change` send nothing by themselves: they open a field, whose Send
+   sends once (write-first.md).
 2. Under the secretary's line the screen then shows what was sent: the
    model's words ("Sent: <the message>") or, with a makiba older than
    makiba #1175, `conv.sent_text: <the message>`. The text matches what

@@ -3,7 +3,7 @@
 The person's screen for makiba: a herdr-app mod that runs the read-only verb
 `makiba screen model` and draws the JSON it returns.
 
-The screen is read-only, except that a press by the person may send a fixed
+The screen is read-only, except that a press by the person may send a
 line with `makiba send secretary`. It reads with `makiba screen model`, with
 a constant argument vector, and, when the person presses a task in the Task
 history view, with the read verb `makiba screen history --task <id>` (a
@@ -13,7 +13,12 @@ one of four controls, "Ask the secretary to look" (`act.ask_look`),
 or the ready part's "Ask to start", it runs `makiba send secretary <line>`
 once. The line is a fixed template holding only a checked task id,
 OWNER/NAME#N or number: "Please look at <task id>.", "Please take up
-<OWNER/NAME>#<N>.", "Question <n>:" or "About approved work #<n>:". The
+<OWNER/NAME>#<N>.", "Question <n>:" or "About approved work #<n>:". The last
+two ("Discuss it first", "Ask to change it") are sent only with the person's
+own text after them (Issue #137): the press opens a field and sends nothing;
+only the field's Send, with a text of at most 2,000 characters in it, sends,
+and only with an empty prefix or one that is `wsl.exe` up to `-e` (no shell
+may read the text). The
 argument vector is the makiba program (through the same prefix and machine
 as `makiba screen model`), then `send` and `secretary`, then the line as
 one argument. Beside the binary_replaced fault of the band of the whole
@@ -94,7 +99,7 @@ types keys.
     (`panelReduce`: events in, state and commands out), plain JavaScript
     tested under node. `main.js` only reads herdr-app and runs the commands.
   - `cards.js` — the answer cards (`model.answers.entries`), the range rows
-    (`model.ranges`), the fixed messages the four controls send (a task id,
+    (`model.ranges`), the fixed templates the four controls send (a task id,
     OWNER/NAME#N or a number only, never record text), the model's words
     for them, and the screen's Sent and Discussing memories, plain
     JavaScript tested under node.
@@ -105,8 +110,12 @@ types keys.
     order, each with an "Ask to start" button whose message `cards.js`
     builds, plain JavaScript tested under node.
   - `send.js` — sending on a press: the message re-checked against the four
-    templates, the argument vector of `makiba send secretary`, one run per
+    templates (two of them with the person's own text, Issue #137), the
+    argument vector of `makiba send secretary`, one run per
     press, and what is shown after it, plain JavaScript tested under node.
+  - `talk.js` — the field under "Discuss it first" and "Ask to change it"
+    (Issue #137): its words, its state (open, sending, the unsent texts
+    kept) and what is drawn. Plain JavaScript tested under node.
   - `restart.js` — the constant line shown under a binary_replaced row of
     the organization band, telling the person to type `makiba down`, then
     `makiba up`, in their login shell, and the Restart control under it:

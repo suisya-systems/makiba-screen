@@ -17,5 +17,6 @@ each part's own file).
    small monospace detail line, readable in both themes; then the question,
    scrolling in its own box when long; and at the card's foot, at the right,
    **Discuss it first**.
-2. A press of **Discuss it first** shows the model's Discussing words under
-   the question, as today (cards-and-ranges.md).
+2. A press of **Discuss it first** opens a field and marks nothing. Once a
+   text written in it was sent, the model's Discussing words stand under the
+   question while the conversation panel is open (cards-and-ranges.md).

@@ -20,8 +20,9 @@ each part's own file).
    the right, **Ask to change it**.
 2. The other ranges are drawn the same way, each a control with its own
    **Ask to change it** under it at the right while it has not ended: a press selects that
-   range as today (other-ranges.md); an ended range's tag is grey "Ended"
-   with ○.
+   range as today (other-ranges.md); the ended ranges here all have tasks
+   still open, so their tags read "finishing started tasks" with ●
+   (range-label.md).
 3. In the sidebar each range is one line: a mark, the name and, at the
    right end, the count (a yellow-green pill when it needs you, otherwise
    small and grey).

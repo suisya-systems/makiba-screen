@@ -17,6 +17,7 @@
 // record name, as the panel shows conv.open (makiba screen.md 11).
 import { readFailures } from "./failures.js";
 import { readItem, readRangeCard } from "./range-card.js";
+import { endedWithOpenTasks } from "./range-label.js";
 
 /** The model parts this module draws (frame.js draws band and conv). */
 export const DRAWN_PARTS = Object.freeze(["answers", "ranges"]);
@@ -143,7 +144,8 @@ export function readRanges(model) {
     rows.push({
       id: g.id,
       heading: g.heading,
-      status: g.status,
+      // Issue #150: for the row's mark only (look.js rangeLook).
+      status: endedWithOpenTasks(g) ? "ended_open" : g.status,
       statusWords,
       text,
       change: g.status !== "ended",

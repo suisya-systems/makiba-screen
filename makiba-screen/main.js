@@ -139,6 +139,7 @@ import {
   rangeOffer,
   rangeShownPlace,
   rangeShownText,
+  rangeTypedWords,
   readRangeApprovals,
 } from "./range-approve.js";
 import { readWaitingRanges } from "./range-waiting.js";
@@ -161,6 +162,7 @@ import {
 } from "./merge-approve.js";
 import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries, viewEntries } from "./sidebar.js";
 import { toneColor as viewToneColor } from "./views.js";
+import { ENDED_OPEN_WORDS, labelledRange } from "./range-label.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
 import { ROW_PIECES, unsaid } from "./row-words.js";
 import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint, fieldPaint } from "./look.js";
@@ -410,7 +412,8 @@ export default class MakibaScreen extends View {
       this.noteHasKeys = false;
       cx.notify();
     });
-    // Issue #136: typing redraws, so the line the id runs comes and goes; it runs nothing.
+    // Issues #136 and #140: typing redraws, so the line the id runs comes and goes; it runs nothing.
+    this.rangeInput.on("change", (_e, cx) => cx.notify());
     this.mergeInput.on("change", (_e, cx) => cx.notify());
     // Writing to the secretary (Issue #137, talk.js): the field's text, and whether the field holds the keyboard.
     this.talkState = TALK_START;
@@ -1920,7 +1923,7 @@ export default class MakibaScreen extends View {
       .children(
         got.entries.map((e) => {
           const g = s.model && Array.isArray(s.model.ranges) ? s.model.ranges.find((x) => x !== null && typeof x === "object" && x.id === e.id) : null;
-          const line = g ? readLine(g, `ranges[id ${e.id}]`) : null;
+          const line = g ? readLine(labelledRange(g, ENDED_OPEN_WORDS[modelLanguage(s.model)]), `ranges[id ${e.id}]`) : null;
           if (line !== null && line.ok) {
             const kept = diagnostics(e.text);
             const el = this.control(`side-range:${e.id}`, this.lineLabel(line), e.selected);
@@ -2436,7 +2439,8 @@ export default class MakibaScreen extends View {
   // when it has no card (rangeRowLines): the mark of an
   // approve control that cannot be read, the confirmation (its lines, the
   // Issues that would start, in a box that scrolls past four, the type
-  // words, the id field, a refused check's line, Cancel and Send approval),
+  // words, the id field, the line it runs while the field holds exactly the
+  // id (Issue #140), a refused check's line, Cancel and Send approval),
   // or the line while the check or the run is out; then the last outcome
   // when it belongs to this range. `above`: the gap its parent leaves.
   rangeActLines(id, above = SPACE.rows) {
@@ -2449,6 +2453,7 @@ export default class MakibaScreen extends View {
     const tone = (x) => (x === "blocked" ? t.blocked : x === "muted" ? t.muted : t.foreground);
     if (d !== null && d.kind === "line") out.push(this.line(d.text, t.muted));
     if (d !== null && d.kind === "confirm") {
+      const runs = rangeTypedWords(this.rangeState.snap, this.rangeInput.value());
       const starts = d.wouldStart.map((w) => div().pl(INDENT.entry).child(this.line(w, t.muted)));
       out.push(
         confirmUnderRule(v_flex, t.border, above, [
@@ -2457,7 +2462,12 @@ export default class MakibaScreen extends View {
             ...(d.boxed ? [v_flex().id(`range-approve-list-${id}`).gap(SPACE.lines).h(96).overflow_y_scrollbar().children(starts)] : starts),
             ...d.after.map((l) => this.line(l.text, tone(l.tone))),
           ],
-          [this.line(d.typeWords, t.foreground), this.field("field-range", this.rangeInput, this.rangeHasKeys), ...(d.note !== null ? [this.line(d.note.text, tone(d.note.tone))] : [])],
+          [
+            this.line(d.typeWords, t.foreground),
+            this.field("field-range", this.rangeInput, this.rangeHasKeys),
+            ...(runs !== null ? [this.monoWords(runs, t.foreground)] : []),
+            ...(d.note !== null ? [this.line(d.note.text, tone(d.note.tone))] : []),
+          ],
           this.confirmButtons(d.controls.map((c) => this.control(c.id, c.words, false))),
         ]),
       );
@@ -2770,7 +2780,7 @@ export default class MakibaScreen extends View {
   // string and as one element per word (Issue #136).
   monoWords(words, color) {
     const cell = (ch) => div().flex_none().min_w(CELL_PX).font_family(MONO).text_color(color).child(ch);
-    return h_flex().min_w(0).gap(GAP_WORDS).flex_wrap().children(words.map((w) => h_flex().flex_none().children([...w].map(cell))));
+    return h_flex().min_w(0).gap_x(GAP_WORDS).gap_y(SPACE.lines).flex_wrap().children(words.map((w) => h_flex().flex_none().children([...w].map(cell))));
   }
 
   // Model text as plain text (never markdown), wrapping in the panel's width.

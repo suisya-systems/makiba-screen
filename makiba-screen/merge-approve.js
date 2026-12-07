@@ -41,6 +41,40 @@ export const MERGE_APPROVE_WORDS = Object.freeze({
   failed: "Approve failed: ",
 });
 
+// Issue #152: where each label and button of the confirmation is in
+// model.merges_words, makiba's words in the model's language.
+const LABELS = Object.freeze({
+  pr: "pull_request",
+  head: "head",
+  method: "method",
+  verdict: "verdict",
+  warnings: "warnings",
+  none: "no_warnings",
+  cancel: "cancel",
+  send: "send",
+});
+
+// The confirmation's labels that model.merges_words sends, and a mark for
+// each it does not; none of either from a makiba without merges_words.
+function readLabels(model) {
+  const marks = [];
+  if (!own(model, "merges_words")) return { labels: null, marks };
+  const words = model.merges_words;
+  if (!isPlainObject(words)) return { labels: null, marks: ["not readable: merges_words"] };
+  const labels = {};
+  for (const [k, key] of Object.entries(LABELS)) {
+    if (!own(words, key)) marks.push(`not in the model: merges_words.${key}`);
+    else if (!isWords(words[key])) marks.push(`not readable: merges_words.${key}`);
+    else labels[k] = words[key];
+  }
+  return { labels: Object.freeze(labels), marks };
+}
+
+function sameLabels(a, b) {
+  if (!a || !b) return !a && !b;
+  return Object.keys(LABELS).every((k) => a[k] === b[k]);
+}
+
 /** "Approve merge entry <id>", the confirmation's first line. */
 export function confirmLine(id) {
   return `Approve merge entry ${id}`;
@@ -124,6 +158,7 @@ export function readMergeApprovals(model) {
   const merges = isPlainObject(model) && Array.isArray(model.merges) ? model.merges : [];
   const offers = [];
   const marks = [];
+  const { labels, marks: labelMarks } = merges.length > 0 ? readLabels(model) : { labels: null, marks: [] };
   const seen = new Map();
   merges.forEach((e) => {
     if (isPlainObject(e) && Number.isInteger(e.id)) seen.set(e.id, (seen.get(e.id) || 0) + 1);
@@ -140,6 +175,7 @@ export function readMergeApprovals(model) {
       marks.push({ id: e.id, index, text: `not readable: ${at}.${bad}` });
       return;
     }
+    for (const text of labelMarks) marks.push({ id: e.id, index, text });
     const { card } = readMergeCard(merges, index);
     offers.push(
       Object.freeze({
@@ -156,6 +192,8 @@ export function readMergeApprovals(model) {
         approval: e.approval,
         // Issue #123: the words the confirmation shows, when the model sends them.
         ...(card === null ? {} : { card }),
+        // Issue #152: the confirmation's labels, when the model sends them.
+        ...(labels === null ? {} : { labels }),
       }),
     );
   });
@@ -219,7 +257,7 @@ function isOffer(o) {
 export function sameOffer(a, b) {
   if (!isOffer(a) || !isOffer(b)) return false;
   for (const k of ["id", "words", "typeWords", "repo", "pr", "head", "method", "verdict", "reason", "approval"]) if (a[k] !== b[k]) return false;
-  if (!sameMergeCard(a.card, b.card)) return false;
+  if (!sameMergeCard(a.card, b.card) || !sameLabels(a.labels, b.labels)) return false;
   if (a.warnings.length !== b.warnings.length) return false;
   return a.warnings.every((w, i) => w === b.warnings[i]);
 }
@@ -544,7 +582,7 @@ export function mergeApproveDraw(state, id, offer, otherBusy = false) {
   if (s.phase === "running" && mine) return { kind: "line", text: runningText(id) };
   if (s.phase === "confirming" && mine) {
     const p = s.snap;
-    const W = MERGE_APPROVE_WORDS;
+    const W = { ...MERGE_APPROVE_WORDS, ...p.labels };
     let note = null;
     if (s.note && s.note.kind === "not_id") note = { text: notIdText(id), tone: "blocked" };
     else if (s.note && s.note.kind === "check_failed") note = { text: `${W.checkFailed}${s.note.detail}`, tone: "blocked" };

@@ -54,6 +54,11 @@ const LABELS = Object.freeze({
   send: "send",
 });
 
+// Issue #168: the labels of what approving and refusing do (makiba#1602),
+// named as the card's two sentences (merge-card.js). One not sent, or null,
+// is no mark: its sentence is not drawn.
+const FOLLOWS = Object.freeze({ ifYes: "if_yes", ifNo: "if_no" });
+
 // The confirmation's labels that model.merges_words sends, and a mark for
 // each it does not; none of either from a makiba without merges_words.
 function readLabels(model) {
@@ -67,12 +72,17 @@ function readLabels(model) {
     else if (!isWords(words[key])) marks.push(`not readable: merges_words.${key}`);
     else labels[k] = words[key];
   }
+  for (const [k, key] of Object.entries(FOLLOWS)) {
+    if (!own(words, key) || words[key] === null) continue;
+    if (isWords(words[key])) labels[k] = words[key];
+    else marks.push(`not readable: merges_words.${key}`);
+  }
   return { labels: Object.freeze(labels), marks };
 }
 
 function sameLabels(a, b) {
   if (!a || !b) return !a && !b;
-  return Object.keys(LABELS).every((k) => a[k] === b[k]);
+  return Object.keys({ ...LABELS, ...FOLLOWS }).every((k) => a[k] === b[k]);
 }
 
 /** "Approve merge entry <id>", the confirmation's first line. */
@@ -590,9 +600,14 @@ export function mergeApproveDraw(state, id, offer, otherBusy = false) {
     // confirmation's, the head is short and the verdict is the gate line; the
     // reason and the warnings are the card's two folds (main.js).
     const plain = p.card !== undefined;
+    // Issue #168: each sentence with its label, and only with it.
+    const follows = Object.keys(FOLLOWS)
+      .filter((k) => p.card?.[k] !== undefined && p.labels?.[k] !== undefined)
+      .map((k) => ({ label: p.labels[k], text: p.card[k] }));
     return {
       kind: "confirm",
       ...(plain ? { card: p.card } : {}),
+      ...(follows.length > 0 ? { follows } : {}),
       title: plain ? null : confirmLine(id),
       fields: [
         { label: W.pr, values: [`${p.repo}#${p.pr}`] },

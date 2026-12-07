@@ -2399,6 +2399,8 @@ export default class MakibaScreen extends View {
       confirmUnderRule(v_flex, t.border, SPACE.rows, [
         [...(d.title !== null ? [this.line(d.title, t.foreground)] : []), ...d.fields.map(field), ...said],
         approval,
+        // Issue #168: what approving and refusing do, each beside its label.
+        (d.follows ?? []).map((f) => field({ label: f.label, values: [this.line(f.text, t.muted)] })),
         [
           this.line(d.typeWords, t.foreground),
           this.field("field-merge", this.mergeInput, this.mergeHasKeys),

@@ -41,6 +41,21 @@ Then use the stand-in (stand-in.md) with `/abs/path/card-en.json`; for check
 6, also with `/abs/path/card-ja.json`. The stand-in only prints the
 recording: never press **Send approval** in checks 1 to 7.
 
+For check 9, also make `labels-ja.json` from `card-ja.json`: the same, with
+the confirmation's labels that makiba sends as `merges_words` (makiba#1508):
+
+```
+python3 - /abs/path <<'EOF'
+import json, sys
+d = json.load(open(f"{sys.argv[1]}/card-ja.json"))
+d["model"]["merges_words"] = {
+    "pull_request": "プルリクエスト", "head": "先頭のコミット", "method": "マージ方法",
+    "verdict": "ゲートの判定", "warnings": "警告", "no_warnings": "なし",
+    "cancel": "キャンセル", "send": "承認を送る"}
+json.dump(d, open(f"{sys.argv[1]}/labels-ja.json", "w"))
+EOF
+```
+
 1. Press **Refresh** with the window wide (three columns). In the centre,
    after the answer card, the first merge card reads, from the top: the
    "Needs you" tag and "3 min"; in bold "Merge #1217? A long title A long
@@ -90,3 +105,19 @@ recording: never press **Send approval** in checks 1 to 7.
    there). No line begins with "not readable:" or "not in the model:". To
    approve it, type its number and click **Send approval**, as in
    merge-approve.md, check 12.
+9. The confirmation's labels in Japanese (Issue #152). This uses the
+   `labels-ja.json` made at the top of this file.
+   Point the stand-in at `/abs/path/labels-ja.json`, press **Refresh** with
+   the window wide (three columns), and click **マージを承認する** on the first
+   merge card. Under the thin line the labels at the left read, from the
+   top, プルリクエスト, 先頭のコミット, マージ方法, ゲートの判定 and 警告, each on
+   one line and clear of the text at its right; the buttons at the foot read
+   **キャンセル** (outlined) and **承認を送る** (filled). Click **キャンセル**:
+   the confirmation closes. Click **マージを承認する** on the second merge
+   card: beside 警告 it reads なし. Click **キャンセル**. Never press
+   **承認を送る**. Look at the first card's confirmation also with the window
+   narrow (one column), and in a light and a dark theme. Then point the
+   stand-in at `/abs/path/card-ja.json` (no `merges_words`), press
+   **Refresh** and open the first card's confirmation: the labels are in
+   English, as in check 6, and no line begins with "not in the model:" or
+   "not readable:".

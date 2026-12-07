@@ -48,6 +48,22 @@ const WORDS = Object.freeze({
   inTerminal: ["in_terminal", "conv.in_terminal"],
 });
 
+// The words of a press or an open that failed, under model.conv.words
+// (Issue #132). One the model does not carry leaves the line's own text.
+const FAILED_WORDS = Object.freeze(["open_failed", "press_failed", "size_max", "several"]);
+
+/** The panel's failure words from model.conv.words: the ones it carries. */
+export function readFailedWords(model) {
+  const c = isPlainObject(model) ? model.conv : undefined;
+  const given = isPlainObject(c) && isPlainObject(c.words) ? c.words : {};
+  return Object.fromEntries(FAILED_WORDS.filter((k) => isName(given[k])).map((k) => [k, given[k]]));
+}
+
+/** A failure as drawn: the model's word of its kind, else its own text. */
+export function failedText(error, word, words) {
+  return words && isName(word) && Object.hasOwn(words, word) ? words[word] : error;
+}
+
 /** The record names of the panel's words, for a line drawn with no readable conversation. */
 export const PANEL_WORDS = Object.freeze(
   Object.fromEntries([...Object.entries(WORDS).map(([field, [, record]]) => [field, record]), ["where", null]]),
@@ -141,7 +157,7 @@ export function findSecretary(entries, name) {
   if (named.length === 0) return { ok: true, found: false };
   if (named.length > 1) {
     const where = named.map((e) => machineOf(e.address) ?? "this computer").join(", ");
-    return { ok: false, error: `several terminals are named ${name} (on ${where})` };
+    return { ok: false, several: true, error: `several terminals are named ${name} (on ${where})` };
   }
   return { ok: true, found: true, address: named[0].address };
 }
@@ -218,6 +234,8 @@ export function panelPlan({ before, after, event, address, pane, screenHeight, m
   return [];
 }
 
+const SCREEN_SMALL = "the screen is already small";
+
 /**
  * Quarter, Half and Whole move the border between the screen and the
  * secretary's pane below it (pane.resize moves the nearest border along that
@@ -247,7 +265,7 @@ export function sizePlan({ from, to, pane, screenHeight, moved, quarter }) {
     return { ok: false, steps: [], moved: was, error: "the screen's height is not known yet" };
   }
   const px = Math.floor(screenHeight) - KEEP_PX;
-  if (px <= 0) return { ok: false, steps: [], moved: was, error: "the screen is already small" };
+  if (px <= 0) return { ok: false, steps: [], moved: was, error: SCREEN_SMALL };
   return { ok: true, steps: [{ name: "pane.resize", args: { direction: "up", pane, px } }], moved: was + px };
 }
 
@@ -296,7 +314,7 @@ export function openTick(wait, panesNow, revision, max = OPEN_LOOKS) {
  * @returns {{kind: "none"|"in_terminal"|"closed"|"open", text?: string,
  *   controls: {id: string, label: string, selected: boolean}[]}}
  */
-export function panelLine({ conversation, terminal, state, available, words }) {
+export function panelLine({ conversation, terminal, state, available, words, failedWords }) {
   const size = state && typeof state.size === "string" ? state.size : "closed";
   const readable = conversation && conversation.ok === true;
   // An open panel keeps its controls while its pane is on screen, whatever
@@ -308,9 +326,9 @@ export function panelLine({ conversation, terminal, state, available, words }) {
   if (!readable) return { kind: "none", controls: [] };
   const w = conversation.words;
   if (!available || !terminal || terminal.ok !== true || terminal.found !== true) {
-    // Why the terminal could not be told (e.g. a name on several
-    // machines), when herdr-app's list was read but refused.
-    const error = available && terminal && terminal.ok === false && typeof terminal.error === "string" ? terminal.error : null;
+    // A name on several terminals is said: the person can close the others.
+    // A list that could not be read leaves the line alone (Issue #132).
+    const error = available && terminal && terminal.several === true ? failedText(terminal.error, "several", failedWords) : null;
     return {
       kind: "in_terminal",
       text: [w.inTerminal, w.where].filter((p) => p !== null).join(" · "),
@@ -439,6 +457,7 @@ function tabOf(entries, pane) {
  *   border's offset as base + (heightBefore - heightNow), so a drag by the
  *   person at any size is counted;
  * - error: the last failure of a press, shown on the panel line;
+ * - errorWord: that failure's kind, one of FAILED_WORDS (failedText draws it);
  * - busy: a press or an open is under way (further presses do nothing);
  * - wait: the open being followed on the timer (openTick's wait);
  * - pending: the commands whose completion still counts, by id;
@@ -454,12 +473,18 @@ export const PANEL_START = Object.freeze({
   heightBefore: null,
   heightNow: null,
   error: null,
+  errorWord: null,
   busy: false,
   wait: null,
   pending: Object.freeze([]),
   revision: 0,
   nextId: 1,
 });
+
+// A failure of a press or an open, with its kind.
+function failure(state, error, errorWord) {
+  return { ...state, error, errorWord };
+}
 
 function refused(message) {
   return `herdr-app refused: ${typeof message === "string" ? message : String(message)}`;
@@ -542,7 +567,7 @@ function press(state, event) {
     // An open panel acts on its own pane and terminal, whatever the model or
     // terminals() say now (Issue #9).
     const listed = ownListed(state, event.panes);
-    if (listed === null) return { state: { ...state, error: "herdr-app's panes could not be read" }, commands: [] };
+    if (listed === null) return { state: failure(state, "herdr-app's panes could not be read", "press_failed"), commands: [] };
     if (!listed) return { state: { ...disown(state), error: null }, commands: [] };
     address = state.owned.address;
     pane = state.owned.pane;
@@ -552,7 +577,7 @@ function press(state, event) {
     if (!terminal.ok || terminal.found !== true) return none;
     address = terminal.address;
     const own = findPane(event.panes, address);
-    if (!own.ok) return { state: { ...state, error: own.error }, commands: [] };
+    if (!own.ok) return { state: failure(state, own.error, "open_failed"), commands: [] };
     pane = own.pane;
   }
   let sized = null;
@@ -572,7 +597,7 @@ function press(state, event) {
       quarter = Math.floor(h / 2);
     }
     sized = sizePlan({ from: before.size, to: after.size, pane, screenHeight: h, moved, quarter });
-    if (!sized.ok) return { state: { ...state, error: sized.error }, commands: [] };
+    if (!sized.ok) return { state: failure(state, sized.error, sized.error === SCREEN_SMALL ? "size_max" : "press_failed"), commands: [] };
     // After a drag while Whole past the size's place (the screen already
     // taller than it): nothing to move, the drag is not fought (Issue #1's rule).
     if (dragged && before.size === "whole" && sized.steps.length === 1 && sized.steps[0].args.direction === "up") {
@@ -605,7 +630,7 @@ function completed(state, event, failed) {
     if (failed) {
       // A size that was measured stays known, also when its resize was refused.
       if (op.type === "size" && Number.isInteger(op.quarter)) s = { ...s, quarter: op.quarter };
-      return { state: settle({ ...s, error: refused(event.message) }), commands: [] };
+      return { state: settle(failure(s, refused(event.message), op.type === "open" ? "open_failed" : "press_failed")), commands: [] };
     }
     if (op.type === "open") {
       const stage = op.pane === null ? "keeping" : "parking";
@@ -626,8 +651,9 @@ function completed(state, event, failed) {
     }
     return { state: settle(s), commands: [] };
   }
-  // A step of an open followed on the timer (keep or focus): a refusal ends the open.
-  if (failed) return { state: { ...stopOpen(s), error: refused(event.message) }, commands: [] };
+  // A step of an open followed on the timer (keep or focus): a refusal ends
+  // the open; after the focus's the panel is open all the same.
+  if (failed) return { state: failure(stopOpen(s), refused(event.message), s.panel.size === "closed" ? "open_failed" : "press_failed"), commands: [] };
   return { state: settle(s), commands: [] };
 }
 
@@ -657,7 +683,7 @@ function sizingTick(state, event, max = OPEN_LOOKS) {
   }
   const looks = w.looks + 1;
   if (looks < max) return { state: { ...state, wait: { ...w, looks } }, commands: [] };
-  return { state: { ...stopOpen(state), error: "the screen's height is not known yet" }, commands: [] };
+  return { state: failure(stopOpen(state), "the screen's height is not known yet", "press_failed"), commands: [] };
 }
 
 function tick(state, event) {
@@ -675,7 +701,7 @@ function tick(state, event) {
     const tab = tabOf(event.panes, got.pane);
     const screen = screenTab(event.panes);
     if (screen !== null && tab !== screen) {
-      return { state: { ...stopOpen(s), error: "the secretary's pane is not in the screen's tab" }, commands: [] };
+      return { state: failure(stopOpen(s), "the secretary's pane is not in the screen's tab", "open_failed"), commands: [] };
     }
     // The kept pane has the half; the open goes on to size it (sizingTick).
     s = {
@@ -695,7 +721,7 @@ function tick(state, event) {
   }
   // Given up or stopped: the open ends, with every command of it.
   s = stopOpen(s);
-  if (got.state === "give_up") s.error = got.error;
+  if (got.state === "give_up") s = failure(s, got.error, "open_failed");
   return { state: s, commands: [] };
 }
 

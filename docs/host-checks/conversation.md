@@ -6,9 +6,11 @@ your own environment picked (Install step 7). The screen looks for the
 secretary's terminal among herdr-app's `terminals()` of every machine, so
 it finds the secretary in the makiba core (an address such as `makiba/t7`)
 while it reads and sends on your own environment. If terminals named like
-the secretary are on several machines, the line names them ("several
+the secretary are on several machines, the line says so ("several
 terminals are named secretary (on makiba, wsl)") and the panel does not
-open. To see a waiting secretary, use the stand-in (stand-in.md) with
+open. The failure texts quoted here and in checks 3 and 4 are what shows
+until makiba's model carries its own words for them (makiba#1522; checks
+16 to 19). To see a waiting secretary, use the stand-in (stand-in.md) with
 `tests/fixtures/model-interface-2-org-fault.json`.
 
 1. The secretary's line reads "Secretary: <state words>" with " · terminal
@@ -112,3 +114,32 @@ open. To see a waiting secretary, use the stand-in (stand-in.md) with
     press "Open the conversation": the line reads Quarter (marked), Half,
     Whole, Close; press Close. A label starting with `conv.` is a word that
     makiba does not send. Set the program back afterwards.
+16. A failure's words with a makiba that does not carry makiba#1522 (Issue
+    #132): press Open, then Half. Drag the border above the secretary's
+    pane up until the screen is as low a strip as it goes, at most 120 px
+    (the buttons and little more), and press Whole. Nothing moves and the
+    line under the buttons reads "the screen is already small", in a
+    Japanese model too. Press Half: the line goes and the screen is back at
+    the half. If herdr-app does not let the border go that far, Whole moves
+    it and no line shows: make the window lower at Half and try again.
+17. Nothing else changed, with any makiba: Open, Half, Whole, Quarter and
+    Close in turn do what checks 3, 5 and 8 say, and no line shows under
+    the buttons.
+18. The same failure in Japanese, with a makiba that carries makiba#1522.
+    Point **makiba program** at the file of check 15 with `--lang ja`, press
+    Refresh, then 会話を開く and ハーフ. Drag the border up as in check 16
+    and press 全体: the line reads 会話の表示はこれ以上大きくできません。 and is
+    not cut off. Without pressing anything on the panel, set `--lang en` in
+    the file and press Refresh (drag the border down first to reach it): the
+    line now reads "The conversation can't get any bigger." Press Half: it
+    goes. Press Close and set the program back.
+19. With a makiba that carries makiba#1522, whenever one of these happens:
+    Open fails (check 4, or the pane comes up in another tab): "The
+    conversation didn't open here. Try again, or use the secretary's
+    terminal." / ここに会話を開けませんでした。もう一度開くか、窓口の端末を使ってください。
+    A size or Close fails: "That didn't work. Try again." /
+    うまくいきませんでした。もう一度試してください。 Another terminal has the
+    secretary's name: "Other terminals have the secretary's name. Close them
+    to open the conversation here." /
+    窓口と同じ名前の端末がほかにもあります。それを閉じると、ここで会話を開けます。
+    Nothing makes these on purpose; the tests pin them.

@@ -279,6 +279,8 @@ test("width 1440: with a project filtered, both lists stay the whole organizatio
   w.render();
   const n = d.model.projects.findIndex((p) => p.slug === "loom");
   assert.ok(n >= 0, "the recording has the project");
+  w.clickId("control-side-projects:menu");
+  w.render();
   w.clickId(`control-side-project:${n}`);
   w.render();
   assert.equal(w.screen.state.slug, "loom", "the project is filtered");

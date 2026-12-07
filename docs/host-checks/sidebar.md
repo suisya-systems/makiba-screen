@@ -6,8 +6,8 @@ first, as layout.md says. Nothing in this part sends anything or runs a
 makiba verb other than the Refresh you press (and, in the Task history
 view, the read of a task you press: history.md).
 
-1. The left column shows, from the top: the projects ("All repositories"
-   and one line per project, as text), then one entry per range of the
+1. The left column shows, from the top: the project
+   dropdown (project-menu.md), then one entry per range of the
    organization, each a button with the range's heading, state and budget
    words (for example "Approved work #88 · in progress · 4 of 5 tasks
    started"; in Japanese "まとめて任せた仕事 #88 · 進行中 · ..."), then the
@@ -49,7 +49,7 @@ view, the read of a task you press: history.md).
    the secretary to look" and, while the panel is open, its Half, Whole and
    Close. Enter on an entry selects as a press does, and the bold border
    stays on that entry.
-9. Below 1024 px the screen is as before this change: the views and
-   projects are plain text at the bottom of the one column, every part is
-   stacked, and nothing in them is a button but the two lines under
-   "Issues to start" (issue-lists.md).
+9. Below 1024 px the screen is as before this change: the views are plain
+   text at the bottom of the one column, every part is stacked, and nothing
+   in them is a button but the two lines under "Issues to start"
+   (issue-lists.md). The project dropdown is on top (project-menu.md).

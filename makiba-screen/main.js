@@ -107,7 +107,7 @@ import { renderOneOff } from "./oneoff-view.js";
 import { FAILURES_PARTS } from "./failures.js";
 import { renderFailures } from "./failures-view.js";
 import { PROJECT_PARTS, readProjects } from "./projects.js";
-import { projectsElement, span as projectSpan } from "./projects-view.js";
+import { span as projectSpan } from "./projects-view.js";
 import { TALK_START, talkAction, talkDraw, talkReduce } from "./talk.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 import { toneColor, BODY_SCROLL_INDEX } from "./top.js";
@@ -186,6 +186,7 @@ import {
   filterStateText,
   wholeOrgLabel,
 } from "./project-filter.js";
+import { MENU_ID, chosenRow, menuBoxed, menuKey, menuReveal } from "./project-menu.js";
 import { columnChildren, readyBoxed, readyReveal } from "./reveal.js";
 import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed } from "./boxes.js";
 import { REREAD_MS, SETTLE_MS, tickWants, actsBusy, readKey, inPlaceApply, keepCursor, settleAim } from "./reread.js";
@@ -526,9 +527,16 @@ export default class MakibaScreen extends View {
     // it sends nothing.
     this.centre = CENTRE_START;
     // The project filter (Issue #69, project-filter.js): one repository or
-    // all, set from the sidebar in columns. The screen's own state: it sends
+    // all, set from the project dropdown. The screen's own state: it sends
     // nothing.
     this.filter = FILTER_START;
+    // The dropdown (Issue #108): whether its list is open, whether the last
+    // render drew it, whether the pointer is over its control, and the
+    // handle of a long list's box.
+    this.menuOpen = false;
+    this.menuDrawn = false;
+    this.menuHover = false;
+    this.menuScroll = ScrollHandle.new();
     // In columns (Issue #58) the watch column scrolls on its own.
     this.watchScroll = ScrollHandle.new();
     // The area that reveals the keys' cursor on a ready button (Issue #66,
@@ -600,6 +608,7 @@ export default class MakibaScreen extends View {
     this.issueLists = [];
     this.history = historyReduce(this.history, { type: "settings_changed" }).state;
     this.filter = filterReduce(this.filter, { type: "settings_changed" });
+    this.menuOpen = false;
     this.dispatch({ type: "settings_changed" }, cx);
     cx.notify();
   }
@@ -1156,6 +1165,14 @@ export default class MakibaScreen extends View {
   // when the panel is open or opening after the press. Then ask, start,
   // discuss and change send their fixed message (send.js pressMessage) once.
   pressControl(id, cx) {
+    // The project dropdown (Issue #108): the screen's own state only.
+    if (id === MENU_ID) {
+      this.menuEvent(!this.menuOpen);
+      cx.notify();
+      return;
+    }
+    // Any other press closes the open list.
+    if (projectAction(id) === null) this.menuOpen = false;
     // Open on GitHub on a pull request row (Issue #109) or on a range's open
     // task (Issue #122): the pull request's row is found again in the model
     // and its page opened by gpui-kit's open_url; nothing is sent and no verb
@@ -1357,8 +1374,27 @@ export default class MakibaScreen extends View {
       this.filter = filterReduce(this.filter, { type: "project", slug });
     }
     this.derive();
-    this.cursorAim = { id, inList: false };
+    // From the open list, the choice closes it and the cursor goes back to the control.
+    const fromMenu = this.menuOpen;
+    this.menuOpen = false;
+    this.cursorAim = { id: fromMenu ? MENU_ID : id, inList: false };
     cx.notify();
+  }
+
+  // Open or close the project list (Issue #108): the keys' cursor goes to
+  // the current choice, or back to the control.
+  menuEvent(open) {
+    this.menuOpen = open;
+    const rows = open ? projectEntries(this.state.projects, this.filter) : [];
+    const row = chosenRow(rows);
+    this.cursorAim = { id: row === null ? MENU_ID : row.id, inList: false };
+    if (row !== null) this.menuShow(row.id);
+  }
+
+  // The entry `id` of a list in its box is scrolled into view.
+  menuShow(id) {
+    const at = menuReveal(projectEntries(this.state.projects, this.filter), id);
+    if (at !== null) this.menuScroll.scroll_to_item(at);
   }
 
   // The range band for the person's pick (Issue #57): the shown model with
@@ -1368,13 +1404,13 @@ export default class MakibaScreen extends View {
   }
 
   // The parts drawn and pressed (project-filter.js shownParts): the pick
-  // (Issue #57) on the whole model, then the filter (Issue #69) when the
-  // screen is in columns, then every reader on that copy. Drawing and the
+  // (Issue #57) on the whole model, then the filter (Issue #69) at every
+  // width, then every reader on that copy. Drawing and the
   // presses read the same parts, so an index names the drawn row.
   derive() {
     const s = this.state;
     if (s.phase !== "ok") return;
-    const slug = activeSlug(this.filter, layoutMode(this.screenWidth));
+    const slug = activeSlug(this.filter);
     const parts = shownParts(s.model, { slug, pickId: this.pick.id, pickPrev: this.pickPrev });
     s.cards = parts.cards;
     s.ready = parts.ready;
@@ -1643,11 +1679,19 @@ export default class MakibaScreen extends View {
     // Issue #65: in one column too, each part is drawn in rows when the
     // model sends them (drawn); the module drawers below go through it, as
     // the methods renderSecretaryLine, renderAnswers and renderRanges do.
-    const renderFailures = (screen, failures, ui) => this.drawn("failures", () => drawFailures(screen, failures, ui));
+    // The rows form labels a part that could not be cut itself (structuredPart).
+    const renderFailures = (screen, failures, ui) => this.drawn("failures", () => this.wholeOrg("failures", drawFailures(screen, failures, ui)));
     const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff));
     const renderPullRequests = (screen, prs, ui) => this.drawn("pull_requests", () => drawPullRequests(screen, prs, ui));
-    const viewsElement = (views, colours) => drawViews(views, colours, (r) => this.issueListRow(r));
+    // Under a filter the views' counts are still the whole organization's.
+    const viewsElement = (views, colours) => {
+      const el = drawViews(views, colours, (r) => this.issueListRow(r));
+      return s.slug === null ? el : v_flex().gap(SPACE.rows).child(this.line(wholeOrgLabel(s.model), t.muted)).child(el);
+    };
     return cardStack(v_flex().gap(SPACE.cards), t)
+      // Issue #108: the project dropdown on top, and the filtered project's line.
+      .child(this.renderProjectMenu())
+      .when(s.slug !== null && filterStateText(s.projects, s.slug) !== null, (el) => el.child(this.part("filter"), OWN_BOXES))
       .when(this.bandShown(view.band), (el) => el.child(this.renderBand(view.band, s.cards.asks, s.cards.lookWords), OWN_BOXES))
       .child(renderFailures(this, s.cards.failures, { div, v_flex, h_flex, theme: t }), OWN_BOXES)
       // The secretary's line, the send line and the panel's line share one
@@ -1673,7 +1717,6 @@ export default class MakibaScreen extends View {
       // The pull requests band (Issue #30, read in prs.js, drawn by prs-view.js).
       .child(renderPullRequests(this, s.prs, { div, v_flex, h_flex, theme: t }))
       .child(viewsElement(s.views, t))
-      .child(projectsElement(s.projects))
       .child(v_flex().gap(SPACE.lines).children(parts), OWN_BOXES)
       .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`), OWN_BOXES).el;
   }
@@ -1746,8 +1789,8 @@ export default class MakibaScreen extends View {
     const ui = { div, v_flex, h_flex, theme: t };
     switch (name) {
       case "projects":
-        // In columns the projects are the sidebar's filter entries (Issue #69).
-        return this.renderProjectEntries();
+        // The project dropdown (Issues #69, #108).
+        return this.renderProjectMenu();
       case "filter":
         // The filter's state line (Issue #69): the filtered project's own entry.
         return this.line(filterStateText(s.projects, s.slug), t.foreground);
@@ -1898,11 +1941,67 @@ export default class MakibaScreen extends View {
     return v_flex().gap(SPACE.rows).child(this.line(wholeOrgLabel(s.model), theme().muted)).child(element);
   }
 
-  // The sidebar's project entries (Issue #69, project-filter.js
+  // The project dropdown (Issue #108, project-menu.js): one control showing
+  // the current choice and, while open, the list of projectEntries' rows over
+  // what is below it (in place where gpui-base has no Popup). An unreadable
+  // project's line stays under the closed control; a projects part that
+  // cannot be read is drawn as its lines, with no dropdown.
+  renderProjectMenu() {
+    const t = theme();
+    const rows = projectEntries(this.state.projects, this.filter);
+    if (!this.state.projects || this.state.projects.ok !== true) {
+      return v_flex().gap(SPACE.pieces).children(this.projectRows(rows));
+    }
+    this.menuDrawn = true;
+    const open = this.menuOpen;
+    const chosen = chosenRow(rows);
+    const line = this.projectLine(chosen.id);
+    const label = h_flex()
+      .w_full()
+      .min_w(0)
+      .gap(SPACE.pieces)
+      .items_center()
+      .child(div().flex_1().min_w(0).child(line !== null && line.ok ? this.lineLabel(line) : String(chosen.spans[0].text)))
+      .child(div().flex_none().text_color(t.muted).child(open ? "▴" : "▾"));
+    const trigger = div()
+      .id("project-menu-trigger")
+      .on_hover((over) => {
+        this.menuHover = over;
+      })
+      .child(this.control(MENU_ID, label, false));
+    const broken = open ? [] : rows.filter((r) => r.kind === "text" && r.spans[0]?.tone === "blocked");
+    let list = null;
+    if (open) {
+      const entries = this.projectRows(rows);
+      const body = menuBoxed(rows)
+        ? v_flex().id("project-menu").gap(SPACE.pieces).h(320).overflow_y_scrollbar().track_scroll(this.menuScroll).children(entries)
+        : v_flex().gap(SPACE.pieces).children(entries);
+      list = card(v_flex(), t)
+        .w(SIDEBAR_PX)
+        .on_mouse_down_out((_e, cx) => {
+          // A press on the control closes by the control's own press.
+          if (this.menuHover) return;
+          this.menuOpen = false;
+          cx.notify();
+        })
+        .child(body);
+    }
+    const popup = gpuiBase.Popup;
+    const drop =
+      popup === undefined
+        ? v_flex().gap(SPACE.rows).child(trigger).when(list !== null, (el) => el.child(list))
+        : popup.new("project-menu-popup", trigger).anchor("top_left").when(list !== null, (el) => el.content(list));
+    return v_flex()
+      .gap(SPACE.rows)
+      .child(drop)
+      .children(broken.map((r) => this.line(r.spans[0].text, t.blocked)));
+  }
+
+  // The rows of the project list (Issue #69, project-filter.js
   // projectEntries): "All repositories" and one control per readable
   // project, the filtered one highlighted; an unreadable row and a
   // project's proposal line are text.
-  renderProjectEntries() {
+  projectRows(rows) {
     const t = theme();
     const spans = (list) =>
       h_flex()
@@ -1910,20 +2009,16 @@ export default class MakibaScreen extends View {
         .gap(SPACE.label)
         .flex_wrap()
         .children(list.map((p, i) => projectSpan(p, i, list, t)));
-    return v_flex()
-      .gap(SPACE.pieces)
-      .children(
-        projectEntries(this.state.projects, this.filter).map((r) => {
-          const line = r.kind === "control" ? this.projectLine(r.id) : null;
-          if (line !== null && line.ok) {
-            const kept = diagnostics(...r.spans.map((x) => x.text));
-            const el = this.control(r.id, this.lineLabel(line), r.selected);
-            return kept.length === 0 ? el : v_flex().gap(SPACE.lines).child(el).children(kept.map((x) => this.line(x, t.blocked)));
-          }
-          const today = r.kind === "control" ? this.control(r.id, spans(r.spans), r.selected) : spans(r.spans);
-          return line === null ? today : v_flex().gap(SPACE.lines).child(today).child(this.line(line.mark, t.blocked));
-        }),
-      );
+    return rows.map((r) => {
+      const line = r.kind === "control" ? this.projectLine(r.id) : null;
+      if (line !== null && line.ok) {
+        const kept = diagnostics(...r.spans.map((x) => x.text));
+        const el = this.control(r.id, this.lineLabel(line), r.selected);
+        return kept.length === 0 ? el : v_flex().gap(SPACE.lines).child(el).children(kept.map((x) => this.line(x, t.blocked)));
+      }
+      const today = r.kind === "control" ? this.control(r.id, spans(r.spans), r.selected) : spans(r.spans);
+      return line === null ? today : v_flex().gap(SPACE.lines).child(today).child(this.line(line.mark, t.blocked));
+    });
   }
 
   // The sidebar's range entries (Issue #63, sidebar.js rangeEntries): one
@@ -2533,7 +2628,7 @@ export default class MakibaScreen extends View {
   // range, and the fold line one that opens the full list, which scrolls in
   // its own box in the place of the lines until one is chosen.
   renderRanges(ranges) {
-    if (this.todayOf !== "ranges") return this.drawn("ranges", () => this.renderRanges(ranges));
+    if (this.todayOf !== "ranges") return this.drawn("ranges", () => this.wholeOrg("ranges", this.renderRanges(ranges)));
     const t = theme();
     if (!ranges.ok) return this.line(`Ranges unreadable: ${ranges.error}`, t.blocked);
     const fold = ranges.more !== null && ranges.more.count !== null && ranges.more.count > 0;
@@ -3326,6 +3421,7 @@ export default class MakibaScreen extends View {
   // the keyboard, so a key typed in the program or prefix field, which
   // bubbles up here, presses nothing; Tab is left to the window's Tab order.
   rootKey(e, cx) {
+    if (this.menuOpen && this.focus.is_focused() && this.menuKeys(keyName(e), cx)) return;
     const got = screenKey({
       focused: this.focus.is_focused(),
       controls: this.lineControls,
@@ -3340,9 +3436,24 @@ export default class MakibaScreen extends View {
     cx.notify();
   }
 
+  // A key while the project list is open (project-menu.js menuKey); false:
+  // not the list's key.
+  menuKeys(key, cx) {
+    const got = menuKey({ controls: this.lineControls, cursor: this.keyCursor, key });
+    if (!got.handled) return false;
+    cx.stop_propagation?.();
+    this.keyCursor = got.cursor;
+    this.menuShow(this.lineControls[got.cursor]?.id);
+    if (got.close) this.menuEvent(false);
+    if (got.press !== null) this.pressControl(got.press, cx);
+    cx.notify();
+    return true;
+  }
+
   // Tab or Shift-Tab on the screen (conversation.js tabKey): the cursor moves
   // among the drawn controls, or a field gives the keyboard back to the screen.
   rootTab(back, cx) {
+    if (this.menuOpen && this.focus.is_focused() && this.menuKeys(back ? "prev" : "next", cx)) return;
     const got = tabKey({
       focused: this.focus.is_focused(),
       controls: this.lineControls,
@@ -3368,11 +3479,11 @@ export default class MakibaScreen extends View {
     // Issue #58: a read model is drawn in columns at the screen's width
     // (layout.js); any other phase, or a narrow screen, is today's one column.
     const mode = s.phase === "ok" ? layoutMode(this.screenWidth) : "one";
+    // Issue #108: the project list closes when the screen crosses between the
+    // one column and columns.
+    if ((mode === "one") !== (this.layout === "one")) this.menuOpen = false;
+    this.menuDrawn = false;
     this.layout = mode;
-    // Issue #69: the filter applies in columns only; crossing between the one
-    // column and columns reads the parts again (derive), before the ready
-    // rows' place is taken from them.
-    if (s.phase === "ok" && activeSlug(this.filter, mode) !== s.slug) this.derive();
     // In one column the ready rows are in their box, if they have one;
     // renderColumns says where they are in columns.
     this.readyPlace = { mode: "one", ready: s.ready };
@@ -3427,6 +3538,8 @@ export default class MakibaScreen extends View {
           ),
         ),
       );
+    // A project list this render did not draw takes no key (Issue #108).
+    if (!this.menuDrawn) this.menuOpen = false;
     // The keys act on the controls drawn now: a cursor past them (the list
     // shrank, e.g. "Loading…") goes back to the first, so the border and
     // Enter never point at different controls.

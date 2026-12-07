@@ -22,7 +22,7 @@ check 6). Make the screen about 1440 px wide first, as layout.md says.
 4. Keyboard (see conversation.md for moving onto the screen): Tab stops on
    each of the two buttons, right after "Issues to start"; Enter opens and
    folds its list, and the bold border stays on the button.
-5. Press a project in the left column, so that the screen is filtered
+5. Choose a project in the left column's dropdown, so that the screen is filtered
    (project-filter.md): the two counts and both lists stay the same. Then
    make the window narrower than 1024 px: near the bottom of the one column
    the same two buttons open and fold the same lists, and the names of the

@@ -28,7 +28,7 @@ the part that scrolls; it must be there without moving the pointer.
    - Make herdr-app's window as large as a display of about 2560 x 1440
      allows, with the conversation panel closed. On a smaller display, zoom
      herdr-app out until the twelve rows fit.
-   - Press, in the left column, **All repositories**, then **Pull requests**
+   - Choose **All repositories** in the left column's project dropdown, then press **Pull requests**
      with 12 at its right.
    - See: the card "Pull requests 12" holds all twelve rows, "Title 1" to
      "Title 12", and ends under the last one. No row is in a box of its own.
@@ -61,8 +61,9 @@ the part that scrolls; it must be there without moving the pointer.
      "loom#1171". Then set the program back.
 5. With the conversation panel (the real `makiba`, with more than four pull
    requests listed).
-   - Make the window about 1440 px wide or more, press **All repositories**,
-     then **Pull requests** in the left column.
+   - Make the window about 1440 px wide or more, choose **All repositories**
+     in the project dropdown, then press **Pull requests** in the left
+     column.
    - Press **Open** in the card at the foot of the middle column. The panel
      opens at a quarter of the height. Then press **Half** at the top of the
      screen, then **Close**.

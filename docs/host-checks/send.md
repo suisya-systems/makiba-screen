@@ -64,10 +64,12 @@ checks 1 and 2 with the real program.
      Type the printed path into **makiba program** and press **Refresh**.
    - Make the screen about 1440 px wide, for three columns (layout.md,
      check 2).
-   - Press, in the left column, its first entry: "All repositories" in
+   - Open the project dropdown at the top of the left column and press its
+     first entry: "All repositories" in
      makiba's words, and with this recording "not in the model: projects
      heading words ("All repositories"), each project's range, budget and
-     state line". It turns grey; no project entry is grey. (With the
+     state line". The list closes; opened again, that entry is grey and no
+     project entry is. (With the
      project "notes" or "loom-screen" picked, the right column shows only
      "95 Issues, not yet approved" and "52 more entries not listed · …",
      with no row to start: those projects have no ready row.)

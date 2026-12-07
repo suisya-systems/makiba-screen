@@ -10,7 +10,7 @@ the light theme (paper). The fixtures add the fields of makiba#1262
 draws the same parts as today from a model without them (the checks of
 each part's own file).
 
-1. In the sidebar each project is one line: the name and, at the right end,
+1. In the project dropdown's list each project is one line: the name and, at the right end,
    its count (a yellow-green pill when it needs you).
 2. Select the project "loom": the counts of the Ranges, Pull requests and
    Ready headings fall to what is drawn for loom (Ranges 2, Pull requests

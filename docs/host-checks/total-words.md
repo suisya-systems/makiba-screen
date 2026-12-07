@@ -16,13 +16,12 @@ approved in some project.
 2. Make the herdr-app window 1024 px wide or wider, so the sidebar is
    shown. Under "Approved work" in the sidebar, the button of each range
    reads the same words as in check 1, ending with the range's total.
-3. Look at the projects part (in the sidebar when the window is 1024 px
-   wide or wider, else in the column). The line of each project that has a
+3. Open the project dropdown (project-menu.md). The line of each project that has a
    range reads its name, its repository, the range's words, state, budget
    and then the total in the same muted colour, for example "loom
    example-org/loom Approved work #84 in progress budget: 3 of 3 used 5
    tasks in all". No "not in the model" text naming total_words is shown.
-4. Press a project's button in the sidebar (1024 px or wider). The range
+4. Choose a project in the project dropdown. The range
    band shows only that project's ranges, as before this change; the
    selected range's row still ends with its total. Press "All
    repositories" to show every project again.
@@ -41,10 +40,10 @@ approved in some project.
    it has some, for example "Approved work #86 · kiln · ended · budget: 3
    of 3 used · 3 tasks in all · 1 task not closed". Press a line in the
    box to close it.
-8. Make the window 1024 px wide or wider, press a project's button in the
-   sidebar that has two or more ranges, and look at the range band: the
+8. Make the window 1024 px wide or wider, choose in the project dropdown a
+   project that has two or more ranges, and look at the range band: the
    other lines still end with their totals as in check 6. Press "All
    repositories" to show every project again.
 9. A project's proposal line (the line starting "↳" under a project in
-   the projects part, if you have one) is drawn as before: the proposed
+   the dropdown's list, if you have one) is drawn as before: the proposed
    range's words and state, with no budget and no total.

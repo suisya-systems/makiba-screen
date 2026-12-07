@@ -15,6 +15,10 @@ function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
+function isText(v) {
+  return typeof v === "string" && v !== "";
+}
+
 /** Whether a range (ranges[]) ended and has tasks not closed. */
 export function endedWithOpenTasks(g) {
   return isPlainObject(g) && g.status === "ended" && Number.isInteger(g.open_runs) && g.open_runs > 0;
@@ -24,17 +28,18 @@ export function endedWithOpenTasks(g) {
  * A range with its label told apart, or the range itself where nothing is
  * to change. The row's tag and the sidebar's line change where the model
  * says ended; the range's status words where they are text and say no more
- * than the row's tag does, so words of their own are kept.
+ * than the row's tag does, so words of their own are kept. Words that cannot
+ * be read stay as sent, for their reader to mark.
  */
 export function labelledRange(g, words) {
   if (!endedWithOpenTasks(g)) return g;
   const out = { ...g };
   for (const k of ["row", "line"]) {
-    if (isPlainObject(g[k]) && g[k].state === "ended") out[k] = { ...g[k], state: "in_progress", state_words: words };
+    if (isPlainObject(g[k]) && g[k].state === "ended" && isText(g[k].state_words)) out[k] = { ...g[k], state: "in_progress", state_words: words };
   }
   const tag = isPlainObject(g.row) && typeof g.row.state_words === "string" ? g.row.state_words : null;
   const said = g.status_words;
-  if (typeof said === "string" && (tag === null || said.toLowerCase() === tag.toLowerCase())) out.status_words = words;
+  if (isText(said) && (tag === null || said.toLowerCase() === tag.toLowerCase())) out.status_words = words;
   return out;
 }
 

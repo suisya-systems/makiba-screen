@@ -353,6 +353,28 @@ function openLine(w, size) {
 }
 
 
+const LINE_IDS = Object.freeze(["open", ...SIZES, "close"]);
+
+/**
+ * Where the keys' cursor goes when the panel opens or closes (Issue #164):
+ * from a button of the panel's line to Quarter (the size Open opens at), or
+ * to Open once closed, else the first control; from any other control
+ * nowhere: it stays on it, although the line's buttons shift the others.
+ * @param {string} before the panel's size
+ * @param {string} after
+ * @param {object|null} aim the cursor's control (reread.js keepCursor)
+ */
+export function panelAim(before, after, aim) {
+  if ((before === "closed") === (after === "closed")) return null;
+  if (!aim || !LINE_IDS.includes(aim.id)) return aim ?? null;
+  return { id: after === "closed" ? "open" : "quarter", inList: false, at: 0 };
+}
+
+/** Whether a control is the panel's size chosen now. */
+export function chosenSize(id, size) {
+  return SIZES.includes(id) && id === size;
+}
+
 /**
  * What a key does on the panel line (Issue #9): the keyboard's cursor moves
  * among the line's controls and Enter or Space presses the one under it.

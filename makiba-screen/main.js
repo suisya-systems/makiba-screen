@@ -418,6 +418,7 @@ export default class MakibaScreen extends View {
     this.mergeInput.on("change", (_e, cx) => cx.notify());
     // Writing to the secretary (Issue #137, talk.js): the field's text, and whether the field holds the keyboard.
     this.talkState = TALK_START;
+    this.talkDrawn = false; // whether the last render drew the field
     this.talkInput = InputState.new({ placeholder: "" });
     this.talkHasKeys = false;
     this.talkInput.on("focus", (_e, cx) => {
@@ -680,8 +681,9 @@ export default class MakibaScreen extends View {
       // The range approval (Issue #96) and the merge approval (Issue #103):
       // confirming, checking, running or owed its read.
       // The field of #137 holds reads back only while it is drawn: a failed
-      // read hides it, and the next good one shows it again with its text.
-      others: [this.rangeState, this.mergeState, ...(this.state.phase === "ok" ? [this.talkState] : [])],
+      // read, another view or a filter hides it, and it comes back with its
+      // text. A message out counts in sendsOut.
+      others: [this.rangeState, this.mergeState, ...(this.talkDrawn ? [this.talkState] : [])],
     };
   }
 
@@ -1406,6 +1408,7 @@ export default class MakibaScreen extends View {
     const d = talkDraw(this.talkState, kind, n, modelLanguage(this.state.model));
     if (d === null) return [];
     if (d.kind === "line") return [this.line(d.text, t.muted)];
+    this.talkDrawn = true;
     const s = this.state;
     return [
       confirmUnderRule(v_flex, t.border, above, [
@@ -3249,6 +3252,7 @@ export default class MakibaScreen extends View {
   render(_cx) {
     const t = theme();
     this.lineControls = [];
+    this.talkDrawn = false;
     // While the panel is open its line (Half, Whole, Close) is drawn first,
     // so it stays on screen when Whole leaves the screen KEEP_PX tall.
     // An open panel's line is drawn whatever the phase (Issue #9).

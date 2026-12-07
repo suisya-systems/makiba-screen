@@ -1,5 +1,5 @@
 // Issue #137: the field's memory (talk.js), where a read lands while a message
-// is out, and the screen's own re-read after a read that failed.
+// is out, and the screen's own re-read while the field is not drawn.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
@@ -31,7 +31,7 @@ test("a question that came back, or never left, keeps the field when the message
   }
 });
 
-test("a failed read hides the field and the screen reads on its own again; the field comes back with its text", async () => {
+test("the screen reads on its own while the field is open but not drawn (a failed read, another view); its text stays", async () => {
   register("./write-first-stand-in/loader.mjs", import.meta.url);
   const host = await import("./write-first-stand-in/host.mjs");
   const { REREAD_MS } = await import("../makiba-screen/reread.js");
@@ -60,13 +60,34 @@ test("a failed read hides the field and the screen reads on its own again; the f
   screen.pressControl("discuss:402", cx);
   host.keyboard.holder.type("a text");
   const field = host.keyboard.holder;
+  const tick = async () => {
+    const before = host.calls.length;
+    for (const [ms, f] of timers) if (ms === REREAD_MS) f(cx);
+    await settle();
+    return host.calls.length - before;
+  };
+  screen.render(cx);
+  assert.equal(await tick(), 0, "drawn: no read");
+  screen.screenWidth = 1440;
+  screen.render(cx);
+  assert.equal(await tick(), 0, "drawn in three columns: no read");
+  screen.pressControl("talk-cancel", cx);
+  screen.pressControl("change:90", cx);
+  field.type("a text");
+  screen.render(cx);
+  assert.equal(await tick(), 0, "the range's field drawn: no read");
+  screen.pressControl("side-view:issues", cx);
+  screen.render(cx);
+  assert.equal(await tick(), 1, "another view is drawn: reads");
+  assert.equal(screen.talkState.phase, "confirming");
+  assert.equal(field.value(), "a text");
   host.setModels("not JSON");
   screen.refresh(cx);
   await settle();
+  screen.render(cx);
   assert.equal(screen.state.phase, "error");
   host.setModels(good);
-  for (const [ms, f] of timers) if (ms === REREAD_MS) f(cx);
-  await settle();
+  assert.equal(await tick(), 1, "after a failed read: reads");
   assert.equal(screen.state.phase, "ok");
   assert.equal(screen.talkState.phase, "confirming");
   assert.equal(field.value(), "a text");

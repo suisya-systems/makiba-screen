@@ -1,7 +1,8 @@
 // Where a card's actions stand (Issue #126).
+import { SPACE } from "./parts.js";
 
 /** A card's footer row: its actions at the right end, in order; none, no row. */
-export function actionRow(h_flex, controls, gap = 6) {
+export function actionRow(h_flex, controls, gap = SPACE.label) {
   const drawn = controls.filter((c) => c !== null);
   return drawn.length === 0 ? [] : [h_flex().w_full().justify_end().items_center().gap(gap).flex_wrap().children(drawn)];
 }
@@ -12,7 +13,7 @@ export function actionRow(h_flex, controls, gap = 6) {
  * at the right also when it wraps to a line of its own.
  */
 export function labelRow(h_flex, div, left, action = null) {
-  if (action === null) return left.length === 0 ? [] : [h_flex().w_full().gap(8).items_center().flex_wrap().children(left)];
+  if (action === null) return left.length === 0 ? [] : [h_flex().w_full().gap(SPACE.pieces).items_center().flex_wrap().children(left)];
   if (left.length === 0) return actionRow(h_flex, [action]);
-  return [h_flex().w_full().gap(8).items_center().flex_wrap().children(left).child(div().flex_none().ml_auto().child(action))];
+  return [h_flex().w_full().gap(SPACE.pieces).items_center().flex_wrap().children(left).child(div().flex_none().ml_auto().child(action))];
 }

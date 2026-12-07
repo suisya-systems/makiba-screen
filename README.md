@@ -103,6 +103,8 @@ types keys.
     OWNER/NAME#N or a number only, never record text), the model's words
     for them, and the screen's Sent and Discussing memories, plain
     JavaScript tested under node.
+  - `parts.js` — the shared parts every module draws with: cards, round
+    labels, the corners of what can be pressed, and the spacing (Issue #139).
   - `confirm-space.js` — the spacing of every confirmation.
   - `card-actions.js` — where a card's buttons stand: at the right end of
     the label's line, or in a row at the card's foot (Issue #126).

@@ -16,12 +16,13 @@
 // blocked). A null heading draws no heading.
 
 import { actionRow } from "./card-actions.js";
+import { SPACE, card } from "./parts.js";
 
 // Issue #65: the state's mark before the words, when the screen
 // draws marks (the stand-ins of the tests do not).
 function marked(screen, look, el, h_flex) {
   const m = typeof screen.mark === "function" ? screen.mark(look) : null;
-  return m === null ? el : h_flex().min_w(0).gap(4).child(m).child(el);
+  return m === null ? el : h_flex().min_w(0).gap(SPACE.rows).child(m).child(el);
 }
 
 /**
@@ -40,20 +41,15 @@ export function renderFailures(screen, failures, ui) {
   const row = (r) => {
     const color = r.blocked ? t.blocked : t.foreground;
     return v_flex()
-      .gap(2)
+      .gap(SPACE.lines)
       .when(r.head !== null, (el) => el.child(marked(screen, r.blocked ? "unattended" : "failed", screen.line(r.head, color), h_flex)))
       .when(r.text !== null, (el) => el.child(screen.line(r.text, color)))
       .children(r.marks.map((m) => screen.line(m, t.blocked)))
       .when(r.reason !== null, (el) => el.child(screen.line(r.reason, t.muted)))
       .children(actionRow(h_flex, r.controls.map((c) => (c.press !== null ? screen.control(c.press, c.label, false) : label(c.label)))));
   };
-  return v_flex()
-    .gap(4)
-    .p(10)
-    .rounded_lg()
-    .border(1)
-    .border_color(t.border)
-    .when(typeof t.background === "string", (el) => el.bg(t.background))
+  return card(v_flex(), t)
+    .gap(SPACE.rows)
     .when(failures.heading !== null, (el) =>
       el.child(marked(screen, "failed", div().font_family("Geist Mono").text_xs().font_weight(600).text_color(t.blocked).child(String(failures.heading)), h_flex)),
     )

@@ -1,10 +1,11 @@
 // The confirmations' spacing, in one place (Issue #126), in px.
+import { SPACE } from "./parts.js";
 
 export const CONFIRM_SPACE = Object.freeze({
-  groups: 12, // between the question, the field and the buttons
-  rule: 12, // on each side of the dividing line
-  buttons: 8, // between Cancel and Send
-  label: 6, // from a label to its box, and between the lines of one group
+  groups: SPACE.blocks, // between the question, the field and the buttons
+  rule: SPACE.blocks, // on each side of the dividing line
+  buttons: SPACE.pieces, // between Cancel and Send
+  label: SPACE.label, // from a label to its box, and between the lines of one group
 });
 
 /** A confirmation's groups (arrays of elements), one under the other; an empty group takes no space. */

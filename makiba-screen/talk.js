@@ -13,8 +13,8 @@ export const TALK_WORDS = Object.freeze({
   ja: Object.freeze({ send: "送る", cancel: "キャンセル", empty: "先に本文を書いてください。", long: "長すぎます。2,000 文字までです。", sending: "送っています…" }),
 });
 
-/** No field open; `drafts` holds what was written for a target left for another. */
-export const TALK_START = Object.freeze({ phase: "idle", target: null, note: null, n: 0, drafts: Object.freeze({}) });
+/** No field open; `gone`: the target left the model while its message is out; `drafts` holds what was written for a target left for another. */
+export const TALK_START = Object.freeze({ phase: "idle", target: null, note: null, gone: false, n: 0, drafts: Object.freeze({}) });
 
 const keyOf = (t) => `${t.kind}:${t.n}`;
 
@@ -37,10 +37,11 @@ function closed(s) {
  *   the text to put in the field, or null when it is already open there.
  * - send {template, text}: the one message to send, or a note and nothing.
  * - done {n, ok}: sent closes the field and gives `sent`, its target; not
- *   sent leaves it open with its text.
+ *   sent leaves it open with its text, unless its target is gone.
  * - leave {text}: closes it and keeps `text` as its target's draft.
  * - cancel: closes it and drops its text.
- * - read {live}: a model was read; closes it when live(target) is false.
+ * - read {live}: a model was read; closes it when live(target) is false (while
+ *   its message is out: at that message's end, if it was not sent).
  * - settings_changed: closes it and drops every draft.
  * @returns {{state: object, message: object|null, fill: string|null, sent: object|null}}
  */
@@ -66,14 +67,15 @@ export function talkReduce(state, event) {
       if (body.length > BODY_CAP) return out({ ...s, note: "long" });
       const message = bodyMessage(event.template, body);
       if (message === null) return out(s);
-      return out({ ...s, phase: "sending", note: null, n: s.n + 1 }, { message });
+      return out({ ...s, phase: "sending", note: null, gone: false, n: s.n + 1 }, { message });
     }
     case "done":
       if (s.phase !== "sending" || event.n !== s.n) return out(s);
-      return event.ok === true ? out(closed(s), { sent: s.target }) : out({ ...s, phase: "confirming" });
+      return event.ok === true ? out(closed(s), { sent: s.target }) : out(s.gone ? closed(s) : { ...s, phase: "confirming" });
     case "cancel":
       return s.phase === "confirming" ? out(closed(s)) : out(s);
     case "read":
+      if (s.phase === "sending") return out({ ...s, gone: !event.live(s.target) });
       return s.phase === "confirming" && !event.live(s.target) ? out(closed(s)) : out(s);
     case "settings_changed":
       return out({ ...TALK_START, n: s.n });

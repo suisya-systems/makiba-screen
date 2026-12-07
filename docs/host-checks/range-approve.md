@@ -9,7 +9,8 @@ Its press opens a confirmation in that card: "Approve range N", the read
 Issue that would start, "Not now: K", "Replaces range M" when the proposal
 replaces one, a sentence saying the approval also ends the project's other
 active or paused ranges and its older proposals, makiba's "Type N to show
-its line.", a field for the id, then **Cancel** and **Send approval**.
+its line.", a field for the id, the line it stands for while the field
+holds exactly that id (Issue #140), then **Cancel** and **Send approval**.
 Only **Send approval** runs anything: first `makiba screen confirm` with
 the text typed (it changes nothing), then, only when makiba answers with
 the line `makiba range approve N --read R --mode M` for what was shown,
@@ -154,3 +155,21 @@ column.
     the text's colour, since the keyboard is in it. Press **Tab**: the
     border is thin and grey. Click anywhere in the box: it is bold again.
     Click **Cancel**. Look in a dark and in a light theme.
+13. The line a typed id runs (Issue #140). Use a stand-in that only prints
+    `tests/fixtures/model-range-approve-eaa95bb-en.json` (stand-in.md), and
+    never press **Send approval**. With the window wide (three columns),
+    press **Refresh**, then click **Approve exactly this** on range 118's
+    card. Under the empty field there is no line starting with "makiba".
+    Type `1`, `1`: still none. Type `8` (the field holds `118`): at once,
+    right under the field and above **Cancel**, the nine words `makiba`,
+    `range`, `approve`, `118`, `--read`, `100629`, `--mode`, `acceptance`
+    and `--yes` are drawn in monospace, with a clear gap of about two
+    characters between each pair. Type `0` (`1180`): they go. Press
+    Backspace: they are back. The text cursor stays in the field while
+    typing. Click **Cancel**: the confirmation and the line are gone. Click
+    **Approve exactly this** again: the field is empty and there is no
+    line. Type `118` again and make the window narrow (one column): the
+    line wraps between words, never inside one, its rows close together,
+    and **Cancel** stands under the last row, covering none of it. Click
+    **Cancel**. No "Checking", "Approving", "Approved" or "Approval failed"
+    line appeared: nothing ran. Look in a dark and in a light theme.

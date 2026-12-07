@@ -2,7 +2,7 @@
 
 An open task on the range card opens its pull request's page (Issue #122):
 each open task whose task has a pull request in the model has a button
-**Open on GitHub** at its right, the one of pr-open.md. Its press opens the
+**Open on GitHub** at the right end of its first line, the one of pr-open.md. Its press opens the
 page in the system browser; it runs no makiba command and sends nothing.
 
 For checks 1 to 4, use the stand-in (stand-in.md) with
@@ -22,7 +22,7 @@ uses the real `makiba` program.
    card of Range 90 is open: its three tasks (loom#69, loom#70, loom#68)
    have no **Open on GitHub**. Press the line **Range 88** below it. Its card
    shows two tasks, Title 16 (loom#66) and Title 17 (loom#48), each with
-   **Open on GitHub** at its right. Click the one on Title 16: the browser
+   **Open on GitHub** at the right end of its first line. Click the one on Title 16: the browser
    opens `https://github.com/example-org/loom/pull/77`, once. The screen does
    not change and shows no sent or failed line.
 2. Still on Range 88's card, press **merged · 3**: its three Issues appear

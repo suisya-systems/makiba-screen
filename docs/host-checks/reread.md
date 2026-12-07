@@ -32,7 +32,7 @@ use the real makiba.
    shows, the scroll stays, and the card goes when the read after the
    answer is drawn. The bold border is then on a control near where the
    card was, not on the first control of the screen.
-4. Click **Answer yes** on a card (or **Restart** beside a binary_replaced
+4. Click **Answer yes** on a card (or **Restart** under a binary_replaced
    row) and leave the confirmation open for three minutes. It stays open
    and unchanged, and nothing runs. Cancel closes it.
 5. Type one character into the program field ("Settings changed: press

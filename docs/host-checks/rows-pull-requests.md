@@ -11,9 +11,9 @@ draws the same parts as today from a model without them (the checks of
 each part's own file).
 
 1. Open the Pull requests view. Its heading is the model's words with the
-   count 12; each pull request is a row in three layers: the title in bold;
-   under it a small monospace detail line, readable in both themes; at the
-   right end a round state tag with its mark and the model's words, and the
-   age in small monospace; an open one has a one-cell bar of its checks
-   before the tag (red when they failed). The model's merge-order and also-
+   count 12; each pull request's first line has a round state tag with
+   its mark and the model's words (an open one also a one-cell bar of its
+   checks after the tag, red when they failed) and, at the right end, **Open
+   on GitHub**. Under it the title in bold, across the row; then a small
+   monospace detail line, readable in both themes. The model's merge-order and also-
    under lines stay under the row.

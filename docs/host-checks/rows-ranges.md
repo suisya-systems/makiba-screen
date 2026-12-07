@@ -11,15 +11,15 @@ draws the same parts as today from a model without them (the checks of
 each part's own file).
 
 1. The part's heading is the model's "Ranges" with the count of ranges
-   drawn. The selected range is a row in three layers: the title in bold;
-   under it a small monospace detail line, readable in both themes; at the
-   right end a round state tag with its mark and the model's words, and the
-   age in small monospace, with a bar of thin cells (one per Issue, in its
-   state's colour) before the tag and **Ask to change it** at the right
-   end. Under it the open-runs line, its first Issues as indented rows
-   (Needs you filled, In progress black or near-white, Not started grey)
-   and "N more".
-2. The other ranges are rows too, each a control: a press selects that
+   drawn. The selected range's first line has a round state tag with its
+   mark and the model's words and, at the right end, a bar of thin cells
+   (one per Issue, in its state's colour). Under it the title in bold; a
+   small monospace detail line, readable in both themes; the open-runs line;
+   its open tasks as indented rows, each with its tag first (Needs you
+   filled, In progress black or near-white); the folded groups; and last, at
+   the right, **Ask to change it**.
+2. The other ranges are drawn the same way, each a control with its own
+   **Ask to change it** under it at the right while it has not ended: a press selects that
    range as today (other-ranges.md); an ended range's tag is grey "Ended"
    with ○.
 3. In the sidebar each range is one line: a mark, the name and, at the

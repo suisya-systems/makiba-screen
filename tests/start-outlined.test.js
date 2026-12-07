@@ -22,11 +22,11 @@ const THEMES = [
   ["dark", HOST_DARK, SCREEN_DARK],
 ];
 
-test("controlLook: start: is outlined, the other sending controls solid, the rest plain", () => {
+test("controlLook: a card's other acts are outlined, what only changes the view plain", () => {
   assert.equal(controlLook("start:0"), "outlined");
   assert.equal(controlLook("start:94"), "outlined");
-  for (const id of ["ask:0", "fail:1", "discuss:t1", "change:r1"]) assert.equal(controlLook(id), "solid", id);
-  for (const id of ["pick:r1", "side-range:r1", "ranges-more", "refresh", "restart", "start", null, undefined]) {
+  for (const id of ["ask:0", "fail:1", "discuss:t1", "change:r1", "restart"]) assert.equal(controlLook(id), "outlined", id);
+  for (const id of ["pick:r1", "side-range:r1", "ranges-more", "refresh", "start", null, undefined]) {
     assert.equal(controlLook(id), null, String(id));
   }
 });
@@ -34,13 +34,13 @@ test("controlLook: start: is outlined, the other sending controls solid, the res
 test("buttonPaint: outlined is an ink border on the card's ground; solid and plain keep #65's colours", () => {
   for (const [name, hostTheme, own] of THEMES) {
     const t = screenTheme(hostTheme);
-    assert.deepEqual(buttonPaint(t, "outlined", false, false), { px: 12, border: 1, borderColor: own.solid, bg: own.background, text: t.foreground, hover: "bg" }, name);
-    assert.deepEqual(buttonPaint(t, "outlined", false, true), { px: 12, border: 2, borderColor: own.accent, bg: own.background, text: t.foreground, hover: "bg" }, name);
-    assert.deepEqual(buttonPaint(t, "solid", false, false), { px: 12, border: 1, borderColor: own.solid, bg: own.solid, text: own.solid_foreground, hover: "opacity" }, name);
+    assert.deepEqual(buttonPaint(t, "outlined", false, false), { px: 8, border: 1, borderColor: own.solid, bg: own.background, text: t.foreground, hover: "bg" }, name);
+    assert.deepEqual(buttonPaint(t, "outlined", false, true), { px: 8, border: 2, borderColor: own.accent, bg: own.background, text: t.foreground, hover: "bg" }, name);
+    assert.deepEqual(buttonPaint(t, "solid", false, false), { px: 8, border: 1, borderColor: own.solid, bg: own.solid, text: own.solid_foreground, hover: "opacity" }, name);
     assert.equal(buttonPaint(t, "solid", false, true).borderColor, own.accent_ground, name);
     assert.deepEqual(buttonPaint(t, null, false, false), { px: 8, border: 1, borderColor: own.border, bg: own.background, text: t.foreground, hover: "bg" }, name);
     assert.equal(buttonPaint(t, null, true, false).bg, own.selected, name);
-    assert.equal(buttonPaint(t, null, false, true).borderColor, t.foreground, name);
+    assert.equal(buttonPaint(t, null, false, true).borderColor, t.accent, name);
   }
   // A theme without solid colours draws both looks plain.
   const bare = { background: "#ffffff", foreground: "#000000", border: "#cccccc", accent: "#00ff00" };
@@ -75,12 +75,12 @@ function drawn(hostTheme, id, label, focused = false) {
   return host.counts.texts.slice();
 }
 
-test("main.js draws Ask to start outlined and Ask the secretary to look solid, in both themes", () => {
+test("main.js draws Ask to start and Ask the secretary to look outlined, in both themes", () => {
   for (const [name, hostTheme, own] of THEMES) {
     const start = drawn(hostTheme, "start:0", "Ask to start");
     assert.deepEqual(start, ["control-start:0", own.solid, own.background, hostTheme.foreground, "Ask to start"], name);
     const ask = drawn(hostTheme, "ask:0", "Ask the secretary to look");
-    assert.deepEqual(ask, ["control-ask:0", own.solid, own.solid, own.solid_foreground, "Ask the secretary to look"], name);
+    assert.deepEqual(ask, ["control-ask:0", own.solid, own.background, hostTheme.foreground, "Ask the secretary to look"], name);
     const plain = drawn(hostTheme, "ranges-more", "More");
     assert.deepEqual(plain, ["control-ranges-more", own.border, own.background, hostTheme.foreground, "More"], name);
   }
@@ -91,6 +91,6 @@ test("main.js draws the keyboard cursor on Ask to start in the accent colour", (
     const start = drawn(hostTheme, "start:0", "Ask to start", true);
     assert.deepEqual(start, ["control-start:0", own.accent, own.background, hostTheme.foreground, "Ask to start"], name);
     const ask = drawn(hostTheme, "ask:0", "Ask the secretary to look", true);
-    assert.equal(ask[1], own.accent_ground, name);
+    assert.equal(ask[1], own.accent, name);
   }
 });

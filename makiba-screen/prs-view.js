@@ -7,9 +7,10 @@
 // stand-ins.
 //
 // The heading, then the rows (all of them, with no box of their own: the
-// column or the screen scrolls, Issue #134): `ref · title` at the
-// left, the words at the right (the blocked colour when the row's checks
-// failed on an open pull request, else muted), under the row the model's
+// column or the screen scrolls, Issue #134): the words (the
+// blocked colour when the row's checks failed on an open pull request, else
+// muted) with the row's control at the right end, then `ref · title` across
+// the row (Issue #126), under it the model's
 // said lines (merge state, merge order, "also under"; Issue #44) muted, and
 // its marks of what the model does not word, in the blocked colour. With no
 // row, the sentence for an empty list. The heading and that sentence are in
@@ -19,6 +20,7 @@
 // not); a row whose repo or pr cannot be used has no control and draws its
 // "Not opened: ..." lines in the blocked colour.
 import { NOT_IN } from "./prs.js";
+import { labelRow } from "./card-actions.js";
 import { PR_OPEN_WORDS } from "./pr-open.js";
 
 // Issue #65: the state's mark before the words, when the screen
@@ -45,15 +47,8 @@ export function renderPullRequests(screen, prs, ui) {
   const row = (r) =>
     v_flex()
       .gap(2)
-      .child(
-        h_flex()
-          .gap(8)
-          .justify_between()
-          .items_center()
-          .child(screen.line(r.left, t.foreground))
-          .child(marked(screen, r.look, screen.line(r.words, r.blocked ? t.blocked : t.muted), h_flex))
-          .children(open(r)),
-      )
+      .children(labelRow(h_flex, div, [marked(screen, r.look, screen.line(r.words, r.blocked ? t.blocked : t.muted), h_flex)], open(r)[0] ?? null))
+      .child(screen.line(r.left, t.foreground))
       .children((r.said || []).map((s) => screen.line(s, t.muted)))
       .children(r.marks.map((m) => screen.line(m, t.blocked)))
       .children(notOpened(r).map((m) => screen.line(m, t.blocked)));

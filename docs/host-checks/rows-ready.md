@@ -11,9 +11,8 @@ draws the same parts as today from a model without them (the checks of
 each part's own file).
 
 1. The part's heading is the model's words with the count of rows drawn.
-   Each ready row is a row in three layers: the title in bold; under it a
-   small monospace detail line, readable in both themes; at the right end a
-   round state tag with its mark and the model's words, and the age in
-   small monospace (a grey "Not started"), with **Ask to start** at the
-   right end and the why line under it; the rows scroll in their box and
+   Each ready row's first line has a round state tag with its mark and the
+   model's words (a grey "Not started") and, at the right end, **Ask to
+   start**. Under it the title in bold, across the row; then a small
+   monospace detail line, readable in both themes, and the why line; the rows scroll in their box and
    the keys' cursor reveals a row as today (ready.md).

@@ -102,15 +102,16 @@ export function failureLook(unattended) {
   return unattended === true ? "unattended" : "failed";
 }
 
-// A control's look by its id (Issue #65, #86): the controls that send (#17)
-// are solid, except "Ask to start" (start:), drawn outlined so the ready
-// rows read lighter; every other control is plain (null). What a control
-// sends and its keys do not depend on its look.
+// A control's look by its id (Issue #126): solid for the act the screen
+// recommends (at most one in a card), outlined in ink for a card's other
+// acts, plain (null) for what only changes what the screen shows. What a
+// control sends and its keys do not depend on its look.
+const SOLID = /^(merge-approve:|range-approve:|hand-merge-open:|(act-yes|merge-send|range-send|restart-yes)$)/;
+const OUTLINED = /^((start|ask|fail|discuss|change|answer-yes|answer-no|pr-open):|task:[0-9]+:x?[0-9]+:pr-open:|((act|merge|range|restart)-cancel|restart)$)/;
 export function controlLook(id) {
   if (typeof id !== "string") return null;
-  if (/^start:/.test(id)) return "outlined";
-  if (/^(ask|fail|discuss|change):/.test(id)) return "solid";
-  return null;
+  if (SOLID.test(id)) return "solid";
+  return OUTLINED.test(id) ? "outlined" : null;
 }
 
 /**
@@ -123,12 +124,12 @@ export function buttonPaint(t, look, selected = false, cursor = false) {
   const inked = typeof t.solid === "string" && typeof t.solid_foreground === "string";
   const ground = t.background ?? t.surface;
   if (look === "solid" && inked) {
-    return { px: 12, border: cursor ? 2 : 1, borderColor: cursor ? t.accent_ground : t.solid, bg: t.solid, text: t.solid_foreground, hover: "opacity" };
+    return { px: 8, border: cursor ? 2 : 1, borderColor: cursor ? t.accent_ground : t.solid, bg: t.solid, text: t.solid_foreground, hover: "opacity" };
   }
   if (look === "outlined" && inked) {
-    return { px: 12, border: cursor ? 2 : 1, borderColor: cursor ? t.accent : t.solid, bg: selected ? t.selected ?? t.hover : ground, text: t.foreground, hover: "bg" };
+    return { px: 8, border: cursor ? 2 : 1, borderColor: cursor ? t.accent : t.solid, bg: selected ? t.selected ?? t.hover : ground, text: t.foreground, hover: "bg" };
   }
-  return { px: 8, border: cursor ? 2 : 1, borderColor: cursor ? t.foreground : t.border, bg: selected ? t.selected ?? t.hover : ground, text: t.foreground, hover: "bg" };
+  return { px: 8, border: cursor ? 2 : 1, borderColor: cursor ? t.accent : t.border, bg: selected ? t.selected ?? t.hover : ground, text: t.foreground, hover: "bg" };
 }
 
 /**

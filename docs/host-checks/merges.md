@@ -33,11 +33,11 @@ read). Check 6 uses the real `makiba` program.
 
 1. With the window narrow (one column): under the answer card "Approve the
    design?", four more cards follow, before the ranges. The first has the
-   title "example-org/loom-3#1217" over the small line "loom-3 · t3", the
-   "Needs you" tag and "3 min" at the right with an "Approve exactly
-   this" control; under it "squash",
+   "Needs you" tag and "3 min" on its first line; under it the title
+   "example-org/loom-3#1217", the small line "loom-3 · t3", "squash",
    "Gate: Text 21" in the quiet colour, and "Text 22" and "Text 23" in the
-   blocked (red) colour. The second, "example-org/loom-2#1219", reads
+   blocked (red) colour; and at its foot, at the right, an "Approve exactly
+   this" control. The second, "example-org/loom-2#1219", reads
    "merge" and "Gate: Text 24", with no red line, and its own "Approve
    exactly this" control. The third has the bold
    heading "example-org/loom-3#1220" with the ◆ mark, the line

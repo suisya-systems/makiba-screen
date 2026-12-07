@@ -5,7 +5,9 @@ range has a card of its own, after the answer and merge cards and above
 the ranges, with the range's title, makiba's "needs your approval" in the
 filled yellow-green tag, a small line "#N · project · what it would start",
 and **Approve exactly this**. What it would start is in makiba's own words
-(Issue #151), or "Would start: K" with a makiba that does not send them. The range's row in the ranges part keeps **Ask
+(Issue #151), or "Would start: K" with a makiba that does not send them. Until makiba has read the whole range once, the
+line says that makiba is still reading it, with no number, and there is no
+button (Issue #162). The range's row in the ranges part keeps **Ask
 to change it** and its grey state. What the button does is in
 range-approve.md.
 
@@ -57,3 +59,35 @@ For checks 1 to 4, use the stand-in (stand-in.md) with
 8. Set **makiba program** back to the real `makiba`. When a range is next
    proposed for you, its card's small line ends in makiba's words, in the
    language of the rest of the card.
+9. Point **makiba program** at a stand-in file holding these two lines,
+   which make range 118 of the Japanese recording one that makiba has not
+   read yet, and press **Refresh**:
+
+   ```
+   #!/bin/sh
+   sed -e '/"approve": {/,/^        },/c "approve": null,' -e 's/"read_id": 100629/"read_id": null/' /abs/path/makiba-screen/tests/fixtures/model-range-approve-eaa95bb-ja.json
+   ```
+
+   The small line of range 118's card reads
+   "#118 · loom-2 · makiba が読み込み中のため、まだ承認できません", with no
+   "Would start" and no button in the card. With the window wide (three
+   columns) and narrowed to one column, in a light and in a dark theme, the
+   whole line can be read: where it is too long it goes on to a second line.
+10. In the stand-in file of check 9, put `-en.json` in place of `-ja.json`
+    and press **Refresh**: the small line reads "#118 · loom-2 · makiba is
+    still reading it, so it cannot be approved yet".
+11. Point **makiba program** at a stand-in file holding these two lines, a
+    range that makiba has read and that would start nothing, and press
+    **Refresh**: the small line reads "#118 · loom-2 · Would start: 0" and
+    **Approve exactly this** is in the card. Do not press **Send approval**.
+
+    ```
+    #!/bin/sh
+    sed '/"would_start": \[/,/^          \]/c "would_start": []' /abs/path/makiba-screen/tests/fixtures/model-range-approve-eaa95bb-en.json
+    ```
+12. Set **makiba program** back to the real `makiba`. When a range is next
+    proposed for you, press **Refresh** at once: until makiba has read it,
+    its card's small line ends in the words of check 9 or 10, in the language
+    of the rest of the card, with no button. After a later read the words
+    are gone and the button is there. If makiba has already read the range
+    when you look, the words are never seen.

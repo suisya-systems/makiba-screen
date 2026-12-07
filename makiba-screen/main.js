@@ -3132,7 +3132,7 @@ export default class MakibaScreen extends View {
     if (fold === null) return line;
     if (fold.control === null) return [...line, ...fold.lines];
     const end = div().flex_none().child(fold.control);
-    return [h_flex().min_w(0).gap(SPACE.pieces).items_end().children(line).child(end), ...fold.lines];
+    return [h_flex().min_w(0).gap(SPACE.pieces).items_center().children(line).child(end), ...fold.lines];
   }
 
   answerSummary(id) {

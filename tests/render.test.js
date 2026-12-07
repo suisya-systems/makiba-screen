@@ -45,11 +45,18 @@ async function readScreen(answer, theme) {
   return { screen, cx };
 }
 
+// The reference recording with every row and line object removed (Issue #117:
+// the recording now carries them).
+function withoutRows(text) {
+  return JSON.stringify(JSON.parse(text, (k, v) => ((k === "row" || k === "line") && v !== null && typeof v === "object" ? undefined : v)));
+}
+
 // The rows fixtures, and the reference recording without the rows (drawn as today).
 for (const name of ["./fixtures/model-interface-2-rows-en.json", "./fixtures/model-interface-2-rows-ja.json", "../reference/makiba/model-en.json"]) {
   for (const [look, theme] of Object.entries(THEMES)) {
     test(`${name}, ${look}: every render finishes and reads each part's rows a bounded number of times`, async () => {
-      const { screen, cx } = await readScreen(fixture(name), theme);
+      const text = name.startsWith("../reference/") ? withoutRows(fixture(name)) : fixture(name);
+      const { screen, cx } = await readScreen(text, theme);
       assert.equal(screen.state.phase, "ok", screen.state.message);
       const ready = JSON.parse(fixture(name)).model.ready.rows.length;
       assert.ok(ready > 50, "the fixture has many ready rows");

@@ -16,6 +16,7 @@
 // nothing. An older makiba that sends no `merges` draws no card.
 // An entry with `card` (Issue #123, merge-card.js) has its words in `plain`:
 // its first line says what is asked, in the place of the row's title.
+import { readIssue } from "./issue.js";
 import { readRow } from "./structure.js";
 import { unsaid } from "./row-words.js";
 import { mergeAskLine, readMergeCard } from "./merge-card.js";
@@ -123,7 +124,8 @@ function readCard(e, i, list) {
   // The project the filter reads (project-filter.js, rule K keeps a card
   // whose project cannot be read): a missing or unreadable one is a mark.
   const project = textOrNull(e, "project", at, marks);
-  return { id, project, row, rowMark, heading, ref, line, reason, warnings, approve, marks, ...(plain === null ? {} : { plain }) };
+  const issue = readIssue(e, at);
+  return { id, project, row, rowMark, heading, ref, line, reason, warnings, approve, marks, ...(plain === null ? {} : { plain }), ...(issue === null ? {} : { issue }) };
 }
 
 /**

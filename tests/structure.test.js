@@ -273,14 +273,14 @@ test("entryRows reads every entry of a part in the model's order, keeping entrie
 test("a heading's count is the number of entries the part draws, after the project filter", () => {
   const m = withRows(reference());
   assert.equal(headingCount(m, "answers"), m.answers.entries.length);
-  assert.equal(headingCount(m, "ranges"), 5);
+  assert.equal(headingCount(m, "ranges"), 7);
   assert.equal(headingCount(m, "ready"), m.ready.rows.length);
-  assert.equal(headingCount(m, "pull_requests"), 12);
+  assert.equal(headingCount(m, "pull_requests"), 16);
   assert.equal(headingCount(m, "one_off"), 2);
   assert.equal(headingCount(m, "failures"), 2, "shown plus more");
   const loom = filterModel(m, "loom").model;
   assert.equal(headingCount(loom, "ranges"), 2);
-  assert.equal(headingCount(loom, "pull_requests"), 5);
+  assert.equal(headingCount(loom, "pull_requests"), 0);
   assert.equal(headingCount(loom, "one_off"), 1);
   assert.ok(headingCount(loom, "ready") <= headingCount(m, "ready"));
   assert.equal(headingCount({}, "ranges"), null);

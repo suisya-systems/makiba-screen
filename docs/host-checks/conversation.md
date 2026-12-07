@@ -143,3 +143,19 @@ until makiba's model carries its own words for them (makiba#1522; checks
     to open the conversation here." /
     窓口と同じ名前の端末がほかにもあります。それを閉じると、ここで会話を開けます。
     Nothing makes these on purpose; the tests pin them.
+20. The green border follows a click (Issue #164). Click Open under the
+    secretary's line, then in turn Half, Whole, Quarter and Half: after each
+    click the green border is on the button just clicked. Click Close: the
+    border is on Open.
+21. The chosen size is plain to see (Issue #164). Click Open, then Half:
+    Half has a thick bar along its bottom edge, under its words (black in a
+    light theme, near-white in a dark one); Quarter, Whole and Close have
+    none. Press the Right arrow twice: the green border goes to Whole, then
+    Close, and the bar stays under Half. Point at Half with the mouse: the
+    bar still shows, and the button keeps its size. Press Enter: the
+    conversation closes and the border is on Open. Do this once in a light
+    and once in a dark theme.
+22. Open by keyboard (Issue #164). With the conversation closed and the
+    green border on Open, press Enter. Come back onto the screen with
+    `pane.go` up: the border and the bar are both on Quarter. Press Enter:
+    nothing moves.

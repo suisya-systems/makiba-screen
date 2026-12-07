@@ -71,7 +71,9 @@ import {
   PANEL_START,
   findSecretary,
   OPEN_LOOK_MS,
+  panelAim,
   panelReduce,
+  chosenSize,
   commandWanted,
   panelLine,
   readFailedWords,
@@ -168,7 +170,7 @@ import { ENDED_OPEN_WORDS, labelledRange } from "./range-label.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
 import { ROW_PIECES, unsaid } from "./row-words.js";
 import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint, fieldPaint } from "./look.js";
-import { INDENT, SPACE, barCell, card, pressable, roundLabel } from "./parts.js";
+import { INDENT, SPACE, barCell, card, chosenBar, pressable, roundLabel } from "./parts.js";
 import { actionRow, labelRow } from "./card-actions.js";
 import { CONFIRM_SPACE, confirmGroups, confirmUnderRule } from "./confirm-space.js";
 import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
@@ -1074,8 +1076,12 @@ export default class MakibaScreen extends View {
   // One event into the panel's state machine (conversation.js panelReduce),
   // then the commands it gives are run.
   dispatch(event, cx) {
+    const before = this.panelState.panel.size;
     const out = panelReduce(this.panelState, event);
     this.panelState = out.state;
+    // Issue #164: the panel opening or closing moves the line's buttons.
+    const aim = panelAim(before, out.state.panel.size, this.cursorAim ?? keepCursor(this.lineControls, this.keyCursor));
+    if (aim !== null) this.cursorAim = aim;
     // A closed panel (closed, gone, given up) ends every Discussing mark.
     this.discussing = discussingAfter(this.discussing, { entryIds: null, panelHeld: panelHeld(this.panelState) });
     for (const command of out.commands) this.runCommand(command, cx);
@@ -1286,7 +1292,10 @@ export default class MakibaScreen extends View {
       return;
     }
     if (action.kind === "panel") {
+      // Issue #164: the keys' cursor goes to the pressed button.
+      this.cursorAim = { id: action.id, inList: false };
       this.pressPanel(action.id, cx);
+      cx.notify();
       return;
     }
     // Discuss and change only open their field (Issue #137).
@@ -1488,7 +1497,7 @@ export default class MakibaScreen extends View {
     const open = this.talkState.target;
     const talking = open !== null && open.kind === "discuss" && actAction(id)?.id === open.n;
     const own = talking ? null : answerCardLook(id, this.state.acts);
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, own ?? controlLook(id));
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, own ?? controlLook(id), chosenSize(id, this.panelState.panel.size));
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's
@@ -1515,7 +1524,7 @@ export default class MakibaScreen extends View {
   // characters. With wrap (a range's line, #57) it gets min_w(0), as
   // line() does, and shrinks and wraps beside its neighbour in a narrow
   // column.
-  button(id, label, onClick, selected, cursor = false, wrap = false, look = null) {
+  button(id, label, onClick, selected, cursor = false, wrap = false, look = null, chosen = false) {
     const t = theme();
     // Issue #65, #126: a solid button in the theme's solid colours (ink on
     // paper, paper on ink), an outlined one with an ink border on the
@@ -1532,6 +1541,7 @@ export default class MakibaScreen extends View {
       .when(paint.hover === "bg", (el) => el.hover((s) => s.bg(t.hover)))
       .when(paint.hover === "opacity", (el) => el.hover((s) => s.opacity(0.85)))
       .child(label)
+      .when(chosen, (el) => el.relative().child(chosenBar(div(), t)))
       .on_click((_e, cx) => onClick(cx));
   }
 

@@ -41,6 +41,11 @@ export function pressable(el, paint) {
   return el.rounded(6).border(paint.border).border_color(paint.borderColor).bg(paint.bg);
 }
 
+/** The bar of the chosen one of several buttons (Issue #164), drawn over the button's own lower padding: no size changes. */
+export function chosenBar(el, t) {
+  return el.absolute().bottom_0().left(SPACE.pieces).right(SPACE.pieces).h(3).bg(t.solid ?? t.foreground);
+}
+
 /** One cell of a bar. */
 export function barCell(el, height, color) {
   return el.w(4).h(height).rounded(1).bg(color);

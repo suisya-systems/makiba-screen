@@ -1989,7 +1989,7 @@ export default class MakibaScreen extends View {
     const drop =
       popup === undefined
         ? v_flex().gap(SPACE.rows).child(trigger).when(list !== null, (el) => el.child(list))
-        : popup.new("project-menu-popup", trigger).anchor("bottom_left").when(list !== null, (el) => el.content(list));
+        : popup.new("project-menu-popup", trigger).anchor("top_left").when(list !== null, (el) => el.content(list));
     return v_flex()
       .gap(SPACE.rows)
       .child(drop)

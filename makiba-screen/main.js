@@ -74,6 +74,8 @@ import {
   panelReduce,
   commandWanted,
   panelLine,
+  readFailedWords,
+  failedText,
   screenKey,
   panelHeld,
   tabKey,
@@ -468,6 +470,8 @@ export default class MakibaScreen extends View {
     // The panel's words from the last readable conversation: an open panel
     // keeps its controls while the model cannot be read (Issue #9).
     this.panelWords = null;
+    // Its failure words (Issue #132), kept the same way.
+    this.panelFailedWords = null;
     // The keyboard (Issue #12): herdr-app's pane.go onto the screen sends
     // "focus" ("focusable" in mod.json); the root, always drawn, holds it.
     this.focus = cx.focus_handle();
@@ -783,7 +787,10 @@ export default class MakibaScreen extends View {
     // (closed or moved with herdr-app's own controls) is closed.
     if (out.answer.ok) {
       const conv = this.state.view.conversation;
-      if (conv && conv.ok === true) this.panelWords = conv.words;
+      if (conv && conv.ok === true) {
+        this.panelWords = conv.words;
+        this.panelFailedWords = readFailedWords(this.state.model);
+      }
       const event = { type: "refresh_ok", panes: listPanes() };
       if (panelAvailable()) {
         event.conversation = {
@@ -2754,6 +2761,7 @@ export default class MakibaScreen extends View {
       state: this.panelState.panel,
       available: panelAvailable(),
       words: this.panelWords,
+      failedWords: this.panelFailedWords,
     });
     // The root's keys act on the controls drawn now, in draw order
     // (renderPanelLine is drawn once per render: on top while open, in the
@@ -2772,7 +2780,7 @@ export default class MakibaScreen extends View {
           .gap(SPACE.rows)
           .children(line.controls.map((c) => this.control(c.id, c.label, c.selected))),
       )
-      .when(this.panelState.error !== null, (el) => el.child(this.line(this.panelState.error, t.blocked)));
+      .when(this.panelState.error !== null, (el) => el.child(this.line(failedText(this.panelState.error, this.panelState.errorWord, this.panelFailedWords), t.blocked)));
   }
 
   // Words in monospace, every character an element of its own, so that no

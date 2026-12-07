@@ -224,6 +224,16 @@ export function approveLine(snap) {
   return `makiba merge approve ${snap.id}`;
 }
 
+/**
+ * The words of the line the approval runs, shown under the id field while it
+ * holds exactly the entry's id (Issue #136), or null. Display only: what runs
+ * is still approveVector's, after `makiba screen confirm`.
+ * @returns {string[]|null}
+ */
+export function mergeTypedWords(id, typed) {
+  return isEntryId(id) && typed === String(id) ? [...approveLine({ id }).split(" "), "--yes"] : null;
+}
+
 /** The control passed to `makiba screen confirm`, built from the snapshot's id only. */
 export function confirmControl(snap) {
   return JSON.stringify({ key: "range.approve", confirm: { act: "merge_approve", id: String(snap.id) } });

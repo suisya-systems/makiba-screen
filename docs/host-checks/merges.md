@@ -8,6 +8,7 @@ gate's reason ("Gate: …"), each warning in the blocked colour, and
 "Approve exactly this": a control on a card whose entry the screen can
 approve (Issue #103; what its press does is checked in merge-approve.md),
 else a quiet label that presses nothing. Drawing the cards runs nothing.
+An entry with makiba's plain words is drawn as merge-card.md says.
 
 For checks 1 to 5, use the stand-in (stand-in.md) with a recording that
 holds merges. No recording of makiba with merges exists yet, so make one

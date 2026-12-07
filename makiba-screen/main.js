@@ -136,6 +136,7 @@ import {
 } from "./range-approve.js";
 import { readWaitingRanges } from "./range-waiting.js";
 import { handMergeAction, readHandMerges } from "./hand-merges.js";
+import { mergeFoldAction, mergeFolds } from "./merge-card.js";
 import {
   MERGE_APPROVE_START,
   createMergeApprover,
@@ -1208,7 +1209,8 @@ export default class MakibaScreen extends View {
     }
     // A group of the range card (Issue #106): opens or folds its Issues in
     // place; the screen's own state only, nothing is sent.
-    const fold = foldAction(id);
+    // So does a merge card's fold (Issue #123).
+    const fold = foldAction(id) ?? mergeFoldAction(id);
     if (fold !== null) {
       this.rangeFolds = foldToggle(this.rangeFolds, fold.id);
       cx.notify();
@@ -2035,13 +2037,11 @@ export default class MakibaScreen extends View {
       const label = d !== null && d.kind === "button" ? this.control(d.control.id, d.control.words, false) : quiet;
       const lines = [
         ...(c.rowMark !== null ? [this.line(c.rowMark, t.blocked)] : []),
-        ...(c.line !== null ? [this.line(c.line, t.foreground)] : []),
-        ...(c.reason !== null ? [this.line(c.reason, t.muted)] : []),
-        ...c.warnings.map((w) => this.line(w, t.blocked)),
+        ...this.mergeSaid(c, d),
         ...c.marks.map((x) => this.line(x, t.blocked)),
         ...act.marks.map((x) => this.line(x, t.blocked)),
       ];
-      const after = [...this.mergeActLines(c.id, d), ...(shown !== null && shown.id === c.id ? [this.renderMergeShownLine()] : [])];
+      const after = [...this.mergeActLines(c, d), ...(shown !== null && shown.id === c.id ? [this.renderMergeShownLine()] : [])];
       if (c.row !== null) return card(v_flex(), t).child(this.cardRow(c.row, { foot: [label], extra: lines, after }));
       return card(v_flex(), t)
         .gap(4)
@@ -2053,6 +2053,44 @@ export default class MakibaScreen extends View {
     return [...top, ...cards];
   }
 
+  // What a merge card says under its first lines. With the model's card words
+  // (Issue #123, c.plain): OWNER/NAME#N · method, the gate line, and the two
+  // folds; nothing while its confirmation is open, which says the same.
+  // Without them: the gate's reason and each warning.
+  mergeSaid(c, d) {
+    const t = theme();
+    const line = c.line !== null ? [this.line(c.line, t.foreground)] : [];
+    if (c.plain === undefined) return [...line, ...(c.reason !== null ? [this.line(c.reason, t.muted)] : []), ...c.warnings.map((w) => this.line(w, t.blocked))];
+    if (d !== null && d.kind === "confirm") return [];
+    const warnings = this.mergeFold(c, "warnings");
+    const reason = this.mergeFold(c, "reason");
+    const heads = [...warnings.head, ...reason.head];
+    return [
+      ...line,
+      this.line(c.plain.gate, t.foreground),
+      ...(heads.length > 0 ? [h_flex().gap(4).items_center().flex_wrap().children(heads)] : []),
+      ...warnings.lines,
+      ...reason.lines,
+    ];
+  }
+
+  // One fold of a merge card (Issue #123): the warnings, after the mark of
+  // what needs a look, or the gate's full text. `head`: its control, and
+  // nothing when there is nothing to open; `lines`: what it opens, while it
+  // is open. A press changes only what the screen shows (rangeFolds).
+  mergeFold(c, name) {
+    const t = theme();
+    const texts = name === "warnings" ? c.warnings : c.reason !== null ? [c.reason] : [];
+    if (texts.length === 0) return { head: [], lines: [] };
+    const id = mergeFolds(c.id)[name];
+    const open = this.rangeFolds.includes(id);
+    const control = this.control(id, c.plain[name], open);
+    return {
+      head: name === "warnings" ? [this.mark("unattended"), control] : [control],
+      lines: open ? texts.map((x) => this.line(x, name === "warnings" ? t.blocked : t.muted)) : [],
+    };
+  }
+
   // What stands in a merge card for the act (Issue #103, merge-approve.js
   // mergeApproveDraw): the line while the check or the run is out, or the
   // confirmation (its first line, the pull request, the full head, the
@@ -2060,8 +2098,9 @@ export default class MakibaScreen extends View {
   // in a box that scrolls when long, the type words, the id field, the line
   // it runs while the field holds exactly the id (Issue #136), a refused
   // check's line, Cancel and Send approval).
-  mergeActLines(id, d) {
+  mergeActLines(c, d) {
     const t = theme();
+    const id = c.id;
     if (d === null || d.kind === "button") return [];
     if (d.kind === "line") return [this.line(d.text, t.muted)];
     const field = (f) =>
@@ -2069,15 +2108,26 @@ export default class MakibaScreen extends View {
         .gap(8)
         .items_start()
         .child(div().flex_none().w(120).text_color(t.muted).child(f.label))
-        .child(v_flex().min_w(0).gap(2).children(f.values.map((v) => div().min_w(0).font_family(MONO).text_color(t.foreground).child(v))));
+        .child(v_flex().min_w(0).gap(2).children(f.values.map((v) => (typeof v === "string" ? div().min_w(0).font_family(MONO).text_color(t.foreground).child(v) : v))));
     const approval =
       d.approval === null
         ? []
         : [questionBoxed(d.approval) ? div().id(`merge-approval-${id}`).h(96).overflow_y_scrollbar().child(this.line(d.approval, t.foreground)) : this.line(d.approval, t.foreground)];
+    // Issue #123: with the model's card words, the reason and the warnings
+    // are the card's folds here, each once; else in full, as before.
+    const plain = d.card !== undefined && c.plain !== undefined;
+    const warnings = plain ? this.mergeFold(c, "warnings") : null;
+    const said = plain
+      ? [
+          field(warnings.head.length > 0 ? { label: d.warnings.label, values: [h_flex().gap(4).items_center().children(warnings.head)] } : d.warnings),
+          ...warnings.lines,
+          ...((reason) => [...(reason.head.length > 0 ? [h_flex().children(reason.head)] : []), ...reason.lines])(this.mergeFold(c, "reason")),
+        ]
+      : [this.line(d.reason, t.muted), field(d.warnings)];
     const runs = mergeTypedWords(id, this.mergeInput.value());
     return [
       confirmUnderRule(v_flex, t.border, 4, [
-        [this.line(d.title, t.foreground), ...d.fields.map(field), this.line(d.reason, t.muted), field(d.warnings)],
+        [...(d.title !== null ? [this.line(d.title, t.foreground)] : []), ...d.fields.map(field), ...said],
         approval,
         [
           this.line(d.typeWords, t.foreground),

@@ -120,7 +120,7 @@ import {
   RESTART_START,
 } from "./restart.js";
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote, NOTE_WORDS } from "./answer-note.js";
-import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerOffer, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
+import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import {
   RANGE_APPROVE_START,
   createRangeApprover,
@@ -1365,8 +1365,9 @@ export default class MakibaScreen extends View {
     // A sidebar entry (#63) wraps too, in the sidebar's narrow column.
     const wrap = id.startsWith("pick:") || id.startsWith("side-");
     // Issue #126: a card's actions are outlined, its one primary act solid
-    // (look.js controlLook).
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, controlLook(id));
+    // (look.js controlLook); an answer card's is its recommended answer
+    // (Issue #99, acts.js answerCardLook).
+    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, answerCardLook(id, this.state.acts) ?? controlLook(id));
   }
 
   // One tick of the timer: while an open waits, look once at herdr-app's
@@ -2140,7 +2141,7 @@ export default class MakibaScreen extends View {
     // Issue #96: no Answer button while a range check or approval is out.
     // Issue #103: nor while a merge check or approval is out.
     const offered = s.phase === "ok" && !rangeApproveBusy(this.rangeState) && !mergeApproveBusy(this.mergeState) ? answerOffer(s.acts, id) : null;
-    return actControls(this.actState, id, offered);
+    return actControls(this.actState, id, offered, answerRecommended(s.acts, id));
   }
 
   // An answer card's footer row (Issue #126): "Discuss it first", then
@@ -2152,7 +2153,7 @@ export default class MakibaScreen extends View {
   }
 
   // Under an answer card's footer row: the confirmation (its line, the
-  // question, the note, Cancel first, then Send) or the line while the run is out;
+  // recommended answer, the question, the note, Cancel first, then Send) or the line while the run is out;
   // then the last answer's outcome when it was this entry's.
   actLines(id, question) {
     const t = theme();
@@ -2164,9 +2165,11 @@ export default class MakibaScreen extends View {
       typeof question === "string"
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
         : [];
+    // Issue #99: which answer the secretary recommends.
+    const rec = drawn.recommended ? [this.line(drawn.recommended, t.foreground)] : [];
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
     // Both cards that draw this leave 4 px between their lines.
-    return [confirmUnderRule(v_flex, t.border, 4, [[this.line(drawn.text, t.foreground), ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
+    return [confirmUnderRule(v_flex, t.border, 4, [[this.line(drawn.text, t.foreground), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
   }
 
   // The optional note in an answer's confirmation (Issue #100): its label,

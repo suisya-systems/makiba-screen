@@ -119,6 +119,7 @@ import {
   bandHasRestartRow,
   RESTART_START,
 } from "./restart.js";
+import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote, NOTE_WORDS } from "./answer-note.js";
 import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerOffer, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import {
   RANGE_APPROVE_START,
@@ -154,7 +155,7 @@ import { CENTRE_START, centreReduce, sidebarAction, selectRegions, rangeEntries,
 import { toneColor as viewToneColor } from "./views.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
 import { ROW_PIECES, unsaid } from "./row-words.js";
-import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint } from "./look.js";
+import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint, fieldPaint } from "./look.js";
 import { actionRow, labelRow } from "./card-actions.js";
 import { CONFIRM_SPACE, confirmGroups, confirmUnderRule } from "./confirm-space.js";
 import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
@@ -357,7 +358,7 @@ export default class MakibaScreen extends View {
     // The one restarter (Issue #75, restart.js): run only from restartRun.
     this.restarter = createRestarter({ exec, settings: () => this.runSettings });
     // The one actor (Issue #95, acts.js): `makiba answer`, run only from actRun.
-    this.actor = createActor({ exec, settings: () => this.runSettings });
+    this.actor = createActor({ exec, settings: () => this.runSettings, plan: planNotedAnswer });
     // The one range approver (Issue #96, range-approve.js): `makiba screen
     // confirm`, then `makiba range approve … --yes`, run only from
     // rangeRun, with the settings copied at the press. The typed id's field.
@@ -367,11 +368,13 @@ export default class MakibaScreen extends View {
     // the root takes the keyboard back only from it, never from a settings
     // field the person is typing in.
     this.rangeHasKeys = false;
-    this.rangeInput.on("focus", () => {
+    this.rangeInput.on("focus", (_e, cx) => {
       this.rangeHasKeys = true;
+      cx.notify();
     });
-    this.rangeInput.on("blur", () => {
+    this.rangeInput.on("blur", (_e, cx) => {
       this.rangeHasKeys = false;
+      cx.notify();
     });
     // The one merge approver (Issue #103, merge-approve.js): `makiba screen
     // confirm`, then `makiba merge approve <id> --yes`, run only from
@@ -380,11 +383,32 @@ export default class MakibaScreen extends View {
     this.mergeApprover = createMergeApprover({ exec });
     this.mergeInput = InputState.new({ placeholder: "" });
     this.mergeHasKeys = false;
-    this.mergeInput.on("focus", () => {
+    this.mergeInput.on("focus", (_e, cx) => {
       this.mergeHasKeys = true;
+      cx.notify();
     });
-    this.mergeInput.on("blur", () => {
+    this.mergeInput.on("blur", (_e, cx) => {
       this.mergeHasKeys = false;
+      cx.notify();
+    });
+    // The answer's optional note (Issue #100, answer-note.js): its field, the
+    // text in it, whether it holds the keyboard, and the note kept of an
+    // answer that failed.
+    this.noteInput = InputState.new({ placeholder: "" });
+    this.noteText = "";
+    this.noteHasKeys = false;
+    this.noteKept = null;
+    this.noteInput.on("change", (_e, cx) => {
+      this.noteText = String(this.noteInput.value() ?? "");
+      cx.notify();
+    });
+    this.noteInput.on("focus", (_e, cx) => {
+      this.noteHasKeys = true;
+      cx.notify();
+    });
+    this.noteInput.on("blur", (_e, cx) => {
+      this.noteHasKeys = false;
+      cx.notify();
     });
     // Issue #136: typing redraws, so the line the id runs comes and goes; it runs nothing.
     this.mergeInput.on("change", (_e, cx) => cx.notify());
@@ -533,6 +557,8 @@ export default class MakibaScreen extends View {
     this.sendState = sendReduce(this.sendState, { type: "settings_changed" }).state;
     this.restartState = restartReduce(this.restartState, { type: "settings_changed" }).state;
     this.actState = actReduce(this.actState, { type: "settings_changed" }).state;
+    this.noteKept = null;
+    this.noteKeysBack();
     const rangeChanged = rangeApproveReduce(this.rangeState, { type: "settings_changed" });
     this.rangeState = rangeChanged.state;
     this.rangeRun(rangeChanged.commands, cx);
@@ -759,6 +785,7 @@ export default class MakibaScreen extends View {
     this.restartState = restartReduce(this.restartState, { type: "read", hasRow }).state;
     // A confirmation whose answer the model no longer offers closes (#95).
     this.actState = actReduce(this.actState, { type: "read", acts: out.answer.ok ? this.state.acts : [] }).state;
+    this.noteKeysBack();
     // A range confirmation whose range no longer offers the same closes
     // (#96); its commands (the keyboard back to the root) are the caller's
     // to run, after its own read_end commands.
@@ -778,6 +805,7 @@ export default class MakibaScreen extends View {
     const before = [this.actState.shown, this.restartState.shown, this.mergeState.shown];
     // An unreadable answers list or band says nothing about what is gone.
     this.actState = actReduce(this.actState, { type: "seen", acts: ok ? readAnswerList(out.answer.model) : null }).state;
+    this.noteKept = keptSeen(this.noteKept, ok ? readAnswerList(out.answer.model) : null);
     const band = ok ? frameView(out.answer).band : null;
     const bandRead = band !== null && band.ok === true;
     this.restartState = restartReduce(this.restartState, { type: "seen", ok: bandRead, hasRow: bandRead && bandHasRestartRow(band) }).state;
@@ -809,9 +837,25 @@ export default class MakibaScreen extends View {
     const out = actReduce(this.actState, event);
     const opened = out.state.phase === "confirming" && (this.actState.phase !== "confirming" || this.actState.id !== out.state.id || this.actState.answer !== out.state.answer);
     this.actState = out.state;
-    if (opened) this.cursorAim = { id: "act-cancel", inList: false };
+    if (opened) {
+      this.cursorAim = { id: "act-cancel", inList: false };
+      // Issue #100: a confirmation opens with no note, or with the one kept
+      // when this very answer failed.
+      this.noteText = keptFor(this.noteKept, out.state.id, out.state.answer);
+      this.noteInput.set_value(this.noteText);
+    }
+    this.noteKeysBack();
     this.actRun(out.commands, cx);
     cx.notify();
+  }
+
+  // Issue #100: the root takes the keyboard back from the note's field (only
+  // while that field holds it) once no answer confirmation draws it, and
+  // never from a range's or a merge's id field that was just given it.
+  noteKeysBack() {
+    if (!this.noteHasKeys || this.actState.phase === "confirming") return;
+    this.noteHasKeys = false;
+    if (!this.rangeHasKeys && !this.mergeHasKeys) this.focus.focus();
   }
 
   // The only place the screen runs `makiba answer` (Issue #95): a command of
@@ -824,7 +868,13 @@ export default class MakibaScreen extends View {
       if (command.type === "read") this.readInPlace(cx);
       else if (command.type === "run") {
         cx.spawn(async (cx) => {
-          const result = await this.actor.run(command.args);
+          const revision = this.revision;
+          const result = await this.actor.run(notedVector(command.args, command.note));
+          // Issue #100: the note of a failed answer is kept, unless the settings changed meanwhile.
+          if (revision === this.revision) {
+            const { id, answer } = this.actState;
+            this.noteKept = keptAfter(this.noteKept, { id, answer, note: command.note, ok: result.ok === true });
+          }
           this.actEvent({ type: "done", id: command.id, ok: result.ok === true, detail: result.detail }, cx);
         });
       }
@@ -844,6 +894,7 @@ export default class MakibaScreen extends View {
     const out = rangeApproveReduce(this.rangeState, { ...event, otherBusy });
     this.rangeState = out.state;
     this.rangeRun(out.commands, cx);
+    this.noteKeysBack();
     cx.notify();
   }
 
@@ -858,6 +909,7 @@ export default class MakibaScreen extends View {
     const out = mergeApproveReduce(this.mergeState, { ...event, otherBusy });
     this.mergeState = out.state;
     this.mergeRun(out.commands, cx);
+    this.noteKeysBack();
     cx.notify();
   }
 
@@ -1114,6 +1166,13 @@ export default class MakibaScreen extends View {
         const args = s.phase === "ok" ? answerVector(s.acts, act.id, act.answer) : null;
         if (args === null) return;
         this.actEvent({ ...act, args }, cx);
+      } else if (act.type === "yes") {
+        // Issue #100: the note as the field holds it now; one that cannot be
+        // sent runs nothing (the confirmation says why).
+        this.noteText = String(this.noteInput.value() ?? "");
+        const note = readNote(this.noteText);
+        if (note.kind === "refused") cx.notify();
+        else this.actEvent(note.kind === "note" ? { ...act, note: note.text } : act, cx);
       } else this.actEvent(act, cx);
       return;
     }
@@ -1359,6 +1418,29 @@ export default class MakibaScreen extends View {
       .when(paint.hover === "opacity", (el) => el.hover((s) => s.opacity(0.85)))
       .child(label)
       .on_click((_e, cx) => onClick(cx));
+  }
+
+  // A text field of a confirmation (look.js fieldPaint): herdr-app's Input
+  // is unstyled, so the box around it is drawn here, across the whole width;
+  // a click anywhere in the box gives the field the keyboard.
+  field(id, state, focused) {
+    const paint = fieldPaint(theme(), focused);
+    return div()
+      .id(id)
+      .w_full()
+      .min_w(0)
+      .min_h(32)
+      .px(paint.px)
+      .py(paint.py)
+      .rounded(6)
+      .border(paint.border)
+      .border_color(paint.borderColor)
+      .bg(paint.bg)
+      .cursor_text()
+      .child(Input.new(state))
+      .on_click(() => {
+        if (!focused) state.focus();
+      });
   }
 
   label(text) {
@@ -1998,7 +2080,7 @@ export default class MakibaScreen extends View {
         approval,
         [
           this.line(d.typeWords, t.foreground),
-          Input.new(this.mergeInput),
+          this.field("field-merge", this.mergeInput, this.mergeHasKeys),
           ...(runs !== null ? [this.monoWords(runs, t.foreground)] : []),
           ...(d.note !== null ? [this.line(d.note.text, d.note.tone === "blocked" ? t.blocked : t.muted)] : []),
         ],
@@ -2070,7 +2152,7 @@ export default class MakibaScreen extends View {
   }
 
   // Under an answer card's footer row: the confirmation (its line, the
-  // question, Cancel first, then Send) or the line while the run is out;
+  // question, the note, Cancel first, then Send) or the line while the run is out;
   // then the last answer's outcome when it was this entry's.
   actLines(id, question) {
     const t = theme();
@@ -2083,7 +2165,21 @@ export default class MakibaScreen extends View {
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
         : [];
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
-    return [confirmUnderRule(v_flex, t.border, 4, [[this.line(drawn.text, t.foreground), ...q], this.confirmButtons(controls)]), ...outcome];
+    // Both cards that draw this leave 4 px between their lines.
+    return [confirmUnderRule(v_flex, t.border, 4, [[this.line(drawn.text, t.foreground), ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
+  }
+
+  // The optional note in an answer's confirmation (Issue #100): its label,
+  // the one-line field and, with a text in it, the whole note Send sends or
+  // why it cannot be sent.
+  noteLines() {
+    const t = theme();
+    const l = noteLine(readNote(this.noteText));
+    return [
+      this.line(NOTE_WORDS.label, t.foreground),
+      this.field("field-note", this.noteInput, this.noteHasKeys),
+      ...(l === null ? [] : [this.line(l.text, l.refused ? t.blocked : t.muted)]),
+    ];
   }
 
   // The last answer's outcome on top of the answers part, once, when the
@@ -2188,7 +2284,7 @@ export default class MakibaScreen extends View {
             ...(d.boxed ? [v_flex().id(`range-approve-list-${id}`).gap(2).h(96).overflow_y_scrollbar().children(starts)] : starts),
             ...d.after.map((l) => this.line(l.text, tone(l.tone))),
           ],
-          [this.line(d.typeWords, t.foreground), Input.new(this.rangeInput), ...(d.note !== null ? [this.line(d.note.text, tone(d.note.tone))] : [])],
+          [this.line(d.typeWords, t.foreground), this.field("field-range", this.rangeInput, this.rangeHasKeys), ...(d.note !== null ? [this.line(d.note.text, tone(d.note.tone))] : [])],
           this.confirmButtons(d.controls.map((c) => this.control(c.id, c.words, false))),
         ]),
       );

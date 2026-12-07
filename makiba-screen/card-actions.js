@@ -1,9 +1,9 @@
 // Where a card's actions stand (Issue #126).
 
 /** A card's footer row: its actions at the right end, in order; none, no row. */
-export function actionRow(h_flex, controls) {
+export function actionRow(h_flex, controls, gap = 6) {
   const drawn = controls.filter((c) => c !== null);
-  return drawn.length === 0 ? [] : [h_flex().w_full().justify_end().items_center().gap(6).flex_wrap().children(drawn)];
+  return drawn.length === 0 ? [] : [h_flex().w_full().justify_end().items_center().gap(gap).flex_wrap().children(drawn)];
 }
 
 /**

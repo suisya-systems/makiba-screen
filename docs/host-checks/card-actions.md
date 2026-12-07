@@ -52,6 +52,7 @@ they say to press.
    outlined **Cancel** and a filled **Send yes** at the right. Click
    **Cancel**. Click **Restart** in the red band on top: **Cancel** is
    outlined and **Restart now** is filled, at the right. Click **Cancel**.
+   In both, the text and the buttons stand clearly apart; nothing touches.
 4. Click an empty part of the screen and press **Tab** a few times: the
    border of the button the keys are on is thick and green, on outlined and
    faint buttons alike; on a filled one it is yellow-green.

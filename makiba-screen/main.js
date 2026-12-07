@@ -155,6 +155,7 @@ import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, item
 import { ROW_PIECES, unsaid } from "./row-words.js";
 import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint } from "./look.js";
 import { actionRow, labelRow } from "./card-actions.js";
+import { CONFIRM_SPACE, confirmGroups, confirmUnderRule } from "./confirm-space.js";
 import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
 import {
   FILTER_START,
@@ -1872,11 +1873,7 @@ export default class MakibaScreen extends View {
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
     if (drawn.text === null) return v_flex().gap(4).child(this.line(hint, t.muted)).children(this.footer(controls));
     const color = this.restartState.phase === "confirming" ? t.foreground : t.muted;
-    return v_flex()
-      .gap(2)
-      .child(this.line(hint, t.muted))
-      .child(this.line(drawn.text, color))
-      .children(this.footer(controls));
+    return confirmGroups(v_flex, [[this.line(hint, t.muted), this.line(drawn.text, color)], this.confirmButtons(controls)]);
   }
 
   // The last restart's outcome (Issue #75): makiba's first line, quiet on
@@ -1987,20 +1984,16 @@ export default class MakibaScreen extends View {
         ? []
         : [questionBoxed(d.approval) ? div().id(`merge-approval-${id}`).h(96).overflow_y_scrollbar().child(this.line(d.approval, t.foreground)) : this.line(d.approval, t.foreground)];
     return [
-      v_flex()
-        .gap(2)
-        .pt(6)
-        .border_t(1)
-        .border_color(t.border)
-        .child(this.line(d.title, t.foreground))
-        .children(d.fields.map(field))
-        .child(this.line(d.reason, t.muted))
-        .child(field(d.warnings))
-        .children(approval)
-        .child(this.line(d.typeWords, t.foreground))
-        .child(Input.new(this.mergeInput))
-        .when(d.note !== null, (el) => el.child(this.line(d.note.text, d.note.tone === "blocked" ? t.blocked : t.muted)))
-        .children(this.footer(d.controls.map((c) => this.control(c.id, c.words, false)))),
+      confirmUnderRule(v_flex, t.border, 4, [
+        [this.line(d.title, t.foreground), ...d.fields.map(field), this.line(d.reason, t.muted), field(d.warnings)],
+        approval,
+        [
+          this.line(d.typeWords, t.foreground),
+          Input.new(this.mergeInput),
+          ...(d.note !== null ? [this.line(d.note.text, d.note.tone === "blocked" ? t.blocked : t.muted)] : []),
+        ],
+        this.confirmButtons(d.controls.map((c) => this.control(c.id, c.words, false))),
+      ]),
     ];
   }
 
@@ -2080,7 +2073,7 @@ export default class MakibaScreen extends View {
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
         : [];
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
-    return [v_flex().gap(2).pt(6).border_t(1).border_color(t.border).child(this.line(drawn.text, t.foreground)).children(q).children(this.footer(controls)), ...outcome];
+    return [confirmUnderRule(v_flex, t.border, 4, [[this.line(drawn.text, t.foreground), ...q], this.confirmButtons(controls)]), ...outcome];
   }
 
   // The last answer's outcome on top of the answers part, once, when the
@@ -2166,8 +2159,8 @@ export default class MakibaScreen extends View {
   // Issues that would start, in a box that scrolls past four, the type
   // words, the id field, a refused check's line, Cancel and Send approval),
   // or the line while the check or the run is out; then the last outcome
-  // when it belongs to this range.
-  rangeActLines(id) {
+  // when it belongs to this range. `above`: the gap its parent leaves.
+  rangeActLines(id, above = 4) {
     const t = theme();
     const s = this.state;
     const out = [];
@@ -2179,19 +2172,15 @@ export default class MakibaScreen extends View {
     if (d !== null && d.kind === "confirm") {
       const starts = d.wouldStart.map((w) => div().pl(12).child(this.line(w, t.muted)));
       out.push(
-        v_flex()
-          .gap(2)
-          .pt(6)
-          .border_t(1)
-          .border_color(t.border)
-          .children(d.lines.map((l) => this.line(l.text, tone(l.tone))))
-          .when(d.boxed, (el) => el.child(v_flex().id(`range-approve-list-${id}`).gap(2).h(96).overflow_y_scrollbar().children(starts)))
-          .when(!d.boxed, (el) => el.children(starts))
-          .children(d.after.map((l) => this.line(l.text, tone(l.tone))))
-          .child(this.line(d.typeWords, t.foreground))
-          .child(Input.new(this.rangeInput))
-          .when(d.note !== null, (el) => el.child(this.line(d.note.text, tone(d.note.tone))))
-          .children(this.footer(d.controls.map((c) => this.control(c.id, c.words, false)))),
+        confirmUnderRule(v_flex, t.border, above, [
+          [
+            ...d.lines.map((l) => this.line(l.text, tone(l.tone))),
+            ...(d.boxed ? [v_flex().id(`range-approve-list-${id}`).gap(2).h(96).overflow_y_scrollbar().children(starts)] : starts),
+            ...d.after.map((l) => this.line(l.text, tone(l.tone))),
+          ],
+          [this.line(d.typeWords, t.foreground), Input.new(this.rangeInput), ...(d.note !== null ? [this.line(d.note.text, tone(d.note.tone))] : [])],
+          this.confirmButtons(d.controls.map((c) => this.control(c.id, c.words, false))),
+        ]),
       );
     }
     if (rangeShownPlace(this.rangeState.shown, [id]) === "row") out.push(this.renderRangeShownLine());
@@ -2199,8 +2188,8 @@ export default class MakibaScreen extends View {
   }
 
   // rangeActLines under a range's row: none while its card draws them (#131).
-  rangeRowLines(id) {
-    return this.rangeWaits(id) ? [] : this.rangeActLines(id);
+  rangeRowLines(id, above) {
+    return this.rangeWaits(id) ? [] : this.rangeActLines(id, above);
   }
 
   // The last range approval's outcome on top of the ranges part, once, when
@@ -2261,7 +2250,7 @@ export default class MakibaScreen extends View {
             // Issue #106: the open tasks, then the model's groups, folded.
             .children(this.rangeCardLines(r.card, (it, pad) => div().pl(pad).child(this.taskLine(r.id, it))))
             .children(this.rangeFooter(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
-            .children(this.rangeRowLines(r.id));
+            .children(this.rangeRowLines(r.id, 2));
         }),
       )
       // Issue #74: more than RANGE_LIST_BOX_LINES lines stand in a box of
@@ -2284,7 +2273,7 @@ export default class MakibaScreen extends View {
               .when(o.open !== null, (el) => el.child(div().pl(12).child(this.line(o.open.text, o.open.mark ? t.blocked : t.muted))))
               .when(this.cellBar(o.cells) !== null, (el) => el.child(div().pl(12).child(this.cellBar(o.cells))))
               .children(o.mark ? this.footer([change()]) : this.rangeFooter(o.id, change()))
-              .when(!o.mark, (el) => el.children(this.rangeRowLines(o.id).map((x) => div().pl(12).child(x))));
+              .when(!o.mark, (el) => el.children(this.rangeRowLines(o.id, 2).map((x) => div().pl(12).child(x))));
           }),
         ),
       )
@@ -2658,6 +2647,11 @@ export default class MakibaScreen extends View {
     return actionRow(h_flex, controls);
   }
 
+  // A confirmation's Cancel and Send (confirm-space.js).
+  confirmButtons(controls) {
+    return actionRow(h_flex, controls, CONFIRM_SPACE.buttons);
+  }
+
   // The words of today's line of a row's entry that the row does not say
   // (Issue #89, row-words.js): one muted line under the row, or nothing.
   // `drawn`: the lines of today's text already kept under the row (its
@@ -2952,7 +2946,7 @@ export default class MakibaScreen extends View {
             .children(this.rangeCardLines(r.card, itemEl))
             // Issue #126: the footer row; under it (#96) the confirmation, the line while out, the outcome.
             .children(this.rangeFooter(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
-            .children(this.rangeRowLines(r.id));
+            .children(this.rangeRowLines(r.id, 10));
         });
         const others = o.others.map((x) => {
           const k = x.id !== null && !x.mark ? at(x.id) : -1;
@@ -2968,7 +2962,7 @@ export default class MakibaScreen extends View {
             .children(diagnostics(x.text).map((d) => div().pl(12).child(this.line(d, t.blocked))))
             .when(x.open !== null, (el) => el.child(div().pl(12).child(this.line(x.open.text, x.open.mark ? t.blocked : t.muted))))
             .children(this.rangeFooter(x.id, change()))
-            .children(this.rangeRowLines(x.id).map((w) => div().pl(12).child(w)));
+            .children(this.rangeRowLines(x.id, 2).map((w) => div().pl(12).child(w)));
         });
         return {
           el: this.wholeOrg(

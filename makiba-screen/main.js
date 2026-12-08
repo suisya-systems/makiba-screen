@@ -1436,6 +1436,10 @@ export default class MakibaScreen extends View {
       .filter((u) => s.slug === null || u.project === null || u.project === s.slug)
       .map((u) => {
         const button = seenButton(this.seenState, u, this.seenHeld());
+        // Rows are folded only where the control that unfolds them can be
+        // drawn; without it every row is drawn.
+        const folds = u.rows.length > UNSEEN_FIRST && u.project !== null && u.words !== null;
+        const all = this.unseenAll.includes(u.project);
         return card(v_flex(), t)
           .gap(SPACE.rows)
           .child(
@@ -1447,16 +1451,14 @@ export default class MakibaScreen extends View {
           )
           .children(u.words === null ? [] : [this.line(u.words, t.foreground)])
           .children(
-            (this.unseenAll.includes(u.project) ? u.rows : u.rows.slice(0, UNSEEN_FIRST)).map((r) =>
+            (folds && !all ? u.rows.slice(0, UNSEEN_FIRST) : u.rows).map((r) =>
               v_flex()
                 .gap(SPACE.lines)
                 .children(r.title === null ? [] : [this.line(r.title, t.foreground)])
                 .children(r.paths.length === 0 ? [] : [div().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(r.paths.join(" · "))]),
             ),
           )
-          .children(
-            u.rows.length <= UNSEEN_FIRST || u.project === null || u.words === null ? [] : [h_flex().child(this.control(allId(u.project), u.words, this.unseenAll.includes(u.project)))],
-          )
+          .children(folds ? [h_flex().child(this.control(allId(u.project), u.words, all))] : [])
           .children(u.marks.map((x) => this.line(x, t.blocked)))
           .children(this.footer(button === null ? [] : [this.control(seenId(u.project), button.words, false)]))
           .children(failed !== null && failed.project === u.project ? [this.line(failed.detail, t.blocked)] : []);

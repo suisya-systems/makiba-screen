@@ -294,7 +294,7 @@ for (const width of [null, 1440]) {
     sc.screen.restartState = restartReduce(restartReduce(RESTART_START, { type: "press" }).state, { type: "yes" }).state;
     sc.screen.restartRun([{ type: "run", id: 1 }], sc.cx);
     sc.render();
-    const on = "merge-approve:512";
+    const on = "discuss:307";
     sc.screen.keyCursor = sc.screen.lineControls.findIndex((c) => c.id === on);
     assert.ok(sc.screen.keyCursor >= 0);
     end({ ok: false, detail: "exit 1" });

@@ -88,7 +88,20 @@ version shown), then, only when its line is exactly `makiba upgrade
 never retried, with no answer, approval or restart at the same time; when it
 ends, the screen reads `makiba screen model` once and shows, where Restart's
 outcome stands, that the update finished with the build now running, or
-makiba's first error line. It runs no other
+makiba's first error line. On an answer card of a paused range whose model
+`resume` also says what a resume replaces (`resume.replaces_words`, Issue
+#183), the model's control stands in the place of "Answer yes" and "Answer
+no" and opens a confirmation in the card with a field for the range's
+number. Only the person's press of its send runs, through the same prefix
+and machine with the settings copied at the press, first the read-only
+`makiba screen confirm --control <C> --typed <text>` (C built by the screen
+from the range shown), then, only when its line is exactly `makiba range
+resume <n>` for that range, those words with the one constant `--yes`, once,
+never retried, with no answer, approval, update or restart at the same
+time; when it ends, the screen reads `makiba screen model` once and shows
+that new tasks start again, or makiba's first error line, in the card (at
+the top of the answers once the card is no longer drawn) and in the foot.
+It runs no other
 makiba verb that changes state, never sends, restarts, updates, answers or approves anything
 without a press (not on Refresh, the timer, focus or another key), never
 builds a shell line, and never types into a terminal.
@@ -160,6 +173,11 @@ types keys.
     `makiba screen confirm` and `makiba upgrade --version`, one check and one
     run per confirmed press, the act's state (confirmation, run, outcome, the
     one read after) and what is drawn. Plain JavaScript tested under node.
+  - `resume.js` — starting a paused range's new tasks again from its answer
+    card on the person's press (Issue #183): which entries offer it, the
+    argument vectors of `makiba screen confirm` and `makiba range resume`,
+    one check and one run per confirmed press, the act's state and what is
+    drawn. Plain JavaScript tested under node.
   - `acts.js` — answering a pending entry on the person's press (Issue
     #95): which answers each entry offers (its model line exactly `makiba
     answer <id> yes|no`), the argument vector of `makiba answer`, one run

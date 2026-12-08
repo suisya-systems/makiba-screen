@@ -431,3 +431,13 @@ node --test "tests/*.test.js"
 
 CI (`.github/workflows/ci.yml`) runs both on pull requests and pushes to
 main. No dependency is installed.
+
+## License
+
+makiba-screen is under the MIT License: see [`LICENSE`](LICENSE).
+
+The herdr-app and gpui-shell files carried in `reference/herdr-app/` are not
+under it. They keep their own licence, the Apache License 2.0: the text is in
+[`reference/herdr-app/LICENSE`](reference/herdr-app/LICENSE), and
+`reference/herdr-app/manifest.json` says where each file comes from and whom
+it is attributed to.

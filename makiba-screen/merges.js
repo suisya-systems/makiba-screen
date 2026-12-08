@@ -19,7 +19,7 @@
 import { readIssue } from "./issue.js";
 import { readRow } from "./structure.js";
 import { unsaid } from "./row-words.js";
-import { mergeAskLine, readMergeCard } from "./merge-card.js";
+import { mergeAskLine, readMergeCard, readWarningLines } from "./merge-card.js";
 
 /** The model part this module draws. */
 export const MERGES_PARTS = Object.freeze(["merges"]);
@@ -105,6 +105,8 @@ function readCard(e, i, list) {
       if (isText(w)) warnings.push(w);
       else marks.push(notReadable(`${at}.warnings[${k}]`));
     });
+  const { lines: warningLines, mark } = readWarningLines(e);
+  if (mark) marks.push(notReadable(`${at}.warning_lines`));
   const approve = approveWords(e, at, marks);
   const ref = repo !== null && pr !== null ? `${repo}#${pr}` : null;
   const r = readRow(e, at);
@@ -125,7 +127,7 @@ function readCard(e, i, list) {
   // whose project cannot be read): a missing or unreadable one is a mark.
   const project = textOrNull(e, "project", at, marks);
   const issue = readIssue(e, at);
-  return { id, project, row, rowMark, heading, ref, line, reason, warnings, approve, marks, ...(plain === null ? {} : { plain }), ...(issue === null ? {} : { issue }) };
+  return { id, project, row, rowMark, heading, ref, line, reason, warnings, approve, marks, ...(plain === null ? {} : { plain }), ...(warningLines === null ? {} : { warningLines }), ...(issue === null ? {} : { issue }) };
 }
 
 /**

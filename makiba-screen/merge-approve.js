@@ -20,7 +20,7 @@
 // After the run the outcome is shown in the entry's card (or at the head of
 // the merge cards when it is no longer drawn) and the model is read once.
 import { planVerb } from "./answer.js";
-import { readMergeCard, sameMergeCard } from "./merge-card.js";
+import { readMergeCard, readWarningLines, sameMergeCard } from "./merge-card.js";
 import { exitDetail, rejectionDetail } from "./send.js";
 
 /** Each run's cap in ms (as acts.js ACT_TIMEOUT_MS). */
@@ -187,6 +187,7 @@ export function readMergeApprovals(model) {
     }
     for (const text of labelMarks) marks.push({ id: e.id, index, text });
     const { card } = readMergeCard(merges, index);
+    const { lines: warningLines } = readWarningLines(e);
     offers.push(
       Object.freeze({
         id: e.id,
@@ -200,6 +201,8 @@ export function readMergeApprovals(model) {
         reason: e.reason,
         warnings: Object.freeze([...e.warnings]),
         approval: e.approval,
+        // Issue #177: the warnings in the person's language, when readable.
+        ...(warningLines === null ? {} : { warningLines }),
         // Issue #123: the words the confirmation shows, when the model sends them.
         ...(card === null ? {} : { card }),
         // Issue #152: the confirmation's labels, when the model sends them.
@@ -263,13 +266,18 @@ function isOffer(o) {
   );
 }
 
+// Two lists (undefined: none) with the same texts, one by one.
+function sameList(a, b) {
+  if (a === undefined || b === undefined) return a === b;
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
 /** Whether two offers show the same thing (the snapshot still holds). */
 export function sameOffer(a, b) {
   if (!isOffer(a) || !isOffer(b)) return false;
   for (const k of ["id", "words", "typeWords", "repo", "pr", "head", "method", "verdict", "reason", "approval"]) if (a[k] !== b[k]) return false;
   if (!sameMergeCard(a.card, b.card) || !sameLabels(a.labels, b.labels)) return false;
-  if (a.warnings.length !== b.warnings.length) return false;
-  return a.warnings.every((w, i) => w === b.warnings[i]);
+  return sameList(a.warnings, b.warnings) && sameList(a.warningLines, b.warningLines);
 }
 
 /** The line `makiba screen confirm` must give for a snapshot. */

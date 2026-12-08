@@ -2644,12 +2644,15 @@ export default class MakibaScreen extends View {
   }
 
   // One fold of a merge card (Issue #123): the warnings, after the mark of
-  // what needs a look, or the gate's full text. `head`: its control, and
+  // what needs a look, or the gate's full text. With the warnings in the
+  // person's language (Issue #177), the first holds those, and the second
+  // also the English ones, unless they read the same. `head`: its control, and
   // nothing when there is nothing to open; `lines`: what it opens, while it
   // is open. A press changes only what the screen shows (rangeFolds).
   mergeFold(c, name) {
     const t = theme();
-    const texts = name === "warnings" ? c.warnings : c.reason !== null ? [c.reason] : [];
+    const english = c.warningLines !== undefined && c.warningLines.some((x, i) => x !== c.warnings[i]) ? c.warnings : [];
+    const texts = name === "warnings" ? (c.warningLines ?? c.warnings) : [...(c.reason !== null ? [c.reason] : []), ...english];
     if (texts.length === 0) return { head: [], lines: [] };
     const id = mergeFolds(c.id)[name];
     const open = this.rangeFolds.includes(id);

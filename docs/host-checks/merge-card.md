@@ -56,6 +56,21 @@ json.dump(d, open(f"{sys.argv[1]}/labels-ja.json", "w"))
 EOF
 ```
 
+For check 10, also make `lines-ja.json` and `lines-bad-ja.json` from
+`card-ja.json`: the first card's warnings in Japanese, as makiba sends them
+in `warning_lines` (makiba#1603), and one line short of them:
+
+```
+python3 - /abs/path <<'EOF'
+import json, sys
+lines = ["一つ目の警告の文です。" * 6, "二つ目の警告の文です。"]
+for name, sent in (("lines-ja", lines), ("lines-bad-ja", lines[:1])):
+    d = json.load(open(f"{sys.argv[1]}/card-ja.json"))
+    d["model"]["merges"][0]["warning_lines"] = sent
+    json.dump(d, open(f"{sys.argv[1]}/{name}.json", "w"))
+EOF
+```
+
 1. Press **Refresh** with the window wide (three columns). In the centre,
    after the answer card, the first merge card reads, from the top: the
    "Needs you" tag and "3 min"; in bold "Merge #1217? A long title A long
@@ -121,3 +136,26 @@ EOF
    **Refresh** and open the first card's confirmation: the labels are in
    English, as in check 6, and no line begins with "not in the model:" or
    "not readable:".
+10. The warnings in your language (Issue #177). This uses `lines-ja.json`
+    and `lines-bad-ja.json` made at the top of this file. Never press
+    **Send approval**. Point the stand-in at `/abs/path/lines-ja.json` and
+    press **Refresh**. On the first merge card click **警告 2 件**: the two
+    Japanese sentences appear in red, the long one wrapped inside the card,
+    and "Text 22" and "Text 23" are not there. Click **ゲートの全文**: "Gate:
+    Text 21", then "Text 22" and "Text 23", appear in grey. Click
+    **マージを承認する**: in the confirmation the same texts are still open
+    under the same two buttons, each once. Fold both there and open each
+    again, with the window wide and narrow (one column), in a light and a
+    dark theme: nothing is cut. Click **Cancel**. Then point the stand-in at
+    `/abs/path/lines-bad-ja.json` and press **Refresh**: the first card holds
+    the red line "not readable: merges[0].warning_lines", **警告 2 件** opens
+    "Text 22" and "Text 23" in red, and **マージを承認する** is still there.
+11. A real merge's warnings, for when a makiba with makiba#1603 runs, set to
+    Japanese, and a merge entry with warnings waits for you (until then this
+    check waits): with the real `makiba` program press **Refresh**. Click the
+    card's warnings button: each warning reads in Japanese, as many as the
+    button counts. Click the button of the gate's full text: under the gate's
+    text the same warnings read in English, as `makiba merge approve <id>`
+    prints them in your login shell (answer `n` there). No line begins with
+    "not readable:" or "not in the model:". Do not send the approval for this
+    check.

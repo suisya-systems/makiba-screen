@@ -15,7 +15,8 @@ then reads the model once, in place (no "Loading…"), and shows "Approved
 merge entry N." (quiet) or "Approve failed: " with makiba's first error
 line (blocked colour) in that card, or once at the head of the merge cards
 (right after the answer cards) when the card is no longer drawn, and in
-the foot under the secretary's line. What `makiba merge approve` prints on
+the foot under the secretary's line. Under a failure line's copy in the foot,
+**Dismiss** puts it away (Issue #125). What `makiba merge approve` prints on
 standard output (the entry's text) is never shown. While a merge check or
 approval is out, no Answer or range Approve button is drawn, and while an
 answer or a range approval runs, no merge Approve button is drawn.
@@ -230,3 +231,12 @@ column.
     the text's colour, since the keyboard is in it. Press **Tab**: the
     border is thin and grey. Click anywhere in the box: it is bold again.
     Click **Cancel**. Look in a dark and in a light theme.
+16. Putting a failure line away (Issue #125). With
+    `stand-in-merge-refused` (remove `/abs/path/merge-approved` first), in
+    one column and then in three columns, in a light and a dark theme:
+    Approve exactly this on 512, `512`, Send approval. In the foot, right
+    under "Approve failed: makiba: conflict: pending merge entry 512 is
+    approved, not open", an outlined **Dismiss** button stands at the right;
+    the card's copy of the line has no button. Click **Dismiss**: both lines
+    and the button are gone, 512 keeps **Approve exactly this**, and nothing
+    is checked, approved or reloaded.

@@ -15,7 +15,8 @@ answer removes the entry), the line stands once at the top of the answers
 part instead. A success line ends at the first readable read after the
 one its run owes in which the entry is no longer listed (the next Refresh
 or the 90 s re-read, Issue #121), and stays while the entry is listed; a
-failure line stays through Refresh and re-reads. Either goes at the next
+failure line stays through Refresh and re-reads, until the person presses
+**Dismiss** under its copy in the foot (Issue #125). Either goes at the next
 Answer press (unless the settings changed while it ran: then nothing is shown or read;
 Refresh reads the model with the new settings, and the dropped outcome is
 not shown again).
@@ -174,3 +175,19 @@ column.
     confirmation closes, nothing ran and **Answer yes** is filled again.
     Click **Answer yes** on "Recommended None?": no "Recommended:" line in
     its confirmation; click **Cancel**.
+14. Putting a failure line away (Issue #125). With
+    `stand-in-answer-fails`, in one column and then in three columns, in a
+    light and a dark theme: Answer no, then Send no. In the foot, right under
+    "Answer failed: makiba: not_found: no pending entry 307", an outlined
+    **Dismiss** button stands at the right; the card's copy of the line has
+    no button. Click **Dismiss**: both lines and the button are gone, the two
+    Answer buttons stay, and nothing else happens (no "Answering entry 307…",
+    no "Loading…"). Repeat the answer, press **Tab** until the bold border is
+    on **Dismiss** and press **Enter**: the lines go and the border is on the
+    project menu at the top (in columns: of the sidebar). Press **Enter**
+    again: the project list opens and nothing is sent; click the menu again
+    to close it. For the Japanese word, make a copy of the fixture, from the
+    top of the repository:
+    `python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['model']['outcome_words']={'dismiss':'閉じる'};json.dump(d,open(sys.argv[2],'w'))" tests/fixtures/model-interface-2-answers-ranges.json /abs/path/answers-dismiss-ja.json`,
+    point the `cat` line of `stand-in-answer-fails` at it, press **Refresh**
+    and repeat the answer: the button reads **閉じる**.

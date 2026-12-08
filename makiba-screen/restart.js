@@ -95,7 +95,7 @@ export function createRestarter({ exec, settings, timeout = RESTART_TIMEOUT_MS }
   };
 }
 
-const ACTIONS = Object.freeze({ restart: "press", "restart-cancel": "cancel", "restart-yes": "yes" });
+const ACTIONS = Object.freeze({ restart: "press", "restart-cancel": "cancel", "restart-yes": "yes", "restart-dismiss": "dismiss" });
 
 /** The reducer event of a drawn restart control's id, or null. */
 export function restartAction(id) {
@@ -166,6 +166,9 @@ export function restartReduce(state, event) {
       if (s.readOut) return { state: { ...ended, shown, shownWait: 2, shownLater: false, readQueued: true }, commands: [] };
       return { state: { ...ended, shown, shownWait: 1, shownLater: false }, commands: [{ type: "read" }] };
     }
+    case "dismiss":
+      // Issue #125: the person puts a failure line away; nothing runs.
+      return s.shown !== null && s.shown.ok !== true ? { state: { ...s, ...NO_SHOWN }, commands: [] } : none;
     case "read_start":
       return { state: { ...s, readOut: true, shownLater: s.shownLater || (s.shown !== null && s.shownWait === 0) }, commands: [] };
     case "read_end": {

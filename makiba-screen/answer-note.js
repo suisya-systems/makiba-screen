@@ -7,12 +7,15 @@
 // tests/answer-note.test.js).
 import { isAnswerVector } from "./acts.js";
 import { planVerb } from "./answer.js";
+import { readConfirmWords } from "./answer-words.js";
 
-/** The words of the field and its line, approved with #100's design. */
+// The screen's English, drawn when the model sends no words (answer-words.js).
+const ENGLISH = readConfirmWords(null).words;
+
+/** The English words of the line under the field, approved with #100's design: before the note, and the refusal. */
 export const NOTE_WORDS = Object.freeze({
-  label: "Note (optional)",
-  sent: "Sent with the note: ",
-  refused: "This note cannot be sent. Use one line that does not start with “-”.",
+  sent: ENGLISH.note_sent.replace("{text}", ""),
+  refused: ENGLISH.note_refused,
 });
 
 // Line breaks and every other control character.
@@ -36,9 +39,10 @@ export function readNote(raw) {
 }
 
 /** The line under the field: what Send sends with the answer, or why it does not; null with no note. */
-export function noteLine(note) {
-  if (note.kind === "note") return { text: `${NOTE_WORDS.sent}${note.text}`, refused: false };
-  return note.kind === "refused" ? { text: NOTE_WORDS.refused, refused: true } : null;
+export function noteLine(note, words = ENGLISH) {
+  // The person's text is placed as it is: no "$" pattern of replace().
+  if (note.kind === "note") return { text: words.note_sent.split("{text}").join(note.text), refused: false };
+  return note.kind === "refused" ? { text: words.note_refused, refused: true } : null;
 }
 
 /** #95's vector, with the note as its one addition; a run with no note is #95's, unchanged. */

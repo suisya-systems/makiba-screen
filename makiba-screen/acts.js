@@ -19,7 +19,7 @@
 // After it ends, the outcome is shown and the model is read once (after a
 // read already out, if there is one).
 import { planVerb } from "./answer.js";
-import { readConfirmWords } from "./answer-words.js";
+import { fillWord, readConfirmWords } from "./answer-words.js";
 import { readResumes, resumeOffer } from "./resume.js";
 import { exitDetail, rejectionDetail } from "./send.js";
 
@@ -29,19 +29,13 @@ export const ANSWERS = Object.freeze(["yes", "no"]);
 /** The run's cap in ms. */
 export const ACT_TIMEOUT_MS = 60000;
 
-/** The words of the card's buttons and the outcome (the model sends none for them), approved with #95's design; the confirmation's are answer-words.js's. */
-export const ACT_WORDS = Object.freeze({
-  yes: "Answer yes",
-  no: "Answer no",
-  // The success, in words from what the screen sent, never makiba's stdout (#118).
-  ok: (id, answer) => `Answered entry ${id}: ${answer}.`,
-  failed: "Answer failed: ",
-});
+// The screen's English, drawn when the model sends no words (answer-words.js).
+const ENGLISH = readConfirmWords(null).words;
 
-/** "Answering entry <id>…", the line while the run is out. */
-export function runningText(id) {
-  return `Answering entry ${id}…`;
-}
+/** The English words before a failure's detail. */
+export const ACT_WORDS = Object.freeze({
+  failed: fillWord(ENGLISH.failed, { text: "" }),
+});
 
 const ID = /^[1-9][0-9]{0,9}$/;
 
@@ -318,7 +312,7 @@ export function actReduce(state, event) {
  *   confirmation says it
  * @returns {{text: string|null, recommended?: string|null, controls: {id: string, words: string}[]}}
  */
-export function actControls(state, id, offer, recommended = null, words = readConfirmWords(null).words) {
+export function actControls(state, id, offer, recommended = null, words = ENGLISH) {
   const s = state && typeof state === "object" ? state : ACT_START;
   if (s.phase === "confirming" && s.id === id) {
     return {
@@ -330,11 +324,11 @@ export function actControls(state, id, offer, recommended = null, words = readCo
       ],
     };
   }
-  if (s.phase === "running" && s.id === id) return { text: runningText(id), controls: [] };
+  if (s.phase === "running" && s.id === id) return { text: fillWord(words.running, { id }), controls: [] };
   if (s.phase === "running" || !offer || !isEntryId(id)) return { text: null, controls: [] };
   return {
     text: null,
-    controls: ANSWERS.filter((a) => offer[a] === true).map((a) => ({ id: `answer-${a}:${id}`, words: ACT_WORDS[a] })),
+    controls: ANSWERS.filter((a) => offer[a] === true).map((a) => ({ id: `answer-${a}:${id}`, words: words[`card_${a}`] })),
   };
 }
 
@@ -352,9 +346,16 @@ export function actShownPlace(shown, drawnIds) {
   return Array.isArray(drawnIds) && drawnIds.includes(shown.id) ? "card" : "top";
 }
 
-/** The outcome line of the last run, or null: a success in words, a failure with its detail. */
-export function actShownText(shown) {
+/** The key of the word that says how a run ended. */
+export function actShownKey(shown) {
+  return shown.ok === true ? `ok_${shown.answer}` : "failed";
+}
+
+/**
+ * The outcome line of the last run, or null: a success in words from what the
+ * screen sent, never makiba's stdout (#118), a failure with its detail.
+ */
+export function actShownText(shown, words = ENGLISH) {
   if (!shown || typeof shown !== "object") return null;
-  if (shown.ok === true) return ACT_WORDS.ok(shown.id, shown.answer);
-  return `${ACT_WORDS.failed}${typeof shown.detail === "string" ? shown.detail : ""}`;
+  return fillWord(words[actShownKey(shown)], { id: shown.id, text: typeof shown.detail === "string" ? shown.detail : "" });
 }

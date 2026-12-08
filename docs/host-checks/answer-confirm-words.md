@@ -46,8 +46,11 @@ esac
 
 Type its absolute path into **makiba program**, leave **prefix** empty, pick
 the **wsl** machine and press **Refresh**. The one answer card is "A question
-· Stand-in title 2." (entry 307); its buttons still read **Answer yes** and
-**Answer no**. "The log" is what `cat /abs/path/confirm-args.txt` prints.
+· Stand-in title 2." (entry 307); its buttons read **Answer yes** and
+**Answer no**, with a "not in the model" line for `card_yes` and `card_no`
+under them, since these recordings send only the confirmation's words
+(answer-card-words.md). "The log" is what `cat /abs/path/confirm-args.txt`
+prints.
 Start with `rm -f /abs/path/confirm-args.txt /abs/path/confirm-old`.
 
 1. Click **Answer yes**. The confirmation reads, top to bottom: "判断待ち

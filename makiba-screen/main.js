@@ -107,6 +107,7 @@ import { renderOneOff } from "./oneoff-view.js";
 import { FAILURES_PARTS } from "./failures.js";
 import { renderFailures } from "./failures-view.js";
 import { PROJECT_PARTS, readProjects } from "./projects.js";
+import { SEEN_START, UNSEEN_FIRST, allAction, allId, createMarker, readPhase, readUnseen, seenAction, seenButton, seenId, seenReduce } from "./phase.js";
 import { span as projectSpan } from "./projects-view.js";
 import { TALK_START, talkAction, talkDraw, talkReduce } from "./talk.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
@@ -378,6 +379,11 @@ export default class MakibaScreen extends View {
     this.refresher = createRefresher({ exec, settings: () => this.runSettings });
     // The one sender of the screen (send.js): run only from sendPressed.
     this.sender = createSender({ exec, settings: () => this.runSettings });
+    // The one marker (Issue #193, phase.js): run only from seenRun.
+    this.marker = createMarker({ exec, settings: () => this.runSettings });
+    this.seenState = SEEN_START;
+    // The projects whose unseen rows are all drawn (screen memory).
+    this.unseenAll = [];
     // The one restarter (Issue #75, restart.js): run only from restartRun.
     this.restarter = createRestarter({ exec, settings: () => this.runSettings });
     // The one actor (Issue #95, acts.js): `makiba answer`, run only from actRun.
@@ -670,6 +676,8 @@ export default class MakibaScreen extends View {
     this.updateEvent({ type: "settings_changed" }, cx);
     this.resumeEvent({ type: "settings_changed" }, cx);
     this.talkEvent({ type: "settings_changed" });
+    this.seenState = seenReduce(this.seenState, { type: "settings_changed" }).state;
+    this.unseenAll = [];
     this.sent = null;
     this.discussing = [];
     this.pick = pickReduce(this.pick, { type: "settings_changed" });
@@ -727,6 +735,7 @@ export default class MakibaScreen extends View {
     this.setupState = setupReduce(this.setupState, { type: "read_start" }).state;
     this.updateState = updateReduce(this.updateState, { type: "read_start" }).state;
     this.resumeState = resumeReduce(this.resumeState, { type: "read_start" }).state;
+    this.seenState = seenReduce(this.seenState, { type: "read_start" }).state;
     cx.spawn(async (cx) => {
       const out = await this.refresher.refresh();
       const updateEnded = updateReduce(this.updateState, { type: "read_end" });
@@ -735,6 +744,9 @@ export default class MakibaScreen extends View {
       const resumeEnded = resumeReduce(this.resumeState, { type: "read_end" });
       this.resumeState = resumeEnded.state;
       if (revision !== this.revision) this.resumeRun(resumeEnded.commands, cx);
+      const seenEnded = seenReduce(this.seenState, { type: "read_end" });
+      this.seenState = seenEnded.state;
+      if (revision !== this.revision) this.seenRun(seenEnded.commands, cx);
       // The read's end is counted even for a read of older settings; the
       // read it releases runs once this one is drawn.
       const ended = restartReduce(this.restartState, { type: "read_end" });
@@ -763,6 +775,7 @@ export default class MakibaScreen extends View {
       this.setupRun(setupEnded.commands, cx);
       this.updateRun(updateEnded.commands, cx);
       this.resumeRun(resumeEnded.commands, cx);
+      this.seenRun(seenEnded.commands, cx);
     });
   }
 
@@ -789,7 +802,7 @@ export default class MakibaScreen extends View {
       // The field of #137 holds reads back only while it is drawn: a failed
       // read, another view or a filter hides it, and it comes back with its
       // text. A message out counts in sendsOut.
-      others: [this.rangeState, this.mergeState, this.setupState, this.updateState, this.resumeState, ...(this.talkDrawn ? [this.talkState] : [])],
+      others: [this.rangeState, this.mergeState, this.setupState, this.updateState, this.resumeState, this.seenState, ...(this.talkDrawn ? [this.talkState] : [])],
     };
   }
 
@@ -815,6 +828,7 @@ export default class MakibaScreen extends View {
     this.setupState = setupReduce(this.setupState, { type: "read_start" }).state;
     this.updateState = updateReduce(this.updateState, { type: "read_start" }).state;
     this.resumeState = resumeReduce(this.resumeState, { type: "read_start" }).state;
+    this.seenState = seenReduce(this.seenState, { type: "read_start" }).state;
     cx.spawn(async (cx) => {
       const out = await this.refresher.refresh();
       // Taken before the read's end is counted: a read owed by an act that
@@ -826,6 +840,9 @@ export default class MakibaScreen extends View {
       const resumeEnded = resumeReduce(this.resumeState, { type: "read_end" });
       this.resumeState = resumeEnded.state;
       if (revision !== this.revision) this.resumeRun(resumeEnded.commands, cx);
+      const seenEnded = seenReduce(this.seenState, { type: "read_end" });
+      this.seenState = seenEnded.state;
+      if (revision !== this.revision) this.seenRun(seenEnded.commands, cx);
       const ended = restartReduce(this.restartState, { type: "read_end" });
       this.restartState = ended.state;
       const actEnded = actReduce(this.actState, { type: "read_end" });
@@ -859,6 +876,7 @@ export default class MakibaScreen extends View {
       this.setupRun(setupEnded.commands, cx);
       this.updateRun(updateEnded.commands, cx);
       this.resumeRun(resumeEnded.commands, cx);
+      this.seenRun(seenEnded.commands, cx);
     });
   }
 
@@ -892,6 +910,8 @@ export default class MakibaScreen extends View {
           resumes: readResumes(out.answer.model),
           views: readViews(out.answer.model),
           projects: readProjects(out.answer.model),
+          // Each project's landings not marked seen (Issue #193, phase.js).
+          unseen: readUnseen(out.answer.model),
           model: out.answer.model,
           ran: out.ran,
         }
@@ -989,7 +1009,9 @@ export default class MakibaScreen extends View {
     const resumed = this.resumeState.shown;
     const listed = ok ? readAnswerList(out.answer.model) : null;
     this.resumeState = resumeReduce(this.resumeState, { type: "seen", ids: listed === null ? null : listed.map((x) => x.id) }).state;
-    if (before.some((x, i) => x !== after[i]) || updated !== this.updateState.shown || resumed !== this.resumeState.shown) cx.notify();
+    const marked = this.seenState;
+    this.seenState = seenReduce(this.seenState, { type: "seen", unseen: ok ? readUnseen(out.answer.model) : null }).state;
+    if (before.some((x, i) => x !== after[i]) || updated !== this.updateState.shown || resumed !== this.resumeState.shown || marked !== this.seenState) cx.notify();
   }
 
   // After applyRead (Issue #103): a merge confirmation whose entry no longer
@@ -1365,6 +1387,84 @@ export default class MakibaScreen extends View {
     }
   }
 
+  // A press of "mark seen" (Issue #193, phase.js): the shown entry's own
+  // control, offered while no restart or update is out.
+  pressSeen(slug, cx) {
+    const s = this.state;
+    const entry = s.phase === "ok" ? s.unseen.find((u) => u.project === slug) : undefined;
+    const button = entry === undefined ? null : seenButton(this.seenState, entry, this.seenHeld());
+    if (button === null) return;
+    const out = seenReduce(this.seenState, { type: "press", project: slug, button });
+    this.seenState = out.state;
+    // The press removes its control: the cursor goes to the project menu,
+    // which sends nothing.
+    this.cursorAim = { id: MENU_ID, inList: false };
+    this.seenRun(out.commands, cx);
+    cx.notify();
+  }
+
+  seenHeld() {
+    return this.restartState.phase === "running" || updateBusy(this.updateState);
+  }
+
+  // The only place the screen runs the mark (Issue #193): a command of
+  // seenReduce, given only on the person's press; never during herdr-app's check.
+  seenRun(commands, cx) {
+    if (checking()) return;
+    for (const command of commands) {
+      if (command.type === "read") this.readInPlace(cx);
+      else if (command.type === "run") {
+        cx.spawn(async (cx) => {
+          const result = await this.marker.run(command.args);
+          const out = seenReduce(this.seenState, { type: "done", ok: result.ok === true, detail: result.detail });
+          this.seenState = out.state;
+          this.seenRun(out.commands, cx);
+          cx.notify();
+        });
+      }
+    }
+  }
+
+  // One card per project with landings not marked seen (Issue #193), after
+  // the other cards, under the project filter.
+  unseenCards() {
+    const s = this.state;
+    if (s.phase !== "ok") return [];
+    const t = theme();
+    const failed = this.seenState.failed;
+    return s.unseen
+      .filter((u) => s.slug === null || u.project === null || u.project === s.slug)
+      .map((u) => {
+        const button = seenButton(this.seenState, u, this.seenHeld());
+        // Rows are folded only where the control that unfolds them can be
+        // drawn; without it every row is drawn.
+        const folds = u.rows.length > UNSEEN_FIRST && u.project !== null && u.words !== null;
+        const all = this.unseenAll.includes(u.project);
+        return card(v_flex(), t)
+          .gap(SPACE.rows)
+          .child(
+            h_flex()
+              .gap(SPACE.label)
+              .flex_wrap()
+              .children(u.project === null ? [] : [div().font_weight(600).child(u.project)])
+              .children(u.phaseWords === null ? [] : [this.line(u.phaseWords, t.muted)]),
+          )
+          .children(u.words === null ? [] : [this.line(u.words, t.foreground)])
+          .children(
+            (folds && !all ? u.rows.slice(0, UNSEEN_FIRST) : u.rows).map((r) =>
+              v_flex()
+                .gap(SPACE.lines)
+                .children(r.title === null ? [] : [this.line(r.title, t.foreground)])
+                .children(r.paths.length === 0 ? [] : [div().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(r.paths.join(" · "))]),
+            ),
+          )
+          .children(folds ? [h_flex().child(this.control(allId(u.project), u.words, all))] : [])
+          .children(u.marks.map((x) => this.line(x, t.blocked)))
+          .children(this.footer(button === null ? [] : [this.control(seenId(u.project), button.words, false)]))
+          .children(failed !== null && failed.project === u.project ? [this.line(failed.detail, t.blocked)] : []);
+      });
+  }
+
   // A press of a restart control (Issue #75, restart.js): the event into
   // the restart memory, then the commands it gives.
   restartEvent(event, cx) {
@@ -1525,6 +1625,18 @@ export default class MakibaScreen extends View {
     }
     // Any other press closes the open list.
     if (projectAction(id) === null) this.menuOpen = false;
+    // A project's other unseen rows (Issue #193): the screen's own state.
+    const more = allAction(id);
+    if (more !== null) {
+      this.unseenAll = this.unseenAll.includes(more) ? this.unseenAll.filter((x) => x !== more) : [...this.unseenAll, more];
+      cx.notify();
+      return;
+    }
+    // Mark seen (Issue #193).
+    if (seenAction(id) !== null) {
+      this.pressSeen(seenAction(id), cx);
+      return;
+    }
     // Open on GitHub on a pull request row (Issue #109) or on a range's open
     // task (Issue #122): the pull request's row is found again in the model
     // and its page opened by gpui-kit's open_url; nothing is sent and no verb
@@ -2092,7 +2204,7 @@ export default class MakibaScreen extends View {
     // after the answer cards: each control built is a keyboard stop
     // (control()), in the order built.
     const withMerges = (el) => {
-      const merges = [...this.handMergeCards(), ...this.mergeCards(), ...this.waitingCards(), ...this.setupCards()];
+      const merges = [...this.handMergeCards(), ...this.mergeCards(), ...this.waitingCards(), ...this.setupCards(), ...this.unseenCards()];
       return merges.length > 0 ? el.child(v_flex().gap(SPACE.cards).children(merges), OWN_BOXES) : el;
     };
     // Issue #65: in one column too, each part is drawn in rows when the
@@ -2164,7 +2276,7 @@ export default class MakibaScreen extends View {
     // fields is drawn in the three-layer structure; otherwise as before.
     const el = this.drawn(name, () => this.todayPart(name));
     // Issue #97: the pending merges' cards, after the answer cards.
-    const merges = name === "answers" ? [...this.handMergeCards(), ...this.mergeCards(), ...this.waitingCards(), ...this.setupCards()] : [];
+    const merges = name === "answers" ? [...this.handMergeCards(), ...this.mergeCards(), ...this.waitingCards(), ...this.setupCards(), ...this.unseenCards()] : [];
     if (merges.length === 0) return el;
     // No answer waits and nothing stands on top: no empty space over the cards.
     const a = s.cards.answers;
@@ -2436,7 +2548,7 @@ export default class MakibaScreen extends View {
         .gap(SPACE.label)
         .flex_wrap()
         .children(list.map((p, i) => projectSpan(p, i, list, t)));
-    return rows.map((r) => {
+    const entry = (r) => {
       const line = r.kind === "control" ? this.projectLine(r.id) : null;
       if (line !== null && line.ok) {
         const kept = diagnostics(...r.spans.map((x) => x.text));
@@ -2445,6 +2557,17 @@ export default class MakibaScreen extends View {
       }
       const today = r.kind === "control" ? this.control(r.id, spans(r.spans), r.selected) : spans(r.spans);
       return line === null ? today : v_flex().gap(SPACE.lines).child(today).child(this.line(line.mark, t.blocked));
+    };
+    // Issue #193: a project's phase under its entry.
+    return rows.map((r) => {
+      const el = entry(r);
+      const n = projectAction(r.id ?? "")?.n;
+      const phase = r.kind === "control" && Number.isInteger(n) ? readPhase(this.state.model, n) : null;
+      if (phase === null || (phase.words === null && phase.mark === null)) return el;
+      return v_flex()
+        .gap(SPACE.lines)
+        .child(el)
+        .child(phase.words === null ? this.line(phase.mark, t.blocked) : this.line(phase.words, t.muted));
     });
   }
 

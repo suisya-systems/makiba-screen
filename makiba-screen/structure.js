@@ -7,9 +7,10 @@
 // - headings.<part>.words: a part's heading (its count is the screen's:
 //   the number of entries the part draws, after the project filter);
 // - <entry>.row: a three-layer row {title, detail, state, state_words,
-//   age_words, bar}: a bold title, a small monospace detail line, a state
-//   tag (the model's words beside its state key) at the right end, the age,
-//   and an optional bar of state keys (oldest first);
+//   age_words, bar, bar_more_words}: a bold title, a small monospace detail
+//   line, a state tag (the model's words beside its state key) at the right
+//   end, the age, and an optional bar of state keys (oldest first) with, for
+//   a history, the model's words for what it leaves out (Issue #87);
 // - <entry>.line: a left-column line {name, count, state, state_words}.
 //
 // An entry with no `row` (or `line`) is drawn as today. A `row` (or
@@ -60,7 +61,8 @@ const unreadable = (field) => `not readable: ${field}`;
  * An entry's row: null when the entry has no `row`; {ok: false, mark} when
  * a field cannot be read; else the three layers.
  * @returns {null | {ok: false, mark: string} | {ok: true, title: string, detail: string|null,
- *   state: string|null, stateWords: string|null, age: string|null, bar: (string|null)[]|null}}
+ *   state: string|null, stateWords: string|null, age: string|null, bar: (string|null)[]|null,
+ *   barMore?: string}}
  */
 export function readRow(entry, where) {
   if (!own(entry, "row")) return null;
@@ -77,6 +79,7 @@ export function readRow(entry, where) {
   if (bar !== null && (!Array.isArray(bar) || !bar.every((k) => k === null || tagLook(k) !== null))) {
     return { ok: false, mark: unreadable(`${at}.bar`) };
   }
+  if (!textOrNull(r.bar_more_words)) return { ok: false, mark: unreadable(`${at}.bar_more_words`) };
   return {
     ok: true,
     title: r.title,
@@ -85,6 +88,8 @@ export function readRow(entry, where) {
     stateWords: state === null ? null : r.state_words,
     age: isText(r.age_words) ? r.age_words : null,
     bar: bar === null ? null : [...bar],
+    // Issue #87: only when the model says there is more.
+    ...(isText(r.bar_more_words) ? { barMore: r.bar_more_words } : {}),
   };
 }
 

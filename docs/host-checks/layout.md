@@ -58,7 +58,8 @@ wider, so zoom also moves the screen between the layouts.
 9. The keys' cursor in the columns (Issue #66), with the stand-in
    (stand-in.md) and `tests/fixtures/model-interface-2-answers-ranges.json`
    (95 ready rows). In check 2's layout the ready rows stand in the right
-   column without a box of their own and scroll with that column. Tab and
+   column without a box of their own and scroll with that column. Press the
+   button under the tenth row first (ready.md, check 7). Tab and
    Shift-Tab through the "Ask to start" buttons, one key at a time and then
    holding Tab down: after every key the row with the bold border is fully
    in view in the right column. Scroll the column with the wheel so a row

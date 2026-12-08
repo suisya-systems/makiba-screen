@@ -56,12 +56,13 @@ function rule(path) {
   if (key === "name" && path[path.length - 2] === "line") return "text";
   // Issue #97: a pending merge (model.merges, makiba#1414): its head is a
   // commit id (one placeholder), its method, verdict and confirm act are
-  // enums, its warnings and approval text are free text, and the approve
+  // enums, its warnings (and warning_lines, the same in the person's
+  // language, makiba#1603) and approval text are free text, and the approve
   // control's confirm id is the entry's number as a string.
   if (path.includes("merges")) {
     if (key === "head") return "head";
     if (key === "method" || key === "verdict" || key === "act") return "enum";
-    if (key === "warnings" || key === "approval") return "text";
+    if (key === "warnings" || key === "warning_lines" || key === "approval") return "text";
     if (key === "id" && path[path.length - 2] === "confirm") return "digits";
   }
   // Issue #96: a proposed range's approve control (makiba screen.rs, Issue

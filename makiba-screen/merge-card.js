@@ -61,6 +61,22 @@ export function readMergeCard(merges, i) {
   return { card: usable ? Object.freeze({ title, ask, gate, warnings, reason, ...follows }) : null, marks };
 }
 
+/**
+ * The warnings of an entry in the person's language (Issue #177, makiba#1603):
+ * `warning_lines`, one for each of `warnings`. `lines` is null where they are
+ * not used: not sent or null (no mark), or not one text per warning (a mark),
+ * so that a short list never hides a warning.
+ * @returns {{lines: readonly string[]|null, mark: boolean}}
+ */
+export function readWarningLines(e) {
+  if (!isPlainObject(e) || !Object.hasOwn(e, "warning_lines") || e.warning_lines === null) return { lines: null, mark: false };
+  const v = e.warning_lines;
+  // Unreadable `warnings` has its own mark, and nothing to count against.
+  if (!Array.isArray(e.warnings) || !e.warnings.every(isText)) return { lines: null, mark: false };
+  const ok = Array.isArray(v) && v.length === e.warnings.length && v.every(isText);
+  return ok ? { lines: Object.freeze([...v]), mark: false } : { lines: null, mark: true };
+}
+
 /** Whether two offers' cards (undefined: none) say the same. */
 export function sameMergeCard(a, b) {
   if (a === undefined || b === undefined) return a === b;

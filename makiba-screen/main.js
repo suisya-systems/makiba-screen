@@ -131,8 +131,9 @@ import {
   RESTART_START,
 } from "./restart.js";
 import { UPDATE_START, buildWords, createUpdateRunner, readUpdate, updateAction, updateBusy, updateDraw, updateReduce, updateStatus, updateTypedWords } from "./update.js";
-import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote, NOTE_WORDS } from "./answer-note.js";
+import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote } from "./answer-note.js";
 import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
+import { readConfirmWords } from "./answer-words.js";
 import { issueLine } from "./issue.js";
 import { readSummary, summaryAction, summaryId, summaryLabel } from "./summary.js";
 import {
@@ -827,6 +828,8 @@ export default class MakibaScreen extends View {
           allAnswers: readAnswers(out.answer.model),
           // Which answers each entry offers to the act (Issue #95, acts.js).
           acts: readAnswerActs(out.answer.model),
+          // The words of an answer's confirmation (Issue #182).
+          confirm: readConfirmWords(out.answer.model),
           // Which ranges offer Approve, and the marks (Issue #96, range-approve.js).
           rangeApprovals: readRangeApprovals(out.answer.model),
           // Which merge entries offer Approve, and the marks (Issue #103, merge-approve.js).
@@ -2776,7 +2779,7 @@ export default class MakibaScreen extends View {
     // Issue #103: nor while a merge check or approval is out.
     // Issue #180: nor while Restart runs.
     const offered = s.phase === "ok" && !rangeApproveBusy(this.rangeState) && !mergeApproveBusy(this.mergeState) && !setupBusy(this.setupState) && !updateBusy(this.updateState) && this.restartState.phase !== "running" ? answerOffer(s.acts, id) : null;
-    return actControls(this.actState, id, offered, answerRecommended(s.acts, id));
+    return actControls(this.actState, id, offered, answerRecommended(s.acts, id), s.confirm?.words);
   }
 
   // An answer card's footer row (Issue #126): "Discuss it first", then
@@ -2804,7 +2807,7 @@ export default class MakibaScreen extends View {
     const rec = drawn.recommended ? [this.line(drawn.recommended, t.foreground)] : [];
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
     // Both cards that draw this leave 4 px between their lines.
-    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
+    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...this.state.confirm.marks.map((m) => this.line(m, t.blocked)), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
   }
 
   // The optional note in an answer's confirmation (Issue #100): its label,
@@ -2812,9 +2815,10 @@ export default class MakibaScreen extends View {
   // why it cannot be sent.
   noteLines() {
     const t = theme();
-    const l = noteLine(readNote(this.noteText));
+    const { words } = this.state.confirm;
+    const l = noteLine(readNote(this.noteText), words);
     return [
-      this.line(NOTE_WORDS.label, t.foreground),
+      this.line(words.note, t.foreground),
       this.field("field-note", this.noteInput, this.noteHasKeys),
       ...(l === null ? [] : [this.line(l.text, l.refused ? t.blocked : t.muted)]),
     ];

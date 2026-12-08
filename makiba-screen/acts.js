@@ -19,6 +19,7 @@
 // After it ends, the outcome is shown and the model is read once (after a
 // read already out, if there is one).
 import { planVerb } from "./answer.js";
+import { readConfirmWords } from "./answer-words.js";
 import { exitDetail, rejectionDetail } from "./send.js";
 
 /** The two answers, in the order their buttons are drawn. */
@@ -27,23 +28,14 @@ export const ANSWERS = Object.freeze(["yes", "no"]);
 /** The run's cap in ms. */
 export const ACT_TIMEOUT_MS = 60000;
 
-/** The words of the controls (the model sends none for them), approved with #95's design. */
+/** The words of the card's buttons and the outcome (the model sends none for them), approved with #95's design; the confirmation's are answer-words.js's. */
 export const ACT_WORDS = Object.freeze({
   yes: "Answer yes",
   no: "Answer no",
-  cancel: "Cancel",
-  send: Object.freeze({ yes: "Send yes", no: "Send no" }),
   // The success, in words from what the screen sent, never makiba's stdout (#118).
   ok: (id, answer) => `Answered entry ${id}: ${answer}.`,
   failed: "Answer failed: ",
-  // The secretary's recommended answer, in the confirmation (#99).
-  recommended: Object.freeze({ yes: "Recommended: yes", no: "Recommended: no" }),
 });
-
-/** "Answer entry <id>: yes|no", the confirmation's line. */
-export function confirmText(id, answer) {
-  return `Answer entry ${id}: ${answer}`;
-}
 
 /** "Answering entry <id>…", the line while the run is out. */
 export function runningText(id) {
@@ -315,15 +307,15 @@ export function actReduce(state, event) {
  *   confirmation says it
  * @returns {{text: string|null, recommended?: string|null, controls: {id: string, words: string}[]}}
  */
-export function actControls(state, id, offer, recommended = null) {
+export function actControls(state, id, offer, recommended = null, words = readConfirmWords(null).words) {
   const s = state && typeof state === "object" ? state : ACT_START;
   if (s.phase === "confirming" && s.id === id) {
     return {
-      text: confirmText(id, s.answer),
-      recommended: isAnswer(recommended) ? ACT_WORDS.recommended[recommended] : null,
+      text: words[`line_${s.answer}`].split("{id}").join(String(id)),
+      recommended: isAnswer(recommended) ? words[`recommended_${recommended}`] : null,
       controls: [
-        { id: "act-cancel", words: ACT_WORDS.cancel },
-        { id: "act-yes", words: ACT_WORDS.send[s.answer] },
+        { id: "act-cancel", words: words.cancel },
+        { id: "act-yes", words: words[`send_${s.answer}`] },
       ],
     };
   }

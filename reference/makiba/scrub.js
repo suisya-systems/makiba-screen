@@ -94,6 +94,13 @@ function rule(path) {
     if (key === "act") return "enum";
     if (key === "id") return "release";
   }
+  // Issue #183: an answer entry's resume control (makiba#1665): the confirm
+  // act is an enum and the confirm id the range's number as a string (words
+  // and type_words are kept by the rule above).
+  if (path.includes("answers") && path[path.length - 3] === "resume" && path[path.length - 2] === "confirm") {
+    if (key === "act") return "enum";
+    if (key === "id") return "digits";
+  }
   if (ENUM.has(key)) return "enum";
   if (Object.hasOwn(FIXED, key)) return "fixed";
   if (NAME.has(key)) return "name";

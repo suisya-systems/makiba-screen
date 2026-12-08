@@ -20,6 +20,7 @@
 // read already out, if there is one).
 import { planVerb } from "./answer.js";
 import { readConfirmWords } from "./answer-words.js";
+import { readResumes, resumeOffer } from "./resume.js";
 import { exitDetail, rejectionDetail } from "./send.js";
 
 /** The two answers, in the order their buttons are drawn. */
@@ -74,10 +75,16 @@ export function readAnswerActs(model) {
   const a = isPlainObject(model) ? model.answers : undefined;
   const entries = isPlainObject(a) && Array.isArray(a.entries) ? a.entries : [];
   const out = [];
+  const resumes = readResumes(model);
   for (const e of entries) {
     if (!isPlainObject(e) || !isEntryId(e.id)) continue;
     if (out.some((x) => x.id === e.id)) continue;
     const lines = isPlainObject(e.lines) ? e.lines : {};
+    // Issue #183: an entry that offers resume offers no yes or no.
+    if (resumeOffer(resumes, e.id) !== null) {
+      out.push({ id: e.id, yes: false, no: false, recommended: null });
+      continue;
+    }
     out.push({ id: e.id, yes: lines.yes === answerLine(e.id, "yes"), no: lines.no === answerLine(e.id, "no"), recommended: isAnswer(e.recommended_answer) ? e.recommended_answer : null });
   }
   return out;

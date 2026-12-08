@@ -193,7 +193,7 @@ import {
   wholeOrgLabel,
 } from "./project-filter.js";
 import { MENU_ID, chosenRow, menuBoxed, menuKey, menuReveal } from "./project-menu.js";
-import { columnChildren, readyBoxed, readyReveal } from "./reveal.js";
+import { columnChildren, readyBoxed, readyReveal, readyShown, READY_ALL_ID } from "./reveal.js";
 import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed } from "./boxes.js";
 import { REREAD_MS, SETTLE_MS, tickWants, actsBusy, readKey, inPlaceApply, keepCursor, settleAim } from "./reread.js";
 
@@ -291,8 +291,14 @@ const drawOneOff = renderOneOff;
 const drawPullRequests = renderPullRequests;
 
 // herdr's theme() with the screen's own meaning colours over it (look.js).
+// A render asks for it several times per row, and herdr-app interrupts a
+// render that runs too long, so it is worked out once per render (Issue
+// #186): drawTheme holds it only while render() runs.
+let drawing = false;
+let drawTheme = null;
 function theme() {
-  return screenTheme(hostTheme());
+  if (!drawing) return screenTheme(hostTheme());
+  return (drawTheme ??= screenTheme(hostTheme()));
 }
 
 // A scrolling area with a bar that stays in view while there is more than
@@ -570,6 +576,9 @@ export default class MakibaScreen extends View {
     this.summaryFolds = [];
     this.summaryDrawn = new Map();
     this.readyFolds = new Map();
+    // Whether every ready row is drawn (Issue #186, reveal.js readyShown): the
+    // screen's own state; it sends nothing. A Refresh keeps it.
+    this.readyAll = false;
     // The control the keys' cursor goes to once a pick's controls are drawn (pickAim).
     this.cursorAim = null;
     this.rangeListScroll = ScrollHandle.new();
@@ -665,6 +674,7 @@ export default class MakibaScreen extends View {
     this.centre = centreReduce(this.centre, { type: "settings_changed" });
     this.issueLists = [];
     this.summaryFolds = [];
+    this.readyAll = false;
     this.history = historyReduce(this.history, { type: "settings_changed" }).state;
     this.filter = filterReduce(this.filter, { type: "settings_changed" });
     this.menuOpen = false;
@@ -1658,6 +1668,15 @@ export default class MakibaScreen extends View {
       cx.notify();
       return;
     }
+    // The ready part's control (Issue #186): draws the rest of its rows, or
+    // folds them; the screen's own state only, nothing is sent. The keys'
+    // cursor stays on it where it moves to.
+    if (id === READY_ALL_ID) {
+      this.readyAll = !this.readyAll;
+      this.cursorAim = { id, inList: false };
+      cx.notify();
+      return;
+    }
     // A line of the issues entry (Issue #107): opens or folds its list in
     // place; the screen's own state only, nothing is sent.
     const list = issueListAction(id);
@@ -2269,6 +2288,8 @@ export default class MakibaScreen extends View {
     const band = partShown("band", flags) ? this.renderBand(view.band, s.cards.asks, s.cards.lookWords) : null;
     const built = {};
     const shown = {};
+    // Issue #186: the first ready rows, or all once the person asked.
+    const ready = readyShown(s.ready, this.readyAll);
     for (const region of BUILD_ORDER) {
       shown[region] = regions[region].filter((name) => partShown(name, flags));
       // Issue #66: the ready part is drawn flat, each row a direct child of
@@ -2276,10 +2297,10 @@ export default class MakibaScreen extends View {
       // Issue #65 (round 3): each part and each ready row is its own
       // card on the ground; the element itself is styled, so no child is
       // added and the ready rows keep their indices.
-      built[region] = columnChildren(shown[region], s.ready).map((c) => this.columnBox(c, this.columnChild(c, s.ready)));
+      built[region] = columnChildren(shown[region], ready).map((c) => this.columnBox(c, this.columnChild(c, ready)));
     }
     // Where the ready rows are, for the keys' cursor (revealCursor).
-    this.readyPlace = { mode, shown, ready: s.ready };
+    this.readyPlace = { mode, shown, ready };
     return v_flex()
       .flex_1()
       .min_h_0()
@@ -3396,6 +3417,8 @@ export default class MakibaScreen extends View {
   renderReady(ready) {
     const t = theme();
     if (!ready.ok) return this.readyUnreadable(ready);
+    // Issue #186: the first rows, or all once the person asked.
+    ready = readyShown(ready, this.readyAll);
     const rows = ready.rows.map((r) => this.readyRow(r));
     return v_flex()
       .gap(SPACE.rows)
@@ -3404,6 +3427,7 @@ export default class MakibaScreen extends View {
         el.child(v_flex().id("ready-rows").gap(SPACE.rows).h(320).overflow_y_scrollbar().track_scroll(this.readyScroll).children(rows)),
       )
       .when(!readyBoxed(ready), (el) => el.children(rows))
+      .when(ready.all !== undefined, (el) => el.child(this.readyAllControl(ready)))
       .children(ready.moreWords.map((w) => this.line(w, t.muted)));
   }
 
@@ -3417,6 +3441,15 @@ export default class MakibaScreen extends View {
     const h = readHeading(this.state.shownModel, "ready");
     if (h !== null) return this.partHead({ words: h, count: headingCount(this.state.shownModel, "ready") });
     return this.heading(ready.heading);
+  }
+
+  // The control after the first ready rows (Issue #186): the model's words
+  // for the part and how many rows a fold leaves out; no word of its own.
+  readyAllControl(ready) {
+    const words = readHeading(this.state.shownModel, "ready") ?? ready.heading;
+    const count = `+${ready.all.hidden}`;
+    const label = words === null ? count : `${words} · ${count}`;
+    return h_flex().child(this.control(READY_ALL_ID, label, ready.all.open));
   }
 
   // The keys' cursor on a ready row's fold reveals its row (revealCursor).
@@ -3490,6 +3523,8 @@ export default class MakibaScreen extends View {
         return this.readyHeading(ready);
       case "row":
         return this.readyRow(ready.rows[c.n]);
+      case "all":
+        return this.readyAllControl(ready);
       case "words":
         return this.line(c.text, theme().muted);
       default:
@@ -3501,13 +3536,23 @@ export default class MakibaScreen extends View {
   // one request on one handle (Issue #66, reveal.js readyReveal): the rows'
   // box in one column, else the column whose direct child the row is.
   revealCursor() {
-    const row = readyRowAt(this.lineControls, this.keyCursor) ?? this.readyFolds.get(this.lineControls[this.keyCursor]?.id) ?? null;
+    const id = this.lineControls[this.keyCursor]?.id;
+    const row = id === READY_ALL_ID ? "all" : readyRowAt(this.lineControls, this.keyCursor) ?? this.readyFolds.get(id) ?? null;
     const at = readyReveal({ ...this.readyPlace, row });
     if (at !== null) this.revealHandle[at.area].scroll_to_item(at.index);
     // A line of the full range list (Issue #57) is scrolled into its box,
     // while the list stands in one (Issue #74, boxes.js rangeListReveal).
     const k = rangeListReveal(this.rangeListShown, rangeListRowAt(this.lineControls, this.keyCursor));
     if (k !== null) this.rangeListScroll.scroll_to_item(k);
+  }
+
+  // The keys opened or folded the ready rows (Issue #186): the control moved,
+  // so its column is asked for its new place. A click asks no scroll: the rows
+  // open where it was.
+  revealReadyAll() {
+    const ready = readyShown(this.state.ready, this.readyAll);
+    const at = readyReveal({ ...this.readyPlace, ready, row: "all" });
+    if (at !== null) this.revealHandle[at.area].scroll_to_item(at.index);
   }
 
   // After an "Ask to start" press: the body's top (the secretary's line and
@@ -4169,6 +4214,7 @@ export default class MakibaScreen extends View {
     this.keyCursor = got.cursor;
     this.revealCursor();
     if (got.press !== null) this.pressControl(got.press, cx);
+    if (got.press === READY_ALL_ID) this.revealReadyAll();
     cx.notify();
   }
 
@@ -4203,94 +4249,101 @@ export default class MakibaScreen extends View {
   }
 
   render(_cx) {
-    const t = theme();
-    this.lineControls = [];
-    this.summaryDrawn = new Map();
-    this.readyFolds = new Map();
-    this.talkDrawn = false;
-    // While the panel is open its line (Half, Whole, Close) is drawn first,
-    // so it stays on screen when Whole leaves the screen KEEP_PX tall.
-    // An open panel's line is drawn whatever the phase (Issue #9).
-    const s = this.state;
-    const panelOnTop =
-      this.panelState.panel.size !== "closed" ? this.renderPanelLine(s.phase === "ok" ? s.view.conversation : null) : null;
-    // Issue #58: a read model is drawn in columns at the screen's width
-    // (layout.js); any other phase, or a narrow screen, is today's one column.
-    const mode = s.phase === "ok" ? layoutMode(this.screenWidth) : "one";
-    // Issue #108: the project list closes when the screen crosses between the
-    // one column and columns.
-    if ((mode === "one") !== (this.layout === "one")) this.menuOpen = false;
-    this.menuDrawn = false;
-    this.layout = mode;
-    // In one column the ready rows are in their box, if they have one;
-    // renderColumns says where they are in columns.
-    this.readyPlace = { mode: "one", ready: s.ready };
-    const root = v_flex()
-      .id("root")
-      .track_focus(this.focus)
-      .tab_index(0)
-      .key_context(SCREEN_KEY_CONTEXT)
-      .on_action(TAB_NEXT, (_e, cx) => this.rootTab(false, cx))
-      .on_action(TAB_PREV, (_e, cx) => this.rootTab(true, cx))
-      .on_key_down((e, cx) => this.rootKey(e, cx))
-      .on_size_change((size, cx) => {
-        this.screenHeight = size && typeof size.height === "number" ? size.height / appZoom() : null;
-        this.screenWidth = size && typeof size.width === "number" ? size.width / appZoom() : null;
-        this.dispatch({ type: "screen_size", height: this.screenHeight }, cx);
-        cx.notify();
-      })
-      .size_full()
-      .p(SPACE.cards)
-      .gap(SPACE.cards)
-      .bg(groundColor(t))
-      .text_color(t.foreground)
-      .when(panelOnTop !== null, (el) => el.child(panelOnTop))
-      .child(
-        h_flex()
-          .gap(SPACE.pieces)
-          .items_center()
-          .child(div().font_semibold().child("makiba screen"))
-          .child(
-            this.button("refresh", this.state.phase === "loading" ? "Refreshing…" : "Refresh", (cx) => this.refresh(cx), false),
+    drawing = true;
+    drawTheme = null;
+    try {
+      const t = theme();
+      this.lineControls = [];
+      this.summaryDrawn = new Map();
+      this.readyFolds = new Map();
+      this.talkDrawn = false;
+      // While the panel is open its line (Half, Whole, Close) is drawn first,
+      // so it stays on screen when Whole leaves the screen KEEP_PX tall.
+      // An open panel's line is drawn whatever the phase (Issue #9).
+      const s = this.state;
+      const panelOnTop =
+        this.panelState.panel.size !== "closed" ? this.renderPanelLine(s.phase === "ok" ? s.view.conversation : null) : null;
+      // Issue #58: a read model is drawn in columns at the screen's width
+      // (layout.js); any other phase, or a narrow screen, is today's one column.
+      const mode = s.phase === "ok" ? layoutMode(this.screenWidth) : "one";
+      // Issue #108: the project list closes when the screen crosses between the
+      // one column and columns.
+      if ((mode === "one") !== (this.layout === "one")) this.menuOpen = false;
+      this.menuDrawn = false;
+      this.layout = mode;
+      // In one column the ready rows are in their box, if they have one;
+      // renderColumns says where they are in columns.
+      this.readyPlace = { mode: "one", ready: s.ready };
+      const root = v_flex()
+        .id("root")
+        .track_focus(this.focus)
+        .tab_index(0)
+        .key_context(SCREEN_KEY_CONTEXT)
+        .on_action(TAB_NEXT, (_e, cx) => this.rootTab(false, cx))
+        .on_action(TAB_PREV, (_e, cx) => this.rootTab(true, cx))
+        .on_key_down((e, cx) => this.rootKey(e, cx))
+        .on_size_change((size, cx) => {
+          this.screenHeight = size && typeof size.height === "number" ? size.height / appZoom() : null;
+          this.screenWidth = size && typeof size.width === "number" ? size.width / appZoom() : null;
+          this.dispatch({ type: "screen_size", height: this.screenHeight }, cx);
+          cx.notify();
+        })
+        .size_full()
+        .p(SPACE.cards)
+        .gap(SPACE.cards)
+        .bg(groundColor(t))
+        .text_color(t.foreground)
+        .when(panelOnTop !== null, (el) => el.child(panelOnTop))
+        .child(
+          h_flex()
+            .gap(SPACE.pieces)
+            .items_center()
+            .child(div().font_semibold().child("makiba screen"))
+            .child(
+              this.button("refresh", this.state.phase === "loading" ? "Refreshing…" : "Refresh", (cx) => this.refresh(cx), false),
+            ),
+        )
+        .when(s.phase === "ok", (el) => el.child(this.renderTop(s.view.top)))
+        .when(mode !== "one", (el) => el.child(this.renderColumns(mode)))
+        // Issue #33: the panel's line, the header and the top line stay in
+        // view; only the settings and the body below them scroll.
+        .when(mode === "one", (el) =>
+          el.child(
+            // Issue #65: the parts stand on the ground, each a card of its
+            // own (renderBody), as in columns; the settings are one too.
+            scrollWithBar(
+              "body-scroll",
+              v_flex()
+                .id("body-scroll")
+                .flex_1()
+                .min_h_0()
+                .gap(SPACE.cards)
+                .overflow_y_scroll()
+                .track_scroll(this.bodyScroll)
+                .child(card(v_flex(), t).child(this.renderSettings()))
+                .child(this.renderBody()),
+            ),
           ),
-      )
-      .when(s.phase === "ok", (el) => el.child(this.renderTop(s.view.top)))
-      .when(mode !== "one", (el) => el.child(this.renderColumns(mode)))
-      // Issue #33: the panel's line, the header and the top line stay in
-      // view; only the settings and the body below them scroll.
-      .when(mode === "one", (el) =>
-        el.child(
-          // Issue #65: the parts stand on the ground, each a card of its
-          // own (renderBody), as in columns; the settings are one too.
-          scrollWithBar(
-            "body-scroll",
-            v_flex()
-              .id("body-scroll")
-              .flex_1()
-              .min_h_0()
-              .gap(SPACE.cards)
-              .overflow_y_scroll()
-              .track_scroll(this.bodyScroll)
-              .child(card(v_flex(), t).child(this.renderSettings()))
-              .child(this.renderBody()),
-          ),
-        ),
-      );
-    // A project list this render did not draw takes no key (Issue #108).
-    if (!this.menuDrawn) this.menuOpen = false;
-    // The keys act on the controls drawn now: a cursor past them (the list
-    // shrank, e.g. "Loading…") goes back to the first, so the border and
-    // Enter never point at different controls.
-    // An aim whose control was not drawn (Issue #57) goes no further. One
-    // kept across an in-place redraw (#101, reread.js settleAim) stays at
-    // its index, and the settle timer paints its border with one more render.
-    if (this.cursorAim !== null) {
-      const settled = settleAim(this.cursorAim, this.lineControls.length);
-      this.cursorAim = null;
-      this.keyCursor = settled.cursor;
-      if (settled.settle) this.cursorSettle = true;
+        );
+      // A project list this render did not draw takes no key (Issue #108).
+      if (!this.menuDrawn) this.menuOpen = false;
+      // The keys act on the controls drawn now: a cursor past them (the list
+      // shrank, e.g. "Loading…") goes back to the first, so the border and
+      // Enter never point at different controls.
+      // An aim whose control was not drawn (Issue #57) goes no further. One
+      // kept across an in-place redraw (#101, reread.js settleAim) stays at
+      // its index, and the settle timer paints its border with one more render.
+      if (this.cursorAim !== null) {
+        const settled = settleAim(this.cursorAim, this.lineControls.length);
+        this.cursorAim = null;
+        this.keyCursor = settled.cursor;
+        if (settled.settle) this.cursorSettle = true;
+      }
+      if (!(this.keyCursor < this.lineControls.length)) this.keyCursor = 0;
+      return root;
+    } finally {
+      drawing = false;
+      drawTheme = null;
     }
-    if (!(this.keyCursor < this.lineControls.length)) this.keyCursor = 0;
-    return root;
   }
 }

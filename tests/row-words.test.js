@@ -86,6 +86,8 @@ async function checkPart(prepare, where, side = "before", view = null) {
   assert.ok(expected.length > 0, `${where}: the fixture has entries`);
   const { screen, cx } = await readScreen(doc);
   if (view !== null) screen.centre = { kind: "view", key: view };
+  // Issue #186: the ready part draws ten rows until its control is pressed.
+  if (where === "ready") screen.pressControl("ready-all", cx);
   for (const width of WIDTHS) assertOwnLines(texts(screen, cx, width), expected, titles, side, `${where}, width ${width}`);
 }
 

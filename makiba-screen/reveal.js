@@ -28,16 +28,36 @@ export function readyBoxed(ready) {
   return !!ready && ready.ok === true && Array.isArray(ready.rows) && ready.rows.length > READY_BOX_ROWS;
 }
 
+/** The ready rows drawn until the person asks for the rest (Issue #186). */
+export const READY_SHOWN = 10;
+/** The control that draws the rest of the ready rows, and folds them again. */
+export const READY_ALL_ID = "ready-all";
+
+/**
+ * The ready part as it is drawn: herdr-app interrupts a render that runs too
+ * long, so more than READY_SHOWN rows are cut to the first ones (the model's
+ * order) unless the person opened them. `all` is there when the control is:
+ * `hidden` counts the rows a folded part leaves out. A row keeps its number.
+ * @param {{ok: boolean, rows?: object[]}} ready (ready.js readReady)
+ * @param {boolean} open
+ */
+export function readyShown(ready, open) {
+  if (!ready || ready.ok !== true || ready.rows.length <= READY_SHOWN) return ready;
+  const rows = open === true ? ready.rows : ready.rows.slice(0, READY_SHOWN);
+  return { ...ready, rows, all: { open: open === true, hidden: ready.rows.length - READY_SHOWN } };
+}
+
 /**
  * The ready part's children when drawn flat in a column, in order.
- * @param {{ok: boolean, heading?: string|null, rows?: {n: number}[], moreWords?: string[]}} ready (ready.js readReady)
- * @returns {({kind: "heading"}|{kind: "row", n: number}|{kind: "words", text: string}|{kind: "error"})[]}
+ * @param {{ok: boolean, heading?: string|null, rows?: {n: number}[], moreWords?: string[], all?: object}} ready (readyShown)
+ * @returns {({kind: "heading"}|{kind: "row", n: number}|{kind: "all"}|{kind: "words", text: string}|{kind: "error"})[]}
  */
 export function readyChildren(ready) {
   if (!ready || ready.ok !== true) return [{ kind: "error" }];
   const out = [];
   if (ready.heading !== null && ready.heading !== undefined) out.push({ kind: "heading" });
   for (const r of ready.rows) out.push({ kind: "row", n: r.n });
+  if (ready.all) out.push({ kind: "all" });
   for (const text of ready.moreWords) out.push({ kind: "words", text });
   return out;
 }
@@ -53,21 +73,24 @@ export function columnChildren(shown, ready) {
 }
 
 /**
- * Where to reveal ready row `row`: the scroll area ("box" in one column,
- * else the "watch" or "centre" column that holds the ready part) and the
- * index of the direct child to ask for; null when there is nothing to
- * reveal (in one column, when the rows are not in a box).
- * @param {{mode: string, shown?: {watch: string[], centre: string[]}, ready?: object, row: number|null}} at
+ * Where to reveal ready row `row` ("all": the control after the rows): the
+ * scroll area ("box" in one column, else the "watch" or "centre" column that
+ * holds the ready part) and the index of the direct child to ask for; null
+ * when there is nothing to reveal (in one column, when the rows are not in a
+ * box, and for the control, which stands under the box).
+ * @param {{mode: string, shown?: {watch: string[], centre: string[]}, ready?: object, row: number|"all"|null}} at
  * @returns {{area: "box"|"watch"|"centre", index: number}|null}
  */
 export function readyReveal({ mode, shown, ready, row }) {
-  if (!Number.isInteger(row) || row < 0) return null;
+  const control = row === "all";
+  if (!control && (!Number.isInteger(row) || row < 0)) return null;
+  if (control && mode === "one") return null;
   if (mode === "one") return readyBoxed(ready) && row < ready.rows.length ? { area: "box", index: row } : null;
   if (mode !== "two" && mode !== "three") return null;
   for (const area of ["watch", "centre"]) {
     const parts = shown && Array.isArray(shown[area]) ? shown[area] : [];
     if (!parts.includes("ready")) continue;
-    const index = columnChildren(parts, ready).findIndex((c) => c.kind === "row" && c.n === row);
+    const index = columnChildren(parts, ready).findIndex((c) => (control ? c.kind === "all" : c.kind === "row" && c.n === row));
     return index >= 0 ? { area, index } : null;
   }
   return null;

@@ -149,7 +149,10 @@ types keys.
     the label's line, or in a row at the card's foot (Issue #126).
   - `ready.js` — the ready part (`model.ready`): its rows in the model's
     order, each with an "Ask to start" button whose message `cards.js`
-    builds, plain JavaScript tested under node.
+    builds, plain JavaScript tested under node. The screen draws the first
+    ten rows and one button that draws the rest and folds them again (Issue
+    #186, `reveal.js`): herdr-app interrupts a re-render that runs too long.
+    That press sends nothing.
   - `send.js` — sending on a press: the message re-checked against the four
     templates (two of them with the person's own text, Issue #137), the
     argument vector of `makiba send secretary`, one run per

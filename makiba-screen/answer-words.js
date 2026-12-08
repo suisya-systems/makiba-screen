@@ -1,9 +1,11 @@
-// The words of an answer's confirmation (Issue #182).
+// The words of an answer: its confirmation (Issue #182), and its card's
+// buttons, the line while it runs and the lines saying how it ended (#184).
 //
 // Plain JavaScript with no herdr-app import, so it runs under node (see
-// tests/answer-confirm-words.test.js). They are makiba's, in the model's
-// language: model.answers.confirm_words. A model without that object, from a
-// makiba that does not send it, is drawn in the screen's English words.
+// tests/answer-confirm-words.test.js and tests/answer-card-words.test.js).
+// They are makiba's, in the model's language: model.answers.confirm_words. A
+// model without that object, from a makiba that does not send it, is drawn in
+// the screen's English words.
 
 // For each word: the screen's English, and what the model's text must hold.
 const CONFIRM = Object.freeze({
@@ -19,28 +21,60 @@ const CONFIRM = Object.freeze({
   send_no: ["Send no", ""],
 });
 
+// The words drawn outside the confirmation, likewise: each is marked where it
+// is drawn (wordMarks), not in the confirmation.
+const OUTSIDE = Object.freeze({
+  card_yes: ["Answer yes", ""],
+  card_no: ["Answer no", ""],
+  running: ["Answering entry {id}…", "{id}"],
+  ok_yes: ["Answered entry {id}: yes.", "{id}"],
+  ok_no: ["Answered entry {id}: no.", "{id}"],
+  failed: ["Answer failed: {text}", "{text}"],
+});
+
 function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
 /**
- * The confirmation's words from a model, and a mark for each one that
- * answers.confirm_words does not give readably; a model without that object
- * gives the screen's English words and no mark.
- * @returns {{words: object, marks: string[]}}
+ * A word with its {id} and {text} filled, in one pass: what is put in is taken
+ * as it is, with no "$" pattern and no second replacement.
+ */
+export function fillWord(word, values) {
+  return word.replace(/\{(id|text)\}/g, (found, key) => (Object.hasOwn(values, key) ? String(values[key]) : found));
+}
+
+/** The marks to draw with the words of `keys` (those outside the confirmation). */
+export function wordMarks(read, keys) {
+  if (read.whole !== null) return [read.whole];
+  return keys.filter((k) => Object.hasOwn(read.outside, k)).map((k) => read.outside[k]);
+}
+
+/**
+ * The words from a model, and a mark for each one that answers.confirm_words
+ * does not give readably; a model without that object gives the screen's
+ * English words and no mark. marks: the confirmation's; outside: the other
+ * words', by key; whole: the object's own mark, or null.
+ * @returns {{words: object, marks: string[], outside: object, whole: string|null}}
  */
 export function readConfirmWords(model) {
   const a = isPlainObject(model) ? model.answers : undefined;
   const sent = isPlainObject(a) && Object.hasOwn(a, "confirm_words") ? a.confirm_words : undefined;
   const words = {};
   const marks = [];
-  if (sent !== undefined && !isPlainObject(sent)) marks.push("not readable: answers.confirm_words");
-  for (const [key, [english, needs]] of Object.entries(CONFIRM)) {
+  const outside = {};
+  const whole = sent !== undefined && !isPlainObject(sent) ? "not readable: answers.confirm_words" : null;
+  if (whole !== null) marks.push(whole);
+  for (const [key, [english, needs]] of Object.entries({ ...CONFIRM, ...OUTSIDE })) {
     words[key] = english;
     if (!isPlainObject(sent)) continue;
-    if (!Object.hasOwn(sent, key)) marks.push(`not in the model: answers.confirm_words.${key}`);
-    else if (typeof sent[key] !== "string" || sent[key] === "" || !sent[key].includes(needs)) marks.push(`not readable: answers.confirm_words.${key}`);
+    let mark = null;
+    if (!Object.hasOwn(sent, key)) mark = `not in the model: answers.confirm_words.${key}`;
+    else if (typeof sent[key] !== "string" || sent[key] === "" || !sent[key].includes(needs)) mark = `not readable: answers.confirm_words.${key}`;
     else words[key] = sent[key];
+    if (mark === null) continue;
+    if (Object.hasOwn(OUTSIDE, key)) outside[key] = mark;
+    else marks.push(mark);
   }
-  return { words, marks };
+  return { words, marks, outside, whole };
 }

@@ -424,6 +424,7 @@ export function mergeApproveAction(id) {
   if (typeof id !== "string") return null;
   if (id === "merge-cancel") return { type: "cancel" };
   if (id === "merge-send") return { type: "send" };
+  if (id === "merge-dismiss") return { type: "dismiss" };
   const m = PRESS.exec(id);
   return m ? { type: "press", id: Number(m[1]) } : null;
 }
@@ -548,6 +549,9 @@ export function mergeApproveReduce(state, event) {
       if (s.readOut) return { state: { ...ended, shown, shownWait: 2, shownLater: false, readQueued: true }, commands: [] };
       return { state: { ...ended, shown, shownWait: 1, shownLater: false }, commands: [{ type: "read" }] };
     }
+    case "dismiss":
+      // Issue #125: the person puts a failure line away; nothing runs.
+      return s.shown !== null && s.shown.ok !== true ? { state: { ...s, ...NO_SHOWN }, commands: [] } : none;
     case "read_start":
       return { state: { ...s, readOut: true, shownLater: s.shownLater || (s.shown !== null && s.shownWait === 0) }, commands: [] };
     case "read_end": {

@@ -107,3 +107,25 @@ screen runs.
     or wait two minutes: the "Restarted makibad" line is gone and nothing
     ran; if makibad was still starting, the line stays beside the read
     error until a read of the model succeeds without the row.
+13. Putting a failure line away (Issue #125). With
+    `stand-in-restart-fails`, in one column and then in three columns:
+    Restart, then Restart now. In the foot, right under "Restart failed: …",
+    an outlined **Dismiss** button stands at the right. Click it: the line
+    and the button are gone, the band keeps its **Restart** button and
+    nothing runs or reloads. Then the case beside a read error: make a copy
+    of that file, `/abs/path/stand-in-restart-breaks`, holding
+
+    ```
+    #!/bin/sh
+    case "$1" in
+      restart) touch /abs/path/restart-broke; echo "makibad cannot restart" >&2; exit 1 ;;
+      *) if [ -e /abs/path/restart-broke ]; then echo "makibad is down" >&2; exit 1; fi
+         cat /abs/path/makiba-screen/tests/fixtures/model-interface-2-org-fault.json ;;
+    esac
+    ```
+
+    Remove `/abs/path/restart-broke`, press **Refresh**, then Restart,
+    Restart now. The screen shows its read error with "Restart failed:
+    makibad cannot restart" under it and **Dismiss** under that line. Click
+    **Dismiss**: the line and the button are gone and the read error stays.
+    Remove `/abs/path/restart-broke`.

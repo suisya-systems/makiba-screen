@@ -133,8 +133,8 @@ import {
 import { UPDATE_START, buildWords, createUpdateRunner, readUpdate, updateAction, updateBusy, updateDraw, updateReduce, updateStatus, updateTypedWords } from "./update.js";
 import { RESUME_START, createResumeRunner, readResumes, resumeAction, resumeBusy, resumeDraw, resumeMark, resumeOffer, resumeReduce, resumeShownPlace, resumeShownText, resumeTypedWords } from "./resume.js";
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote } from "./answer-note.js";
-import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
-import { readConfirmWords } from "./answer-words.js";
+import { ACT_START, actAction, actControls, actReduce, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
+import { readConfirmWords, wordMarks } from "./answer-words.js";
 import { issueLine } from "./issue.js";
 import { readSummary, summaryAction, summaryId, summaryLabel } from "./summary.js";
 import {
@@ -175,6 +175,7 @@ import { toneColor as viewToneColor } from "./views.js";
 import { ENDED_OPEN_WORDS, labelledRange } from "./range-label.js";
 import { readLine, readHeading, readTiles, readUpdated, tagLook, entryRows, itemRows, convRow, headingCount } from "./structure.js";
 import { ROW_PIECES, unsaid } from "./row-words.js";
+import { DISMISS_WORD, dismissWord } from "./outcome.js";
 import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, rangeLook, rangeItemLook, failureLook, controlLook, buttonPaint, fieldPaint } from "./look.js";
 import { INDENT, SPACE, barCell, card, chosenBar, pressable, roundLabel } from "./parts.js";
 import { actionRow, labelRow } from "./card-actions.js";
@@ -536,8 +537,13 @@ export default class MakibaScreen extends View {
     this.sent = null;
     // The Restart control's memory (restart.js restartReduce, Issue #75).
     this.restartState = RESTART_START;
+    // Issue #125: the Dismiss word of the last model read; kept beside a read error.
+    this.dismissWords = DISMISS_WORD;
     // The answer act's memory (acts.js actReduce, Issue #95).
     this.actState = ACT_START;
+    // The answer's words of the last model read (Issue #184), kept for an
+    // outcome line drawn while no model is shown.
+    this.answerWords = readConfirmWords(null);
     // The range approval's memory (range-approve.js rangeApproveReduce, Issue #96).
     this.rangeState = RANGE_APPROVE_START;
     // The merge approval's memory (merge-approve.js mergeApproveReduce, Issue #103).
@@ -649,6 +655,7 @@ export default class MakibaScreen extends View {
     this.restartState = restartReduce(this.restartState, { type: "settings_changed" }).state;
     this.actState = actReduce(this.actState, { type: "settings_changed" }).state;
     this.noteKept = null;
+    this.answerWords = readConfirmWords(null);
     this.noteKeysBack();
     const rangeChanged = rangeApproveReduce(this.rangeState, { type: "settings_changed" });
     this.rangeState = rangeChanged.state;
@@ -857,6 +864,7 @@ export default class MakibaScreen extends View {
   // the restart and act confirmations' read events.
   applyRead(out, cx) {
     this.shownKey = readKey(out);
+    if (out.answer.ok) this.dismissWords = dismissWord(out.answer.model);
     this.state = out.answer.ok
       ? {
           phase: "ok",
@@ -891,6 +899,7 @@ export default class MakibaScreen extends View {
     // same range rows the change control's send reads, ready, one-off and
     // pull requests.
     if (out.answer.ok) {
+      this.answerWords = this.state.confirm;
       this.pick = pickReduce(this.pick, { type: "read", model: out.answer.model });
       this.filter = filterReduce(this.filter, { type: "read", model: out.answer.model });
       this.derive();
@@ -1011,6 +1020,7 @@ export default class MakibaScreen extends View {
     if (event.type === "press") this.resumeCancel(cx);
     // Issue #180: nor while Restart runs.
     if ((event.type === "yes" || event.type === "press") && this.restartState.phase === "running") return;
+    this.outcomeCursor(event);
     const out = actReduce(this.actState, event);
     const opened = out.state.phase === "confirming" && (this.actState.phase !== "confirming" || this.actState.id !== out.state.id || this.actState.answer !== out.state.answer);
     this.actState = out.state;
@@ -1218,6 +1228,7 @@ export default class MakibaScreen extends View {
     if (event.type === "press" && !otherBusy) this.resumeCancel(cx);
     if (event.type === "press" && !otherBusy && this.actState.phase === "confirming") this.actState = actReduce(this.actState, { type: "cancel" }).state;
     if (event.type === "press" && !otherBusy && this.rangeState.phase === "confirming") this.rangeEvent({ type: "cancel" }, cx);
+    this.outcomeCursor(event);
     const out = mergeApproveReduce(this.mergeState, { ...event, otherBusy });
     this.mergeState = out.state;
     this.mergeRun(out.commands, cx);
@@ -1363,6 +1374,7 @@ export default class MakibaScreen extends View {
     // Issue #183: nor while a resume is checked or run.
     if ((event.type === "press" || event.type === "yes") && resumeBusy(this.resumeState)) return;
     if (event.type === "press") this.resumeCancel(cx);
+    this.outcomeCursor(event);
     const out = restartReduce(this.restartState, event);
     const started = out.state.phase === "running" && this.restartState.phase !== "running";
     this.restartState = out.state;
@@ -2049,11 +2061,11 @@ export default class MakibaScreen extends View {
       return v_flex()
         .gap(SPACE.rows)
         .child(loading)
-        .when(restartShown, (el) => el.child(this.renderRestartLine()))
+        .when(restartShown, (el) => el.child(this.dismissable(this.renderRestartLine(), this.restartState.shown, "restart-dismiss")))
         .when(updateShown, (el) => el.child(this.renderUpdateLine()))
-        .when(actShown, (el) => el.child(this.renderActLine()))
+        .when(actShown, (el) => el.child(this.dismissable(this.renderActLine(), this.actState.shown, "act-dismiss")))
         .when(rangeShown, (el) => el.child(this.renderRangeShownLine()))
-        .when(mergeShown, (el) => el.child(this.renderMergeShownLine()))
+        .when(mergeShown, (el) => el.child(this.dismissable(this.renderMergeShownLine(), this.mergeState.shown, "merge-dismiss")))
         .when(setupShown, (el) => el.child(this.renderSetupShownLine()))
         .when(resumeShown, (el) => el.child(this.renderResumeShownLine()));
     }
@@ -2063,11 +2075,11 @@ export default class MakibaScreen extends View {
         .child(div().text_color(t.blocked).font_semibold().child("Could not read makiba screen model"))
         .child(this.text("error-message", plain(s.message)))
         .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)))
-        .when(restartShown, (el) => el.child(this.renderRestartLine()))
+        .when(restartShown, (el) => el.child(this.dismissable(this.renderRestartLine(), this.restartState.shown, "restart-dismiss")))
         .when(updateShown, (el) => el.child(this.renderUpdateLine()))
-        .when(actShown, (el) => el.child(this.renderActLine()))
+        .when(actShown, (el) => el.child(this.dismissable(this.renderActLine(), this.actState.shown, "act-dismiss")))
         .when(rangeShown, (el) => el.child(this.renderRangeShownLine()))
-        .when(mergeShown, (el) => el.child(this.renderMergeShownLine()))
+        .when(mergeShown, (el) => el.child(this.dismissable(this.renderMergeShownLine(), this.mergeState.shown, "merge-dismiss")))
         .when(setupShown, (el) => el.child(this.renderSetupShownLine()))
         .when(resumeShown, (el) => el.child(this.renderResumeShownLine()));
     }
@@ -2105,11 +2117,11 @@ export default class MakibaScreen extends View {
           .gap(SPACE.pieces)
           .child(this.renderSecretaryLine(view.secretary))
           .when(this.sendState.shown !== null, (el) => el.child(this.renderSendLine(s.cards.words)))
-          .when(this.restartState.shown !== null, (el) => el.child(this.renderRestartLine()))
+          .when(this.restartState.shown !== null, (el) => el.child(this.dismissable(this.renderRestartLine(), this.restartState.shown, "restart-dismiss")))
           .when(updateShown, (el) => el.child(this.renderUpdateLine()))
-          .when(this.actState.shown !== null, (el) => el.child(this.renderActLine()))
+          .when(this.actState.shown !== null, (el) => el.child(this.dismissable(this.renderActLine(), this.actState.shown, "act-dismiss")))
           .when(this.rangeState.shown !== null, (el) => el.child(this.renderRangeShownLine()))
-          .when(this.mergeState.shown !== null, (el) => el.child(this.renderMergeShownLine()))
+          .when(this.mergeState.shown !== null, (el) => el.child(this.dismissable(this.renderMergeShownLine(), this.mergeState.shown, "merge-dismiss")))
           .when(this.setupState.shown !== null, (el) => el.child(this.renderSetupShownLine()))
           .when(this.resumeState.shown !== null, (el) => el.child(this.renderResumeShownLine()))
           .when(this.panelState.panel.size === "closed", (el) => el.child(this.renderPanelLine(view.conversation))),
@@ -2240,11 +2252,11 @@ export default class MakibaScreen extends View {
         return v_flex()
           .gap(SPACE.lines)
           .when(this.sendState.shown !== null, (el) => el.child(this.renderSendFoot(s.cards.words)))
-          .when(this.restartState.shown !== null, (el) => el.child(this.renderRestartLine()))
+          .when(this.restartState.shown !== null, (el) => el.child(this.dismissable(this.renderRestartLine(), this.restartState.shown, "restart-dismiss")))
           .when(updateStatus(this.updateState) !== null, (el) => el.child(this.renderUpdateLine()))
-          .when(this.actState.shown !== null, (el) => el.child(this.renderActLine()))
+          .when(this.actState.shown !== null, (el) => el.child(this.dismissable(this.renderActLine(), this.actState.shown, "act-dismiss")))
           .when(this.rangeState.shown !== null, (el) => el.child(this.renderRangeShownLine()))
-          .when(this.mergeState.shown !== null, (el) => el.child(this.renderMergeShownLine()))
+          .when(this.mergeState.shown !== null, (el) => el.child(this.dismissable(this.renderMergeShownLine(), this.mergeState.shown, "merge-dismiss")))
           .when(this.setupState.shown !== null, (el) => el.child(this.renderSetupShownLine()))
           .when(this.resumeState.shown !== null, (el) => el.child(this.renderResumeShownLine()));
       case "panel":
@@ -2700,6 +2712,22 @@ export default class MakibaScreen extends View {
     return confirmGroups(v_flex, [[this.line(hint, t.muted), this.line(drawn.text, color)], this.confirmButtons(controls)]);
   }
 
+  // Issue #125: under a failure line in the foot (and where it stands while
+  // there is no foot: loading, a read error), "Dismiss" in a footer row.
+  dismissable(line, shown, id) {
+    if (shown.ok === true) return line;
+    return v_flex().gap(SPACE.rows).child(line).children(this.footer([this.control(id, this.dismissWords, false)]));
+  }
+
+  // A failure line that arrives puts a control before those after it: the
+  // keys' cursor stays on its control, not on its index.
+  outcomeCursor(event) {
+    if (event.type === "done" && event.ok !== true) this.cursorAim ??= keepCursor(this.lineControls, this.keyCursor);
+    // After Dismiss the cursor goes to the project menu, which sends
+    // nothing: a doubled Enter must not press what moved up.
+    if (event.type === "dismiss") this.cursorAim = { id: MENU_ID, inList: false };
+  }
+
   // The last restart's outcome (Issue #75): makiba's first line, quiet on
   // success, in the blocked colour on failure.
   renderRestartLine() {
@@ -2997,13 +3025,19 @@ export default class MakibaScreen extends View {
 
   // Under an answer card's footer row: the confirmation (its line, the
   // recommended answer, the question, the note, Cancel first, then Send) or the line while the run is out;
-  // then the last answer's outcome when it was this entry's.
+  // then the last answer's outcome when it was this entry's. A word the model
+  // does not give readably is marked under what draws it (Issue #184).
   actLines(id, question) {
     const t = theme();
     const drawn = this.actDrawn(id);
     const outcome = this.actState.shown !== null && this.actState.shown.id === id ? [this.renderActLine()] : [];
-    if (drawn.text === null) return outcome;
-    if (this.actState.phase !== "confirming") return [this.line(drawn.text, t.muted), ...outcome];
+    if (drawn.text === null) {
+      // The buttons' marks; the outcome under them marks an unreadable object once.
+      const keys = drawn.controls.map((c) => `card_${actAction(c.id).answer}`);
+      if (keys.length === 0 || (outcome.length > 0 && this.state.confirm.whole !== null)) return outcome;
+      return [...this.markLines(wordMarks(this.state.confirm, keys)), ...outcome];
+    }
+    if (this.actState.phase !== "confirming") return [this.line(drawn.text, t.muted), ...this.markLines(wordMarks(this.state.confirm, ["running"])), ...outcome];
     const q =
       typeof question === "string"
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
@@ -3012,7 +3046,7 @@ export default class MakibaScreen extends View {
     const rec = drawn.recommended ? [this.line(drawn.recommended, t.foreground)] : [];
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
     // Both cards that draw this leave 4 px between their lines.
-    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...this.state.confirm.marks.map((m) => this.line(m, t.blocked)), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
+    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...this.markLines(this.state.confirm.marks), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
   }
 
   // The optional note in an answer's confirmation (Issue #100): its label,
@@ -3229,10 +3263,18 @@ export default class MakibaScreen extends View {
   }
 
   // The last answer's outcome (Issue #95): makiba's first line, quiet on
-  // success, in the blocked colour on failure.
+  // success, in the blocked colour on failure; with its word's mark (#184).
   renderActLine() {
     const shown = this.actState.shown;
-    return this.line(actShownText(shown), shown.ok === true ? theme().muted : theme().blocked);
+    const read = this.answerWords;
+    const line = this.line(actShownText(shown, read.words), shown.ok === true ? theme().muted : theme().blocked);
+    const marks = wordMarks(read, [actShownKey(shown)]);
+    return marks.length === 0 ? line : v_flex().gap(SPACE.rows).child(line).children(this.markLines(marks));
+  }
+
+  // The marks of answer words the model does not give readably.
+  markLines(marks) {
+    return marks.map((m) => this.line(m, theme().blocked));
   }
 
   // The range band (others.js, Issue #28): marks for what the model does not

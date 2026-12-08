@@ -53,11 +53,14 @@ stand-in's absolute path into **makiba program**, leave **prefix** empty
 and pick the **wsl** machine.
 
 1. Press **Refresh**. In the centre, among the cards that wait for you, one
-   card reads "New repository to register" with **Repository**
+   card has on its first line the filled yellow-green tag "Needs you"
+   (「判断待ち」 in Japanese), as the other cards that wait, then reads "New
+   repository to register" with **Repository**
    `example-org/loom-new`, **Project** `loom-new`, **Owner** `example-org`
    and its reason under it, **Network hosts** `index.crates.io` and
    `static.crates.io` each with its reason under it, **Notes** with its one
-   note, then **Approve this repository** at the right. Every line is read in
+   note, then **Approve this repository** at the right, a compact filled
+   button as on the other cards. Every line is read in
    full: nothing is folded or in a scroll box of its own, and the labels do
    not run into the values. There is no `setup-calls.log`.
 2. Make the window narrower until the screen is one column, then wide again

@@ -2655,20 +2655,22 @@ export default class MakibaScreen extends View {
       const d = c.repo === null ? null : setupDraw(this.setupState, c.repo, c.offer, otherBusy);
       const entry = d !== null && d.snap !== undefined ? d.snap : c;
       const act =
-        d === null
+        d === null || d.kind === "button"
           ? []
-          : d.kind === "button"
-            ? this.footer([this.control(d.control.id, d.control.words, false)])
-            : d.kind === "line"
-              ? [this.line(d.text, t.muted)]
-              : [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(d.text, t.foreground)], this.confirmButtons(d.controls.map((x) => this.control(x.id, x.words, false)))])];
-      return card(v_flex(), t)
-        .gap(SPACE.rows)
-        .child(this.marked("needs_you", div().font_semibold().child(SETUP_WORDS[lang].title)))
-        .children(setupFields(entry, lang).map((f) => field(f, f.label)))
-        .children(c.marks.map((x) => this.line(x, t.blocked)))
-        .children(act)
-        .children(shown !== null && shown.repo === c.repo ? [this.renderSetupShownLine()] : []);
+          : d.kind === "line"
+            ? [this.line(d.text, t.muted)]
+            : [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(d.text, t.foreground)], this.confirmButtons(d.controls.map((x) => this.control(x.id, x.words, false)))])];
+      const { title, tag } = SETUP_WORDS[lang];
+      return card(v_flex(), t).child(
+        this.cardRow(
+          { title, detail: null, state: "needs_you", stateWords: tag, age: null, bar: null },
+          {
+            extra: [...setupFields(entry, lang).map((f) => field(f, f.label)), ...c.marks.map((x) => this.line(x, t.blocked))],
+            foot: d !== null && d.kind === "button" ? [this.control(d.control.id, d.control.words, false)] : [],
+            after: [...act, ...(shown !== null && shown.repo === c.repo ? [this.renderSetupShownLine()] : [])],
+          },
+        ),
+      );
     });
     return [...top, ...drawnCards];
   }

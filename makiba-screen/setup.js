@@ -26,9 +26,14 @@ export const SETUP_CHECK_TIMEOUT_MS = 60000;
 /** The apply's cap in ms (as restart.js RESTART_TIMEOUT_MS). */
 export const SETUP_RUN_TIMEOUT_MS = 120000;
 
-/** The screen's own words (the model sends the button's, the reasons and the notes). */
+/**
+ * The screen's own words (the model sends the button's, the reasons and the
+ * notes). `tag` is what the model's rows say in the other cards' filled tag;
+ * a proposal has no row to send it.
+ */
 export const SETUP_WORDS = Object.freeze({
   en: Object.freeze({
+    tag: "Needs you",
     title: "New repository to register",
     repo: "Repository",
     project: "Project",
@@ -47,6 +52,7 @@ export const SETUP_WORDS = Object.freeze({
     failed: "Registration failed: ",
   }),
   ja: Object.freeze({
+    tag: "判断待ち",
     title: "新しいリポジトリの登録",
     repo: "リポジトリ",
     project: "プロジェクト",

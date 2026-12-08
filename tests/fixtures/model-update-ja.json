@@ -1,0 +1,27 @@
+{
+  "interface": 2,
+  "model": {
+    "band": { "heading_words": "組織全体", "more": 0, "more_unattended": 0, "rows": [], "shown": [] },
+    "conv": { "state": "ordinary", "words": { "secretary": "秘書", "state": "待機中" } },
+    "top": { "words": { "needs_you": "判断待ち" } },
+    "build_words": "実行中のビルド 0.3.0",
+    "update": {
+      "key": "update.latest",
+      "words": {
+        "button": "最新リリースに更新",
+        "confirm": "makiba はいったん終了して起動し直します。進行中の作業は一時中断し、そのあと再開します。",
+        "type_words": "更新するには 0.4.0 と入力してください。",
+        "cancel": "キャンセル",
+        "send": "今すぐ更新",
+        "running": "makiba を更新しています…",
+        "done": "更新が完了しました。",
+        "failed": "更新できませんでした:",
+        "check_failed": "入力を確認できませんでした:",
+        "mismatch": "入力が 0.4.0 と違うため、何もしていません。"
+      },
+      "now_words": "現在のバージョン: 0.3.0",
+      "next_words": "新しいバージョン: 0.4.0",
+      "confirm": { "act": "update", "id": "0.4.0" }
+    }
+  }
+}

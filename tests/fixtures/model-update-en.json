@@ -1,0 +1,27 @@
+{
+  "interface": 2,
+  "model": {
+    "band": { "heading_words": "Whole organization", "more": 0, "more_unattended": 0, "rows": [], "shown": [] },
+    "conv": { "state": "ordinary", "words": { "secretary": "Secretary", "state": "waiting for you to type nothing" } },
+    "top": { "words": { "needs_you": "Needs you" } },
+    "build_words": "Running build 0.3.0",
+    "update": {
+      "key": "update.latest",
+      "words": {
+        "button": "Update to the latest release",
+        "confirm": "makiba shuts down and starts again. Work in progress pauses, then resumes.",
+        "type_words": "Type 0.4.0 to update.",
+        "cancel": "Cancel",
+        "send": "Update now",
+        "running": "Updating makiba…",
+        "done": "Update finished.",
+        "failed": "Update failed:",
+        "check_failed": "Could not check what you typed:",
+        "mismatch": "What you typed is not 0.4.0: nothing was done."
+      },
+      "now_words": "Current version: 0.3.0",
+      "next_words": "New version: 0.4.0",
+      "confirm": { "act": "update", "id": "0.4.0" }
+    }
+  }
+}

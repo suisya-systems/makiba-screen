@@ -2548,6 +2548,7 @@ export default class MakibaScreen extends View {
             extra: [
               ...(c.reason === null ? [] : [this.line(c.reason, t.foreground)]),
               this.line(c.next, t.muted),
+              ...(c.ifNo === null ? [] : [this.line(c.ifNo, t.muted)]),
               ...c.marks.map((x) => this.line(x, t.blocked)),
             ],
           },

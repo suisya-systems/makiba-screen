@@ -48,13 +48,21 @@ function text(e, k, at, marks, nullable) {
   return null;
 }
 
+// makiba's sentence of what follows (makiba#1552), or null: a makiba that
+// sends none, or null, is no mark.
+function said(e, k, at, marks) {
+  return Object.hasOwn(e, k) ? text(e, k, at, marks, true) : null;
+}
+
 function readCard(e, i, words) {
   const at = `hand_merges[${i}]`;
-  const card = { title: words.ask, tag: null, age: null, state: null, reason: null, next: words.next, open: null, marks: [] };
+  const card = { title: words.ask, tag: null, age: null, state: null, reason: null, next: words.next, ifNo: null, open: null, marks: [] };
   if (!isPlainObject(e)) return { ...card, marks: [`not readable: ${at}`] };
   const marks = [];
   const title = text(e, "title", at, marks, true);
   const reason = text(e, "reason", at, marks, false);
+  const ifYes = said(e, "if_yes_words", at, marks);
+  const ifNo = said(e, "if_no_words", at, marks);
   const r = readRow(e, at);
   if (r === null) marks.push(`not in the model: ${at}.row`);
   else if (!r.ok) marks.push(r.mark);
@@ -68,6 +76,8 @@ function readCard(e, i, words) {
     tag: row === null ? null : row.stateWords,
     age: row === null ? null : row.age,
     reason,
+    next: ifYes ?? words.next,
+    ifNo,
     open: page.ok ? `hand-merge-${page.id.slice("pr-".length)}` : null,
     marks: [...marks, ...(page.ok ? [] : page.why)],
   };

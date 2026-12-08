@@ -65,7 +65,18 @@ entry, those words with the one constant `--yes`, once, one run at a time
 ends, the screen reads `makiba screen model` once and shows "Approved
 merge entry <id>." or makiba's first error line in the card (at the head of
 the merge cards once the card is no longer drawn) and in the foot. It
-never shows what `makiba merge approve` prints on stdout. It runs no other
+never shows what `makiba merge approve` prints on stdout. On a new
+repository's registration proposal (Issue #112), the model's approve control
+opens a confirmation in the proposal's card; only the person's press of its
+"Register" runs, through the same prefix and machine with the settings
+copied at the press, first the read-only `makiba screen confirm --control
+<C>` (C built by the screen from the proposal's slug and read; nothing is
+typed), then, only when its line is exactly `makiba setup <repo> --slug
+<slug> --read <read>` for what was shown, those words with the one constant
+`--yes`, once and never retried, with no other approval, answer or restart
+at the same time; when it ends, the screen reads `makiba screen model` once
+and shows "Registered <repo>." or makiba's first error line under the
+proposal and in the foot. It runs no other
 makiba verb that changes state, never sends, restarts, answers or approves anything
 without a press (not on Refresh, the timer, focus or another key), never
 builds a shell line, and never types into a terminal.
@@ -195,6 +206,12 @@ types keys.
     (snapshot, settings revision, stale check results dropped, outcome, the
     one read after) and what a merge card draws for it. Plain JavaScript
     tested under node.
+  - `setup.js` — registering a new repository on the person's press (Issue
+    #112): the proposals (`model.setups`) read into cards, with a visible
+    mark for each field that cannot be read, the argument vectors of `makiba
+    screen confirm` and `makiba setup … --yes`, the act's state (snapshot,
+    stale check results dropped, outcome, the one read after) and what a
+    card draws. Plain JavaScript tested under node.
   - `merge-card.js` — a pending merge in makiba's plain words
     (`model.merges[].card`, Issue #123): the words the card and its
     confirmation show, what approving and refusing do among them (the

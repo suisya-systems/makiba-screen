@@ -75,6 +75,17 @@ function rule(path) {
     if (path[path.length - 2] === "proposal" && key === "approves_under") return "enum";
     if (path[path.length - 2] === "proposal" && key === "read_at") return "time";
   }
+  // Issue #112: a registration proposal (model.setups, makiba#1580): the
+  // owner it proposes and each network host are replaced, its notes are free
+  // text, and the approve control's confirm id is the project's slug. Its
+  // reasons are free text and its repo and slug names, by the rules below.
+  if (path.includes("setups")) {
+    if (key === "name" && path[path.length - 2] === "owner") return "owner";
+    if (key === "host") return "host";
+    if (key === "notes") return "text";
+    if (key === "act") return "enum";
+    if (key === "id" && path[path.length - 2] === "confirm") return "name";
+  }
   if (ENUM.has(key)) return "enum";
   if (Object.hasOwn(FIXED, key)) return "fixed";
   if (NAME.has(key)) return "name";
@@ -120,6 +131,7 @@ export function scrub(answer) {
     task: [new Map(), (n) => `t${n}`],
     title: [new Map(), (n) => `Title ${n}`],
     text: [new Map(), (n) => `Text ${n}`],
+    host: [new Map(), (n) => `host-${n}.example.com`],
   };
   const put = (kind, raw) => {
     const [map, make] = maps[kind];
@@ -144,7 +156,7 @@ export function scrub(answer) {
       }
       case "enum": return value;
       case "fixed": return FIXED[path[path.length - 1]];
-      case "name": case "person": case "task": case "title": case "text":
+      case "name": case "person": case "task": case "title": case "text": case "owner": case "host":
         return put(r, value);
       case "time": return PLACEHOLDER_TIME;
       case "head": return PLACEHOLDER_HEAD;

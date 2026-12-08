@@ -999,6 +999,8 @@ export default class MakibaScreen extends View {
     // Issue #183: likewise with a resume.
     if ((event.type === "yes" || event.type === "press") && resumeBusy(this.resumeState)) return;
     if (event.type === "press") this.resumeCancel(cx);
+    // Issue #180: nor while Restart runs.
+    if ((event.type === "yes" || event.type === "press") && this.restartState.phase === "running") return;
     const out = actReduce(this.actState, event);
     const opened = out.state.phase === "confirming" && (this.actState.phase !== "confirming" || this.actState.id !== out.state.id || this.actState.answer !== out.state.answer);
     this.actState = out.state;
@@ -1179,8 +1181,9 @@ export default class MakibaScreen extends View {
   // a range confirmation closes an answer one.
   rangeEvent(event, cx) {
     // Issue #103: a merge check or approval out holds it back too, and a
-    // range confirmation closes a merge one.
-    const otherBusy = this.actState.phase === "running" || mergeApproveBusy(this.mergeState) || setupBusy(this.setupState) || updateBusy(this.updateState) || resumeBusy(this.resumeState);
+    // range confirmation closes a merge one. Issue #180: a running Restart
+    // holds it back too.
+    const otherBusy = this.actState.phase === "running" || mergeApproveBusy(this.mergeState) || setupBusy(this.setupState) || updateBusy(this.updateState) || resumeBusy(this.resumeState) || this.restartState.phase === "running";
     if (event.type === "press" && !otherBusy) this.resumeCancel(cx);
     if (event.type === "press" && !otherBusy) this.setupCancel();
     if (event.type === "press" && !otherBusy) this.updateCancel(cx);
@@ -1198,7 +1201,8 @@ export default class MakibaScreen extends View {
   // the commands it gives. An answer run or a range check or approval out
   // holds the act back; a merge confirmation closes an answer or a range one.
   mergeEvent(event, cx) {
-    const otherBusy = this.actState.phase === "running" || rangeApproveBusy(this.rangeState) || setupBusy(this.setupState) || updateBusy(this.updateState) || resumeBusy(this.resumeState);
+    // Issue #180: a running Restart holds it back too.
+    const otherBusy = this.actState.phase === "running" || rangeApproveBusy(this.rangeState) || setupBusy(this.setupState) || updateBusy(this.updateState) || resumeBusy(this.resumeState) || this.restartState.phase === "running";
     if (event.type === "press" && !otherBusy) this.setupCancel();
     if (event.type === "press" && !otherBusy) this.updateCancel(cx);
     if (event.type === "press" && !otherBusy) this.resumeCancel(cx);
@@ -1350,7 +1354,16 @@ export default class MakibaScreen extends View {
     if ((event.type === "press" || event.type === "yes") && resumeBusy(this.resumeState)) return;
     if (event.type === "press") this.resumeCancel(cx);
     const out = restartReduce(this.restartState, event);
+    const started = out.state.phase === "running" && this.restartState.phase !== "running";
     this.restartState = out.state;
+    // Issue #180: as a Restart goes out, an open answer or approval
+    // confirmation closes, so no Send stands that would do nothing.
+    if (started) {
+      if (this.actState.phase === "confirming") this.actState = actReduce(this.actState, { type: "cancel" }).state;
+      if (this.rangeState.phase === "confirming") this.rangeEvent({ type: "cancel" }, cx);
+      if (this.mergeState.phase === "confirming") this.mergeEvent({ type: "cancel" }, cx);
+      this.noteKeysBack();
+    }
     this.restartRun(out.commands, cx);
     cx.notify();
   }
@@ -2725,7 +2738,7 @@ export default class MakibaScreen extends View {
     const m = s.phase === "ok" ? s.merges : null;
     if (!m) return [];
     if (!m.ok) return [this.line(m.error, t.blocked)];
-    const otherBusy = this.actState.phase === "running" || rangeApproveBusy(this.rangeState) || setupBusy(this.setupState) || updateBusy(this.updateState) || resumeBusy(this.resumeState);
+    const otherBusy = this.actState.phase === "running" || rangeApproveBusy(this.rangeState) || setupBusy(this.setupState) || updateBusy(this.updateState) || resumeBusy(this.resumeState) || this.restartState.phase === "running";
     const shown = this.mergeState.shown;
     const top = mergeShownPlace(shown, m.cards.map((c) => c.id)) === "top" ? [this.renderMergeShownLine()] : [];
     const cards = m.cards.map((c, i) => {
@@ -2894,7 +2907,8 @@ export default class MakibaScreen extends View {
     const s = this.state;
     // Issue #96: no Answer button while a range check or approval is out.
     // Issue #103: nor while a merge check or approval is out.
-    const offered = s.phase === "ok" && !rangeApproveBusy(this.rangeState) && !mergeApproveBusy(this.mergeState) && !setupBusy(this.setupState) && !updateBusy(this.updateState) && !resumeBusy(this.resumeState) ? answerOffer(s.acts, id) : null;
+    // Issue #180: nor while Restart runs.
+    const offered = s.phase === "ok" && !rangeApproveBusy(this.rangeState) && !mergeApproveBusy(this.mergeState) && !setupBusy(this.setupState) && !updateBusy(this.updateState) && !resumeBusy(this.resumeState) && this.restartState.phase !== "running" ? answerOffer(s.acts, id) : null;
     return actControls(this.actState, id, offered, answerRecommended(s.acts, id), s.confirm?.words);
   }
 
@@ -3114,7 +3128,7 @@ export default class MakibaScreen extends View {
   rangeDrawn(id) {
     const s = this.state;
     const offer = s.phase === "ok" ? rangeOffer(s.rangeApprovals, id) : null;
-    return rangeApproveDraw(this.rangeState, id, offer, this.actState.phase === "running" || mergeApproveBusy(this.mergeState) || setupBusy(this.setupState) || updateBusy(this.updateState) || resumeBusy(this.resumeState));
+    return rangeApproveDraw(this.rangeState, id, offer, this.actState.phase === "running" || mergeApproveBusy(this.mergeState) || setupBusy(this.setupState) || updateBusy(this.updateState) || resumeBusy(this.resumeState) || this.restartState.phase === "running");
   }
 
   // A range's Approve button, or null: only on a range the model offers it

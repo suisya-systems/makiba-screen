@@ -25,7 +25,10 @@ one argument. Beside the binary_replaced fault of the band of the whole
 organization, a "Restart" control opens a confirmation; only the person's
 press of its "Restart now" runs `makiba restart` (the makiba program through
 the same prefix and machine, then `restart`, nothing else) once, one run at
-a time and never retried; when it ends, the screen shows makiba's first line
+a time and never retried; while it runs, no new answer, approval,
+registration or update starts, and a confirmation of an answer or approval
+that is open when "Restart now" is pressed closes (one already running then
+goes on); when it ends, the screen shows makiba's first line
 and reads `makiba screen model` once. On an answer card whose model line
 for an answer is exactly `makiba answer <id> yes` (or `no`), an "Answer yes"
 (or "Answer no") control opens a confirmation in the card; only the

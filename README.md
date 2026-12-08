@@ -104,6 +104,13 @@ never retried, with no answer, approval, update or restart at the same
 time; when it ends, the screen reads `makiba screen model` once and shows
 that new tasks start again, or makiba's first error line, in the card (at
 the top of the answers once the card is no longer drawn) and in the foot.
+On the card of a project whose model `unseen` is not null (Issue #193), the
+person's one press of the model's mark control runs the model's line once,
+only when it is exactly `makiba config set phase_seen <n> --project <slug>`
+for that project (the makiba program through the same prefix and machine,
+then those words), never retried and not while a restart or an update runs;
+when it ends, the screen reads `makiba screen model` once, and a failure
+shows makiba's first error line in the card.
 It runs no other
 makiba verb that changes state, never sends, restarts, updates, answers or approves anything
 without a press (not on Refresh, the timer, focus or another key), never
@@ -126,6 +133,10 @@ types keys.
     own (`tab.new`), and `"place": "none"`, so herdr-app docks no copy of
     it by itself;
   - `main.js` — the view;
+  - `phase.js` — each project's phase and its landings not marked seen
+    (Issue #193): what is drawn of them, the argument vector of the mark's
+    line, one run per press and its state, plain JavaScript tested under
+    node;
   - `answer.js` — reading and checking the verb's answer, plain JavaScript with
     no herdr-app import (tested under node);
   - `frame.js` — reading the band of the whole organization (`model.band`)

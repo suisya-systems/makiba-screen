@@ -101,6 +101,18 @@ function rule(path) {
     if (key === "act") return "enum";
     if (key === "id") return "digits";
   }
+  // Issue #193: a project's phase (makiba#1545) is an enum; an unseen row's
+  // title is OWNER/NAME#N and its paths are files of the person's repository
+  // (free text). The words are kept by the rule above; the mark's line is
+  // free text by the rules below.
+  if (path.includes("projects")) {
+    if (key === "phase") return "enum";
+    if (path.includes("unseen")) {
+      if (key === "title") return "ref";
+      if (key === "paths") return "text";
+      if (key === "key") return "enum";
+    }
+  }
   if (ENUM.has(key)) return "enum";
   if (Object.hasOwn(FIXED, key)) return "fixed";
   if (NAME.has(key)) return "name";

@@ -188,6 +188,10 @@ types keys.
     text is sent, the one addition it makes to the argument vector and its
     gate, the line under its field, and the note kept when its answer
     failed. Plain JavaScript tested under node.
+  - `answer-words.js` — the words of an answer's confirmation (Issue #182):
+    makiba's, in the model's language (`answers.confirm_words`), the
+    screen's English when the model sends none, and a mark for a word that
+    cannot be read. Plain JavaScript tested under node.
   - `range-approve.js` — approving a proposed range on the person's press
     (Issue #96): which ranges offer it (their approve control and proposal
     readable within the bounds the act runs, else a visible mark), the

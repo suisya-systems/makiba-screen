@@ -133,8 +133,8 @@ import {
 import { UPDATE_START, buildWords, createUpdateRunner, readUpdate, updateAction, updateBusy, updateDraw, updateReduce, updateStatus, updateTypedWords } from "./update.js";
 import { RESUME_START, createResumeRunner, readResumes, resumeAction, resumeBusy, resumeDraw, resumeMark, resumeOffer, resumeReduce, resumeShownPlace, resumeShownText, resumeTypedWords } from "./resume.js";
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote } from "./answer-note.js";
-import { ACT_START, actAction, actControls, actReduce, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
-import { readConfirmWords } from "./answer-words.js";
+import { ACT_START, actAction, actControls, actReduce, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
+import { readConfirmWords, wordMarks } from "./answer-words.js";
 import { issueLine } from "./issue.js";
 import { readSummary, summaryAction, summaryId, summaryLabel } from "./summary.js";
 import {
@@ -532,6 +532,9 @@ export default class MakibaScreen extends View {
     this.restartState = RESTART_START;
     // The answer act's memory (acts.js actReduce, Issue #95).
     this.actState = ACT_START;
+    // The answer's words of the last model read (Issue #184), kept for an
+    // outcome line drawn while no model is shown.
+    this.answerWords = readConfirmWords(null);
     // The range approval's memory (range-approve.js rangeApproveReduce, Issue #96).
     this.rangeState = RANGE_APPROVE_START;
     // The merge approval's memory (merge-approve.js mergeApproveReduce, Issue #103).
@@ -640,6 +643,7 @@ export default class MakibaScreen extends View {
     this.restartState = restartReduce(this.restartState, { type: "settings_changed" }).state;
     this.actState = actReduce(this.actState, { type: "settings_changed" }).state;
     this.noteKept = null;
+    this.answerWords = readConfirmWords(null);
     this.noteKeysBack();
     const rangeChanged = rangeApproveReduce(this.rangeState, { type: "settings_changed" });
     this.rangeState = rangeChanged.state;
@@ -881,6 +885,7 @@ export default class MakibaScreen extends View {
     // same range rows the change control's send reads, ready, one-off and
     // pull requests.
     if (out.answer.ok) {
+      this.answerWords = this.state.confirm;
       this.pick = pickReduce(this.pick, { type: "read", model: out.answer.model });
       this.filter = filterReduce(this.filter, { type: "read", model: out.answer.model });
       this.derive();
@@ -2976,13 +2981,19 @@ export default class MakibaScreen extends View {
 
   // Under an answer card's footer row: the confirmation (its line, the
   // recommended answer, the question, the note, Cancel first, then Send) or the line while the run is out;
-  // then the last answer's outcome when it was this entry's.
+  // then the last answer's outcome when it was this entry's. A word the model
+  // does not give readably is marked under what draws it (Issue #184).
   actLines(id, question) {
     const t = theme();
     const drawn = this.actDrawn(id);
     const outcome = this.actState.shown !== null && this.actState.shown.id === id ? [this.renderActLine()] : [];
-    if (drawn.text === null) return outcome;
-    if (this.actState.phase !== "confirming") return [this.line(drawn.text, t.muted), ...outcome];
+    if (drawn.text === null) {
+      // The buttons' marks; the outcome under them marks an unreadable object once.
+      const keys = drawn.controls.map((c) => `card_${actAction(c.id).answer}`);
+      if (keys.length === 0 || (outcome.length > 0 && this.state.confirm.whole !== null)) return outcome;
+      return [...this.markLines(wordMarks(this.state.confirm, keys)), ...outcome];
+    }
+    if (this.actState.phase !== "confirming") return [this.line(drawn.text, t.muted), ...this.markLines(wordMarks(this.state.confirm, ["running"])), ...outcome];
     const q =
       typeof question === "string"
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
@@ -2991,7 +3002,7 @@ export default class MakibaScreen extends View {
     const rec = drawn.recommended ? [this.line(drawn.recommended, t.foreground)] : [];
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
     // Both cards that draw this leave 4 px between their lines.
-    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...this.state.confirm.marks.map((m) => this.line(m, t.blocked)), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
+    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...this.markLines(this.state.confirm.marks), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
   }
 
   // The optional note in an answer's confirmation (Issue #100): its label,
@@ -3208,10 +3219,18 @@ export default class MakibaScreen extends View {
   }
 
   // The last answer's outcome (Issue #95): makiba's first line, quiet on
-  // success, in the blocked colour on failure.
+  // success, in the blocked colour on failure; with its word's mark (#184).
   renderActLine() {
     const shown = this.actState.shown;
-    return this.line(actShownText(shown), shown.ok === true ? theme().muted : theme().blocked);
+    const read = this.answerWords;
+    const line = this.line(actShownText(shown, read.words), shown.ok === true ? theme().muted : theme().blocked);
+    const marks = wordMarks(read, [actShownKey(shown)]);
+    return marks.length === 0 ? line : v_flex().gap(SPACE.rows).child(line).children(this.markLines(marks));
+  }
+
+  // The marks of answer words the model does not give readably.
+  markLines(marks) {
+    return marks.map((m) => this.line(m, theme().blocked));
   }
 
   // The range band (others.js, Issue #28): marks for what the model does not

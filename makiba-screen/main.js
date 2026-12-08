@@ -281,6 +281,9 @@ const MONO = "Geist Mono";
 const CELL_PX = 9;
 const GAP_WORDS = 2 * CELL_PX;
 
+// Issue #87: the cells a history bar draws beside the model's words for more.
+const HISTORY_CELLS = 16;
+
 // A heading's weight (body text is at the regular 400).
 const HEADING_WEIGHT = 600;
 
@@ -3681,14 +3684,27 @@ export default class MakibaScreen extends View {
       .child(div().text_color(t.foreground).child(words));
   }
 
-  // A row's history: one thin bar per entry, in its state's colour.
-  bar(keys) {
+  // A row's history: one thin bar per entry, in its state's colour. `more`
+  // (Issue #87): the model's words for the older entries, before the cells;
+  // with them, at most the newest HISTORY_CELLS are drawn. With none, every
+  // cell is drawn, so none is left out unsaid.
+  bar(keys, more = null) {
     const t = theme();
-    if (!Array.isArray(keys) || keys.length === 0) return null;
+    const all = Array.isArray(keys) ? keys : [];
+    const shown = more === null ? all : all.slice(-HISTORY_CELLS);
+    const cells =
+      shown.length === 0
+        ? null
+        : h_flex()
+            .gap(SPACE.lines)
+            .items_end()
+            .children(shown.map((k) => barCell(div(), 16, k === null ? t.input ?? t.border : t[tagLook(k).color] ?? t.foreground)));
+    if (more === null) return cells;
     return h_flex()
-      .gap(SPACE.lines)
+      .gap(SPACE.rows)
       .items_end()
-      .children(keys.map((k) => barCell(div(), 16, k === null ? t.input ?? t.border : t[tagLook(k).color] ?? t.foreground)));
+      .child(div().font_family(MONO).text_xs().text_color(t.muted).child(more))
+      .when(cells !== null, (el) => el.child(cells));
   }
 
   // A three-layer row: bold title, small monospace detail (and the bar)
@@ -3696,7 +3712,7 @@ export default class MakibaScreen extends View {
   row3(row, right = null, extra = [], fold = null) {
     const t = theme();
     const tag = this.tag(row.state, row.stateWords);
-    const bar = this.bar(row.bar);
+    const bar = this.bar(row.bar, row.barMore);
     return v_flex()
       .w_full()
       .gap(SPACE.rows)
@@ -3736,7 +3752,7 @@ export default class MakibaScreen extends View {
   cardRow(row, { one = null, fold = null, foot = [], extra = [], after = [] } = {}) {
     const t = theme();
     const tag = this.tag(row.state, row.stateWords);
-    const bar = this.bar(row.bar);
+    const bar = this.bar(row.bar, row.barMore);
     const left = [
       ...(tag !== null ? [tag] : []),
       ...(row.age !== null ? [div().flex_none().font_family(MONO).text_xs().text_color(t.muted).child(row.age)] : []),

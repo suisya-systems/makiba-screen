@@ -206,7 +206,7 @@ export function scrub(answer) {
   // token is a project name before it is an owner. Free text is not
   // collected.
   const swap = new Map(qualified);
-  for (const kind of ["name", "task", "title", "person", "owner"]) {
+  for (const kind of ["name", "task", "title", "person", "owner", "host"]) {
     for (const [raw, ph] of maps[kind][0]) if (!swap.has(raw)) swap.set(raw, ph);
   }
   // The text of each word that the pass left as recorded (the word less

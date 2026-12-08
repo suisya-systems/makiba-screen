@@ -1,0 +1,3586 @@
+{
+  "interface": 2,
+  "model": {
+    "answers": {
+      "entries": [],
+      "with_secretary": 0,
+      "words": {
+        "discuss": "先に相談する",
+        "discussing": "相談中"
+      }
+    },
+    "band": {
+      "heading_words": "組織全体",
+      "more": 0,
+      "more_unattended": 0,
+      "rows": [],
+      "shown": []
+    },
+    "conv": {
+      "age_s": 21,
+      "key": "term.done",
+      "name": "secretary",
+      "row": {
+        "age_words": null,
+        "bar": null,
+        "detail": "Text 1",
+        "state": null,
+        "state_words": null,
+        "title": "Title 1"
+      },
+      "since": "2026-01-01T00:00:00.000Z",
+      "state": "ordinary",
+      "term_state": "done",
+      "with_secretary": 0,
+      "words": {
+        "close": "会話を閉じる",
+        "in_terminal": "会話は端末で",
+        "open": "会話を開く",
+        "secretary": "Title 1",
+        "send_failed": "送れませんでした: {text}",
+        "sent": "送信済み・Title 1が作業中",
+        "sent_only": "送信済み",
+        "sent_text": "送りました: {text}",
+        "size_half": "列の半分",
+        "size_whole": "列全体",
+        "state": "完了",
+        "where": "端末 secretary",
+        "with_secretary": null
+      }
+    },
+    "failures": {
+      "more": 0,
+      "more_unattended": 0,
+      "rows": [],
+      "shown": [],
+      "words": {
+        "heading": "失敗",
+        "more": null,
+        "more_stuck": null
+      }
+    },
+    "headings": {
+      "answers": {
+        "words": "判断待ち"
+      },
+      "failures": {
+        "words": "失敗"
+      },
+      "one_off": {
+        "words": "単発の作業"
+      },
+      "pull_requests": {
+        "words": "プルリクエスト"
+      },
+      "ranges": {
+        "words": "承認済みの全件"
+      },
+      "ready": {
+        "words": "着手できる Issue"
+      }
+    },
+    "merges": [],
+    "one_off": [
+      {
+        "age_s": 676,
+        "history": {
+          "confirm": null,
+          "key": "act.history",
+          "line": null,
+          "words": "経過を見る"
+        },
+        "kind": "code",
+        "kind_words": "コードタスク",
+        "project": "loom",
+        "ref": "loom#96",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 2",
+          "state": "in_progress",
+          "state_words": "作業中",
+          "title": "Title 2"
+        },
+        "state": "other",
+        "status": "in_use",
+        "task_id": "t1",
+        "title": "Title 2",
+        "words": "作業中"
+      },
+      {
+        "age_s": 667,
+        "history": {
+          "confirm": null,
+          "key": "act.history",
+          "line": null,
+          "words": "経過を見る"
+        },
+        "kind": "code",
+        "kind_words": "コードタスク",
+        "project": "loom-2",
+        "ref": "loom-2#1416",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 3",
+          "state": "in_progress",
+          "state_words": "作業中",
+          "title": "Title 3"
+        },
+        "state": "other",
+        "status": "in_use",
+        "task_id": "t2",
+        "title": "Title 3",
+        "words": "作業中"
+      },
+      {
+        "age_s": null,
+        "history": {
+          "confirm": null,
+          "key": "act.history",
+          "line": null,
+          "words": "経過を見る"
+        },
+        "kind": "code",
+        "kind_words": "コードタスク",
+        "project": "loom",
+        "ref": "loom#101",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 4",
+          "state": "in_progress",
+          "state_words": "作業中",
+          "title": "Title 4"
+        },
+        "state": "other",
+        "status": "queued",
+        "task_id": "t3",
+        "title": "Title 4",
+        "words": "作業中"
+      }
+    ],
+    "one_off_words": {
+      "heading": "単発の作業",
+      "none": null
+    },
+    "others": [
+      114,
+      116,
+      118
+    ],
+    "others_more": 0,
+    "others_words": {
+      "more": null
+    },
+    "projects": [
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "line": {
+          "count": 0,
+          "name": "Text 5",
+          "state": null,
+          "state_words": null
+        },
+        "no_repo_words": "リポジトリが未登録",
+        "proposal": null,
+        "range_id": null,
+        "range_words": null,
+        "repo": null,
+        "shared_with": [],
+        "slug": "loom-3",
+        "state_words": null,
+        "status_words": null,
+        "total_words": null
+      },
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "line": {
+          "count": 0,
+          "name": "Text 6",
+          "state": null,
+          "state_words": null
+        },
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": null,
+        "range_words": null,
+        "repo": "example-org/loom-4",
+        "shared_with": [],
+        "slug": "loom-4",
+        "state_words": null,
+        "status_words": null,
+        "total_words": null
+      },
+      {
+        "budget_words": "予算 4 件中 4 件を使用",
+        "heading_words": null,
+        "line": {
+          "count": 3,
+          "name": "Text 7",
+          "state": "in_progress",
+          "state_words": "進行中"
+        },
+        "no_repo_words": null,
+        "proposal": {
+          "range_id": 118,
+          "range_words": "Title 103",
+          "status_words": "承認待ち"
+        },
+        "range_id": 117,
+        "range_words": "Title 101",
+        "repo": "example-org-2/loom-2",
+        "shared_with": [],
+        "slug": "loom-2",
+        "state_words": null,
+        "status_words": "進行中",
+        "total_words": "タスク 計 4 件"
+      },
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "line": {
+          "count": 2,
+          "name": "Text 8",
+          "state": null,
+          "state_words": null
+        },
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": null,
+        "range_words": null,
+        "repo": "example-org-2/loom",
+        "shared_with": [],
+        "slug": "loom",
+        "state_words": null,
+        "status_words": null,
+        "total_words": null
+      },
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "line": {
+          "count": 0,
+          "name": "Text 9",
+          "state": null,
+          "state_words": null
+        },
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": null,
+        "range_words": null,
+        "repo": "example-org/loom-5",
+        "shared_with": [],
+        "slug": "loom-5",
+        "state_words": null,
+        "status_words": null,
+        "total_words": null
+      }
+    ],
+    "projects_words": {
+      "heading": "すべてのリポジトリ"
+    },
+    "pull_requests": [
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1392,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1392",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 10",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 5"
+        },
+        "state": "merged",
+        "task_id": "t4",
+        "title": "Title 5",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1391,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1391",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 11",
+          "state": "merged",
+          "state_words": "手作業・ゲート外",
+          "title": "Title 6"
+        },
+        "state": "merged",
+        "task_id": "t5",
+        "title": "Title 6",
+        "words": "手作業・ゲート外"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1395,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1395",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 12",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 7"
+        },
+        "state": "merged",
+        "task_id": "t6",
+        "title": "Title 7",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1398,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1398",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 13",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 8"
+        },
+        "state": "merged",
+        "task_id": "t7",
+        "title": "Title 8",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1397,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1397",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 14",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 9"
+        },
+        "state": "merged",
+        "task_id": "t8",
+        "title": "Title 9",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1403,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1403",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 15",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 10"
+        },
+        "state": "merged",
+        "task_id": "t9",
+        "title": "Title 10",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1402,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1402",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 16",
+          "state": "merged",
+          "state_words": "手作業・ゲート外",
+          "title": "Title 11"
+        },
+        "state": "merged",
+        "task_id": "t10",
+        "title": "Title 11",
+        "words": "手作業・ゲート外"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 92,
+        "projects": [
+          "loom"
+        ],
+        "ref": "loom#92",
+        "repo": "example-org-2/loom",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 17",
+          "state": "merged",
+          "state_words": "ゲート経由",
+          "title": "Title 12"
+        },
+        "state": "merged",
+        "task_id": "t11",
+        "title": "Title 12",
+        "words": "ゲート経由"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1404,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1404",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 18",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 13"
+        },
+        "state": "merged",
+        "task_id": "t12",
+        "title": "Title 13",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1408,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1408",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 19",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 14"
+        },
+        "state": "merged",
+        "task_id": "t13",
+        "title": "Title 14",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1410,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1410",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 20",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 15"
+        },
+        "state": "merged",
+        "task_id": "t14",
+        "title": "Title 15",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1409,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1409",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 21",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 16"
+        },
+        "state": "merged",
+        "task_id": "t15",
+        "title": "Title 16",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1412,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1412",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 22",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 17"
+        },
+        "state": "merged",
+        "task_id": "t16",
+        "title": "Title 17",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1413,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1413",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 23",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 18"
+        },
+        "state": "merged",
+        "task_id": "t17",
+        "title": "Title 18",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 94,
+        "projects": [
+          "loom"
+        ],
+        "ref": "loom#94",
+        "repo": "example-org-2/loom",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 24",
+          "state": "merged",
+          "state_words": "ゲート経由",
+          "title": "Title 19"
+        },
+        "state": "merged",
+        "task_id": "t18",
+        "title": "Title 19",
+        "words": "ゲート経由"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 93,
+        "projects": [
+          "loom"
+        ],
+        "ref": "loom#93",
+        "repo": "example-org-2/loom",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 25",
+          "state": "merged",
+          "state_words": "ゲート経由",
+          "title": "Title 20"
+        },
+        "state": "merged",
+        "task_id": "t19",
+        "title": "Title 20",
+        "words": "ゲート経由"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1415,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1415",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 26",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 21"
+        },
+        "state": "merged",
+        "task_id": "t20",
+        "title": "Title 21",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "failed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1376,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1376",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "in_progress",
+            "checks_failed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 27",
+          "state": "merged",
+          "state_words": "手作業・ゲート外",
+          "title": "Title 22"
+        },
+        "state": "merged",
+        "task_id": "t21",
+        "title": "Title 22",
+        "words": "手作業・ゲート外"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1418,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1418",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 28",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 23"
+        },
+        "state": "merged",
+        "task_id": "t22",
+        "title": "Title 23",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1420,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1420",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 29",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 24"
+        },
+        "state": "merged",
+        "task_id": "t23",
+        "title": "Title 24",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 98,
+        "projects": [
+          "loom"
+        ],
+        "ref": "loom#98",
+        "repo": "example-org-2/loom",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "in_progress",
+            "checks_passed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 30",
+          "state": "merged",
+          "state_words": "ゲート経由",
+          "title": "Title 25"
+        },
+        "state": "merged",
+        "task_id": "t24",
+        "title": "Title 25",
+        "words": "ゲート経由"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 12,
+        "projects": [
+          "loom-4"
+        ],
+        "ref": "loom-4#12",
+        "repo": "example-org/loom-4",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 31",
+          "state": "merged",
+          "state_words": "ゲート経由",
+          "title": "Title 26"
+        },
+        "state": "merged",
+        "task_id": "t25",
+        "title": "Title 26",
+        "words": "ゲート経由"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1425,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1425",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 32",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 27"
+        },
+        "state": "merged",
+        "task_id": "t26",
+        "title": "Title 27",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 1429,
+        "projects": [
+          "loom-2"
+        ],
+        "ref": "loom-2#1429",
+        "repo": "example-org-2/loom-2",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 33",
+          "state": "merged",
+          "state_words": "マージ済み",
+          "title": "Title 28"
+        },
+        "state": "merged",
+        "task_id": "t27",
+        "title": "Title 28",
+        "words": "マージ済み"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": null,
+        "merge_state_words": null,
+        "merged_by": "person",
+        "pr": 105,
+        "projects": [
+          "loom"
+        ],
+        "ref": "loom#105",
+        "repo": "example-org-2/loom",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed",
+            "in_progress",
+            "checks_passed",
+            "merged"
+          ],
+          "bar_more_words": null,
+          "detail": "Text 34",
+          "state": "merged",
+          "state_words": "ゲート経由",
+          "title": "Title 29"
+        },
+        "state": "merged",
+        "task_id": "t28",
+        "title": "Title 29",
+        "words": "ゲート経由"
+      }
+    ],
+    "pull_requests_words": {
+      "heading": "プルリクエスト",
+      "none": null
+    },
+    "ranges": [],
+    "ready": {
+      "held": [
+        {
+          "issue": 1422,
+          "project": "loom-2",
+          "range_id": 118,
+          "ref": "loom-2#1422",
+          "title": "Title 102"
+        }
+      ],
+      "left_out_not_listed": 0,
+      "left_out_not_listed_words": null,
+      "not_listed": 0,
+      "not_listed_words": null,
+      "not_ready": [
+        {
+          "issue": 169,
+          "kind": "blocked",
+          "projects": [
+            "loom-2"
+          ],
+          "reason": "Text 105",
+          "ref": "loom-2#169",
+          "repo": "example-org-2/loom-2",
+          "title": "Title 104",
+          "words": "他の Issue 待ち"
+        },
+        {
+          "issue": 1134,
+          "kind": "blocked",
+          "projects": [
+            "loom-2"
+          ],
+          "reason": "Text 106",
+          "ref": "loom-2#1134",
+          "repo": "example-org-2/loom-2",
+          "title": "Title 105",
+          "words": "他の Issue 待ち"
+        },
+        {
+          "issue": 1135,
+          "kind": "blocked",
+          "projects": [
+            "loom-2"
+          ],
+          "reason": "Text 107",
+          "ref": "loom-2#1135",
+          "repo": "example-org-2/loom-2",
+          "title": "Title 106",
+          "words": "他の Issue 待ち"
+        },
+        {
+          "issue": 1136,
+          "kind": "blocked",
+          "projects": [
+            "loom-2"
+          ],
+          "reason": "Text 108",
+          "ref": "loom-2#1136",
+          "repo": "example-org-2/loom-2",
+          "title": "Title 107",
+          "words": "他の Issue 待ち"
+        },
+        {
+          "issue": 1423,
+          "kind": "blocked",
+          "projects": [
+            "loom-2"
+          ],
+          "reason": "Text 109",
+          "ref": "loom-2#1423",
+          "repo": "example-org-2/loom-2",
+          "title": "Title 108",
+          "words": "他の Issue 待ち"
+        },
+        {
+          "issue": 1430,
+          "kind": "blocked",
+          "projects": [
+            "loom-2"
+          ],
+          "reason": "Text 110",
+          "ref": "loom-2#1430",
+          "repo": "example-org-2/loom-2",
+          "title": "Title 109",
+          "words": "他の Issue 待ち"
+        },
+        {
+          "issue": 99,
+          "kind": "blocked",
+          "projects": [
+            "loom"
+          ],
+          "reason": "Text 111",
+          "ref": "loom#99",
+          "repo": "example-org-2/loom",
+          "title": "Title 110",
+          "words": "他の Issue 待ち"
+        },
+        {
+          "issue": 940,
+          "kind": "dependency_unreadable",
+          "projects": [
+            "loom-2"
+          ],
+          "reason": "Text 112",
+          "ref": "loom-2#940",
+          "repo": "example-org-2/loom-2",
+          "title": "Title 111",
+          "words": "待ち先の書き方が間違っている"
+        },
+        {
+          "issue": 987,
+          "kind": "dependency_unreadable",
+          "projects": [
+            "loom-2"
+          ],
+          "reason": "Text 113",
+          "ref": "loom-2#987",
+          "repo": "example-org-2/loom-2",
+          "title": "Title 112",
+          "words": "待ち先の書き方が間違っている"
+        },
+        {
+          "issue": 809,
+          "kind": "built_by_merged_pr",
+          "projects": [
+            "loom-2"
+          ],
+          "reason": "Text 114",
+          "ref": "loom-2#809",
+          "repo": "example-org-2/loom-2",
+          "title": "Title 113",
+          "words": "built_by_merged_pr"
+        }
+      ],
+      "rows": [
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 104,
+          "lines": [
+            {
+              "line": "Text 115",
+              "project": "loom",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom"
+          ],
+          "ref": "loom#104",
+          "repo": "example-org-2/loom",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 116",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 114"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": true,
+          "title": "Title 114",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 102,
+          "lines": [
+            {
+              "line": "Text 118",
+              "project": "loom",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom"
+          ],
+          "ref": "loom#102",
+          "repo": "example-org-2/loom",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 119",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 115"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 115",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 101,
+          "lines": [
+            {
+              "line": "Text 120",
+              "project": "loom",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom"
+          ],
+          "ref": "loom#101",
+          "repo": "example-org-2/loom",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 121",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 116"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 116",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 1264,
+          "lines": [
+            {
+              "line": "Text 122",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1264",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 123",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 68"
+          },
+          "size_words": "規模 L（見積もり）",
+          "suggested": false,
+          "title": "Title 68",
+          "why": "Text 124"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 1167,
+          "lines": [
+            {
+              "line": "Text 125",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1167",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 126",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 117"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 117",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G3",
+          "issue": 103,
+          "lines": [
+            {
+              "line": "Text 128",
+              "project": "loom",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom"
+          ],
+          "ref": "loom#103",
+          "repo": "example-org-2/loom",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 129",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 118"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 118",
+          "why": "Text 130"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G3",
+          "issue": 100,
+          "lines": [
+            {
+              "line": "Text 131",
+              "project": "loom",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom"
+          ],
+          "ref": "loom#100",
+          "repo": "example-org-2/loom",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 132",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 119"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 119",
+          "why": "Text 130"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G3",
+          "issue": 96,
+          "lines": [
+            {
+              "line": "Text 133",
+              "project": "loom",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom"
+          ],
+          "ref": "loom#96",
+          "repo": "example-org-2/loom",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 134",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 120"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 120",
+          "why": "Text 130"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1428,
+          "lines": [
+            {
+              "line": "Text 135",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1428",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 136",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 121"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 121",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1427,
+          "lines": [
+            {
+              "line": "Text 137",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1427",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 138",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 122"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 122",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1384,
+          "lines": [
+            {
+              "line": "Text 139",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1384",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 140",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 88"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 88",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 1114,
+          "lines": [
+            {
+              "line": "Text 141",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1114",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 142",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 123"
+          },
+          "size_words": "規模 L（見積もり）",
+          "suggested": false,
+          "title": "Title 123",
+          "why": "Text 124"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G1",
+          "issue": 1424,
+          "lines": [
+            {
+              "line": "Text 143",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1424",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 144",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 124"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 124",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 1416,
+          "lines": [
+            {
+              "line": "Text 145",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1416",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 146",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 125"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 125",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 1411,
+          "lines": [
+            {
+              "line": "Text 147",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1411",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 148",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 126"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 126",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 1354,
+          "lines": [
+            {
+              "line": "Text 149",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1354",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 150",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 127"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 127",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 747,
+          "lines": [
+            {
+              "line": "Text 151",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#747",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 152",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 128"
+          },
+          "size_words": "規模 S（見積もり）",
+          "suggested": false,
+          "title": "Title 128",
+          "why": "Text 153"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 610,
+          "lines": [
+            {
+              "line": "Text 154",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#610",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 155",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 129"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 129",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 692,
+          "lines": [
+            {
+              "line": "Text 156",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#692",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 157",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 130"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 130",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 652,
+          "lines": [
+            {
+              "line": "Text 158",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#652",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 159",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 131"
+          },
+          "size_words": "規模 L（見積もり）",
+          "suggested": false,
+          "title": "Title 131",
+          "why": "Text 160"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1401,
+          "lines": [
+            {
+              "line": "Text 161",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1401",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 162",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 132"
+          },
+          "size_words": "規模 L（見積もり）",
+          "suggested": false,
+          "title": "Title 132",
+          "why": "Text 124"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1394,
+          "lines": [
+            {
+              "line": "Text 163",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1394",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 164",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 133"
+          },
+          "size_words": "規模 L（見積もり）",
+          "suggested": false,
+          "title": "Title 133",
+          "why": "Text 124"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 602,
+          "lines": [
+            {
+              "line": "Text 165",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#602",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 166",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 134"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 134",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 609,
+          "lines": [
+            {
+              "line": "Text 167",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#609",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 168",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 135"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 135",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 274,
+          "lines": [
+            {
+              "line": "Text 169",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#274",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 170",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 136"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 136",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 501,
+          "lines": [
+            {
+              "line": "Text 171",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#501",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 172",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 137"
+          },
+          "size_words": "規模 L（見積もり）",
+          "suggested": false,
+          "title": "Title 137",
+          "why": "Text 160"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 703,
+          "lines": [
+            {
+              "line": "Text 173",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#703",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 174",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 138"
+          },
+          "size_words": "規模 L（見積もり）",
+          "suggested": false,
+          "title": "Title 138",
+          "why": "Text 160"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G7",
+          "issue": 628,
+          "lines": [
+            {
+              "line": "Text 175",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#628",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 176",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 139"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 139",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G8",
+          "issue": 1222,
+          "lines": [
+            {
+              "line": "Text 177",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1222",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 178",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 140"
+          },
+          "size_words": "規模 L（見積もり）",
+          "suggested": false,
+          "title": "Title 140",
+          "why": "Text 124"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G8",
+          "issue": 632,
+          "lines": [
+            {
+              "line": "Text 179",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#632",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 180",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 141"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 141",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 52,
+          "lines": [
+            {
+              "line": "Text 181",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#52",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 182",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 142"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 142",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 277,
+          "lines": [
+            {
+              "line": "Text 183",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#277",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 184",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 143"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 143",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 276,
+          "lines": [
+            {
+              "line": "Text 185",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#276",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 186",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 144"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 144",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 273,
+          "lines": [
+            {
+              "line": "Text 187",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#273",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 188",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 145"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 145",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G10",
+          "issue": 1431,
+          "lines": [
+            {
+              "line": "Text 189",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1431",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 190",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 146"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 146",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G10",
+          "issue": 1426,
+          "lines": [
+            {
+              "line": "Text 191",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1426",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 192",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 147"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 147",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G10",
+          "issue": 279,
+          "lines": [
+            {
+              "line": "Text 193",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#279",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 194",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 148"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 148",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G10",
+          "issue": 278,
+          "lines": [
+            {
+              "line": "Text 195",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#278",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 196",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 149"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 149",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": null,
+          "issue": 262,
+          "lines": [
+            {
+              "line": "Text 197",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": true,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#262",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 198",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 150"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 150",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": null,
+          "issue": 243,
+          "lines": [
+            {
+              "line": "Text 199",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": true,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#243",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 200",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 151"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 151",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": null,
+          "issue": 242,
+          "lines": [
+            {
+              "line": "Text 201",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": true,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#242",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 202",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 152"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 152",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": null,
+          "issue": 248,
+          "lines": [
+            {
+              "line": "Text 203",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": true,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#248",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 204",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 153"
+          },
+          "size_words": "規模 L（見積もり）",
+          "suggested": false,
+          "title": "Title 153",
+          "why": "Text 124"
+        },
+        {
+          "also_words": null,
+          "clause_id": null,
+          "issue": 860,
+          "lines": [
+            {
+              "line": "Text 205",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": true,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#860",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 206",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 154"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 154",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G1",
+          "issue": 1272,
+          "lines": [
+            {
+              "line": "Text 207",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1272",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 208",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 155"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 155",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G1",
+          "issue": 1050,
+          "lines": [
+            {
+              "line": "Text 209",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1050",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 210",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 156"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 156",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G1",
+          "issue": 1051,
+          "lines": [
+            {
+              "line": "Text 211",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1051",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 212",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 157"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 157",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G1",
+          "issue": 938,
+          "lines": [
+            {
+              "line": "Text 213",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#938",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 214",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 158"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 158",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 87,
+          "lines": [
+            {
+              "line": "Text 215",
+              "project": "loom",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom"
+          ],
+          "ref": "loom#87",
+          "repo": "example-org-2/loom",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 216",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 92"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 92",
+          "why": "Text 217"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 881,
+          "lines": [
+            {
+              "line": "Text 218",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#881",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 219",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 159"
+          },
+          "size_words": "規模 S（見積もり）",
+          "suggested": false,
+          "title": "Title 159",
+          "why": "Text 153"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 824,
+          "lines": [
+            {
+              "line": "Text 220",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#824",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 221",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 160"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 160",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 820,
+          "lines": [
+            {
+              "line": "Text 222",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#820",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 223",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 161"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 161",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1085,
+          "lines": [
+            {
+              "line": "Text 224",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1085",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 225",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 30"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 30",
+          "why": "Text 117"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 849,
+          "lines": [
+            {
+              "line": "Text 226",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#849",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 227",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 162"
+          },
+          "size_words": "規模 S（見積もり）",
+          "suggested": false,
+          "title": "Title 162",
+          "why": "Text 153"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1386,
+          "lines": [
+            {
+              "line": "Text 228",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1386",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 229",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 90"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 90",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1385,
+          "lines": [
+            {
+              "line": "Text 230",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1385",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 231",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 89"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 89",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1364,
+          "lines": [
+            {
+              "line": "Text 232",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1364",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 233",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 87"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 87",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1357,
+          "lines": [
+            {
+              "line": "Text 234",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1357",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 235",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 86"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 86",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1132,
+          "lines": [
+            {
+              "line": "Text 236",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1132",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 237",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 163"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 163",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 1128,
+          "lines": [
+            {
+              "line": "Text 238",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1128",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 239",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 164"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 164",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 982,
+          "lines": [
+            {
+              "line": "Text 240",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#982",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 241",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 165"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 165",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 896,
+          "lines": [
+            {
+              "line": "Text 242",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#896",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 243",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 31"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 31",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 891,
+          "lines": [
+            {
+              "line": "Text 244",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#891",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 245",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 166"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 166",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G5",
+          "issue": 851,
+          "lines": [
+            {
+              "line": "Text 246",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#851",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 247",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 167"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 167",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G7",
+          "issue": 807,
+          "lines": [
+            {
+              "line": "Text 248",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#807",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 249",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 168"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 168",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G8",
+          "issue": 974,
+          "lines": [
+            {
+              "line": "Text 250",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#974",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 251",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 169"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 169",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 1058,
+          "lines": [
+            {
+              "line": "Text 252",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1058",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 253",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 170"
+          },
+          "size_words": "規模 S（見積もり）",
+          "suggested": false,
+          "title": "Title 170",
+          "why": "Text 153"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 1330,
+          "lines": [
+            {
+              "line": "Text 254",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1330",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 255",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 171"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 171",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 1131,
+          "lines": [
+            {
+              "line": "Text 256",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1131",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 257",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 172"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 172",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 1130,
+          "lines": [
+            {
+              "line": "Text 258",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1130",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 259",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 173"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 173",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 1129,
+          "lines": [
+            {
+              "line": "Text 260",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1129",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 261",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 174"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 174",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 1005,
+          "lines": [
+            {
+              "line": "Text 262",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#1005",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 263",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 175"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 175",
+          "why": "Text 127"
+        },
+        {
+          "also_words": null,
+          "clause_id": "G9",
+          "issue": 934,
+          "lines": [
+            {
+              "line": "Text 264",
+              "project": "loom-2",
+              "words": "着手を頼む"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom-2"
+          ],
+          "ref": "loom-2#934",
+          "repo": "example-org-2/loom-2",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 265",
+            "state": "not_started",
+            "state_words": "未着手",
+            "title": "Title 176"
+          },
+          "size_words": "規模 M（見積もり）",
+          "suggested": false,
+          "title": "Title 176",
+          "why": "Text 127"
+        }
+      ],
+      "scanned_at": "2026-01-01T00:00:00.000Z",
+      "state": "listed",
+      "truncated": [],
+      "unranked": [
+        {
+          "issue": null,
+          "kind": "no_goal_ledger",
+          "projects": [
+            "loom-4"
+          ],
+          "reason": "Text 266",
+          "ref": null,
+          "repo": "example-org/loom-4",
+          "title": null,
+          "words": "このプロジェクトにゴールが未記入"
+        },
+        {
+          "issue": null,
+          "kind": "no_goal_ledger",
+          "projects": [
+            "loom-5"
+          ],
+          "reason": "Text 267",
+          "ref": null,
+          "repo": "example-org/loom-5",
+          "title": null,
+          "words": "このプロジェクトにゴールが未記入"
+        },
+        {
+          "issue": null,
+          "kind": "no_repository",
+          "projects": [
+            "loom-3"
+          ],
+          "reason": "Text 268",
+          "ref": null,
+          "repo": null,
+          "title": null,
+          "words": "リポジトリが未登録"
+        }
+      ],
+      "words": "未承認の Issue 72 件"
+    },
+    "top": {
+      "failed": 0,
+      "failed_in": {},
+      "heartbeat_age_s": 3,
+      "needs_you": 0,
+      "needs_you_in": [],
+      "organization": "loom-2",
+      "running": true,
+      "tiles": [
+        {
+          "count": 0,
+          "key": "needs_you",
+          "words": "判断待ち"
+        },
+        {
+          "count": 0,
+          "key": "failed",
+          "words": "失敗"
+        },
+        {
+          "count": 4,
+          "key": "in_progress",
+          "words": "作業中"
+        },
+        {
+          "count": 25,
+          "key": "merged",
+          "words": "マージ済み"
+        }
+      ],
+      "unattended": 0,
+      "updated_words": null,
+      "words": {
+        "failed": "失敗 0",
+        "needs_you": "判断待ち 0",
+        "running": "稼働中・3 秒前に更新"
+      }
+    },
+    "views": {
+      "failures": {
+        "count": 0,
+        "mark": null,
+        "mark_words": null,
+        "words": "失敗"
+      },
+      "issues": {
+        "count": 72,
+        "mark": null,
+        "mark_words": null,
+        "not_ready": 10,
+        "not_ready_words": "まだ着手できない 10 件",
+        "unchecked": 3,
+        "unchecked_words": "未確認のプロジェクト 3 件",
+        "words": "着手できる Issue"
+      },
+      "one_off": {
+        "count": 3,
+        "mark": null,
+        "mark_words": null,
+        "words": "単発の作業"
+      },
+      "pull_requests": {
+        "count": 25,
+        "mark": null,
+        "mark_words": null,
+        "words": "プルリクエスト"
+      }
+    },
+    "views_words": {
+      "heading": "その他",
+      "history": "作業の経過"
+    },
+    "setups": [
+      {
+        "repo": "example-org/loom-new",
+        "slug": "loom-new",
+        "read": 7,
+        "owner": {
+          "name": "example-org",
+          "reason": "このリポジトリの持ち主です。"
+        },
+        "hosts": [
+          {
+            "host": "index.crates.io",
+            "reason": "Cargo.toml が crates.io のパッケージを使っています。"
+          },
+          {
+            "host": "static.crates.io",
+            "reason": "クレートのファイルはここから取得します。"
+          }
+        ],
+        "notes": [
+          "このリポジトリにはまだ CI のワークフローがありません。"
+        ],
+        "approve": {
+          "key": "setup.approve",
+          "words": "このリポジトリを承認する",
+          "line": null,
+          "confirm": {
+            "act": "setup",
+            "id": "loom-new",
+            "read_id": 7
+          }
+        }
+      }
+    ]
+  }
+}

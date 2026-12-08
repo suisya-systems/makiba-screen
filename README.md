@@ -76,8 +76,20 @@ typed), then, only when its line is exactly `makiba setup <repo> --slug
 `--yes`, once and never retried, with no other approval, answer or restart
 at the same time; when it ends, the screen reads `makiba screen model` once
 and shows "Registered <repo>." or makiba's first error line under the
-proposal and in the foot. It runs no other
-makiba verb that changes state, never sends, restarts, answers or approves anything
+proposal and in the foot. When the model's `update` names a newer release
+(Issue #111), an "Update to the latest release" control stands next to
+Restart, or in a card of its own at the band's place when no Restart is
+drawn; it opens a confirmation with a field for the version. Only the
+person's press of its "Update now" runs, through the same prefix and
+machine with the settings copied at the press, first the read-only `makiba
+screen confirm --control <C> --typed <text>` (C built by the screen from the
+version shown), then, only when its line is exactly `makiba upgrade
+--version <version>` for that version, those words and nothing else, once,
+never retried, with no answer, approval or restart at the same time; when it
+ends, the screen reads `makiba screen model` once and shows, where Restart's
+outcome stands, that the update finished with the build now running, or
+makiba's first error line. It runs no other
+makiba verb that changes state, never sends, restarts, updates, answers or approves anything
 without a press (not on Refresh, the timer, focus or another key), never
 builds a shell line, and never types into a terminal.
 
@@ -143,6 +155,11 @@ types keys.
     the argument vector of `makiba restart`, one run per confirmed press,
     the control's state (confirmation, run, outcome, the one read after) and
     what it draws. Plain JavaScript tested under node.
+  - `update.js` — updating makiba to the latest release on the person's
+    press (Issue #111): what `model.update` offers, the argument vectors of
+    `makiba screen confirm` and `makiba upgrade --version`, one check and one
+    run per confirmed press, the act's state (confirmation, run, outcome, the
+    one read after) and what is drawn. Plain JavaScript tested under node.
   - `acts.js` — answering a pending entry on the person's press (Issue
     #95): which answers each entry offers (its model line exactly `makiba
     answer <id> yes|no`), the argument vector of `makiba answer`, one run

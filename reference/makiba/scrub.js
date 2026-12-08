@@ -86,6 +86,13 @@ function rule(path) {
     if (key === "act") return "enum";
     if (key === "id" && path[path.length - 2] === "confirm") return "name";
   }
+  // Issue #111: the update offered (model.update, makiba#1583, #1588): its
+  // words are kept by the rule above; the confirm act is an enum and the
+  // confirm id a public release number, or "latest".
+  if (path.length === 4 && path[1] === "update" && path[2] === "confirm") {
+    if (key === "act") return "enum";
+    if (key === "id") return "release";
+  }
   if (ENUM.has(key)) return "enum";
   if (Object.hasOwn(FIXED, key)) return "fixed";
   if (NAME.has(key)) return "name";
@@ -162,6 +169,9 @@ export function scrub(answer) {
       case "head": return PLACEHOLDER_HEAD;
       case "digits":
         if (!/^[0-9]+$/.test(value)) throw new Error(`scrub: ${where(path)}: not a number`);
+        return value;
+      case "release":
+        if (!/^(latest|[0-9]+\.[0-9]+\.[0-9]+)$/.test(value)) throw new Error(`scrub: ${where(path)}: not a release number`);
         return value;
       case "repo": {
         const i = value.indexOf("/");

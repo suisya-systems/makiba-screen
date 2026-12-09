@@ -3,15 +3,16 @@
 // its keys' cursor, and draws the screen that opened it (settings.js
 // screenOf): its settings read, its memory, its program, prefix and machine.
 //
-// Every call into the screen runs in a task the screen owns (gpui-kit.d.ts
-// TaskOptions), so it redraws the screen and outlives the dialog; the screen
-// redraws the dialog through dialogsRedraw. This module imports nothing of
-// herdr-app: main.js passes its parts in `ui`.
+// herdr-app lets no view own another's task. What the dialog asks of the
+// screen is done in a task of the screen's (main.js dialogLoop), so it
+// redraws the screen and outlives the dialog; the dialog redraws itself in a
+// task of its own, which the screen wakes (dialogsRedraw). This module
+// imports nothing of herdr-app: main.js passes its parts in `ui`.
 import { SCREEN_KEY_CONTEXT, TAB_NEXT, TAB_PREV, screenKey, tabKey } from "./conversation.js";
 import { confirmUnderRule } from "./confirm-space.js";
 import { controlLook, groundColor } from "./look.js";
 import { SPACE, card } from "./parts.js";
-import { SETTINGS_WORDS, changeId, choiceId, findEntry, screenOf, settingAction, settingDraw } from "./settings.js";
+import { SETTINGS_WORDS, changeId, choiceId, createWaker, findEntry, screenOf, settingAction, settingDraw } from "./settings.js";
 
 export class SettingsDialog {
   /**
@@ -37,15 +38,23 @@ export class SettingsDialog {
       return;
     }
     this.screen.dialogs.push(this);
+    this.waker = createWaker();
+    cx.spawn(async (cx) => {
+      for (;;) {
+        await this.waker.wait();
+        if (this.closed) return;
+        cx.notify();
+      }
+    });
     this.fields = {
       program: this.input(this.screen.settings.program, '/absolute/path/to/makiba'),
       prefix: this.input(this.screen.settings.prefixText, '["wsl.exe", "-e"] or empty'),
       value: this.input("", ""),
     };
     for (const which of ["program", "prefix"]) {
-      this.fields[which].state.on("change", (_e, cx) => {
+      this.fields[which].state.on("change", () => {
         const text = String(this.fields[which].state.value() ?? "");
-        this.onScreen(cx, (scx) => this.screen.connectionTyped(which, text, scx));
+        this.onScreen((scx) => this.screen.connectionTyped(which, text, scx));
       });
     }
     view.focus.focus();
@@ -65,29 +74,23 @@ export class SettingsDialog {
     return field;
   }
 
-  // Runs f in a task the screen owns.
-  onScreen(cx, f) {
-    const screen = this.screen;
-    if (this.closed || screen.closed) return;
-    cx.spawn(
-      async (scx) => {
-        if (!screen.closed) f(scx);
-      },
-      { owner: screen },
-    );
+  // f(cx) is called by the screen, in its own task.
+  onScreen(f) {
+    if (!this.closed && !this.screen.closed) this.screen.dialogAsk(f);
   }
 
   // The copy goes: an open confirmation goes with it; a run goes on.
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.waker.wake();
     this.screen.dialogs = this.screen.dialogs.filter((d) => d !== this);
-    this.screen.settingsLeft();
+    this.screen.dialogLeft();
   }
 
   press(id, cx) {
     if (id === "settings-close") {
-      this.ui.closeOverlay(this.overlay);
+      this.ui.closeOverlay(this.ui.props()?.overlay ?? this.overlay);
       return;
     }
     if (id === "settings-rest") {
@@ -98,7 +101,7 @@ export class SettingsDialog {
     const machine = /^machine-(\d+)$/.exec(id);
     if (machine !== null) {
       const m = this.ui.machineList()[Number(machine[1])];
-      if (m !== undefined) this.onScreen(cx, (scx) => this.screen.pickMachine(m.name ?? null, scx));
+      if (m !== undefined) this.onScreen((scx) => this.screen.pickMachine(m.name ?? null, scx));
       return;
     }
     const event = settingAction(id);
@@ -116,7 +119,7 @@ export class SettingsDialog {
     else if (event.type === "cancel" && edit !== null) this.aim = edit.choice === null ? changeId(edit.entry) : choiceId(edit.entry, { value: edit.choice });
     else if (event.type === "send") this.aim = "settings-close";
     const text = String(this.fields.value.state.value() ?? "");
-    this.onScreen(cx, (scx) => this.screen.settingsEvent(event.type === "send" ? { ...event, text } : event, scx));
+    this.onScreen((scx) => this.screen.settingsEvent(event.type === "send" ? { ...event, text } : event, scx));
   }
 
   key(e, cx) {

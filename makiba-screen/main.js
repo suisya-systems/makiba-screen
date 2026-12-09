@@ -138,7 +138,7 @@ import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, r
 import { ACT_START, actAction, actControls, actReduce, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import { readConfirmWords, wordMarks } from "./answer-words.js";
 import { issueLine } from "./issue.js";
-import { SETTINGS_START, SETTINGS_WORDS, createSettingRunner, dropScreen, readSettings, screenToken, settingsBusy, settingsHold, settingsReduce, settingsTakes } from "./settings.js";
+import { SETTINGS_START, SETTINGS_WORDS, createSettingRunner, createWaker, dropScreen, readSettings, screenToken, settingsBusy, settingsHold, settingsReduce, settingsTakes } from "./settings.js";
 import { SettingsDialog } from "./settings-view.js";
 import { readSummary, summaryAction, summaryId, summaryLabel } from "./summary.js";
 import {
@@ -377,7 +377,7 @@ export default class MakibaScreen extends View {
     // dialog of the screen that opened it; it reads and runs nothing itself.
     const given = typeof herdr.props === "function" ? herdr.props() : null;
     if (given && typeof given.settings === "string") {
-      this.dialog = new SettingsDialog(this, given, { div, v_flex, h_flex, InputState, theme, machineList, scrollWithBar, closeOverlay: herdr.closeOverlay }, cx);
+      this.dialog = new SettingsDialog(this, given, { div, v_flex, h_flex, InputState, theme, machineList, scrollWithBar, props: herdr.props, closeOverlay: herdr.closeOverlay }, cx);
       return;
     }
     // The settings (settings.js): the last read of them and its words, the
@@ -389,6 +389,10 @@ export default class MakibaScreen extends View {
     this.settingRunner = createSettingRunner({ exec });
     this.dialogs = [];
     this.closed = false;
+    // What the dialog asked for, done in the screen's own task (dialogLoop).
+    this.dialogAsks = [];
+    this.dialogWaker = createWaker();
+    this.dialogLooping = false;
     this.settings = loadSettings(storage());
     this.programInput = InputState.new({ placeholder: "/absolute/path/to/makiba", value: this.settings.program });
     this.prefixInput = InputState.new({ placeholder: '["wsl.exe", "-e"] or empty', value: this.settings.prefixText });
@@ -671,26 +675,50 @@ export default class MakibaScreen extends View {
       return;
     }
     this.closed = true;
+    this.dialogWaker?.wake();
     dropScreen(this);
     for (const d of this.dialogs ?? []) herdr.closeOverlay(d.overlay);
   }
 
   // The Settings button (Issue #197): the dialog opens; nothing is run.
-  openSettings() {
+  openSettings(cx) {
     if (checking()) return;
+    this.dialogLoop(cx);
     herdr.openOverlay({ mod: "makiba-screen", kind: "dialog", modal: true, width: 640, height: 0.8, props: { settings: screenToken(this) } });
   }
 
-  // The open dialogs are views of their own: each is redrawn in a task it owns.
-  dialogsRedraw(cx) {
-    for (const d of this.dialogs) {
-      cx.spawn(
-        async (dcx) => {
-          if (!d.closed) dcx.notify();
-        },
-        { owner: d.view },
-      );
-    }
+  // A press in the dialog: done by dialogLoop.
+  dialogAsk(f) {
+    this.dialogAsks.push(f);
+    this.dialogWaker.wake();
+  }
+
+  // The screen's one task that does what its dialogs ask, from the first
+  // open on. The dialog's press wakes it; after the sleep it runs on the
+  // app's executor, no longer inside that press, so what it spawns is the
+  // screen's and outlives the dialog. (The stand-in of an older test has no
+  // sleep.)
+  dialogLoop(cx) {
+    if (this.dialogLooping) return;
+    this.dialogLooping = true;
+    cx.spawn(async (cx) => {
+      try {
+        for (;;) {
+          await this.dialogWaker.wait();
+          if (typeof cx.sleep === "function") await cx.sleep(0);
+          if (this.closed) return;
+          for (const f of this.dialogAsks.splice(0)) f(cx);
+        }
+      } finally {
+        // An ask that threw ends the task; the next open starts it again.
+        this.dialogLooping = false;
+      }
+    });
+  }
+
+  // The open dialogs are views of their own: each redraws itself in its own task.
+  dialogsRedraw() {
+    for (const d of this.dialogs) d.waker.wake();
   }
 
   // A press in the dialog, or a check's or run's end, into the settings'
@@ -700,11 +728,17 @@ export default class MakibaScreen extends View {
     const out = settingsReduce(this.settingsState, { ...event, read: this.settingsRead, settings: this.runSettings, held: this.seenHeld() });
     this.settingsState = out.state;
     this.settingsRun(out.commands, cx);
-    this.dialogsRedraw(cx);
+    this.dialogsRedraw();
     cx.notify();
   }
 
-  // A dialog closed: its open confirmation goes; a run goes on.
+  // A dialog closed: its open confirmation goes, after the presses made
+  // before it that still wait for dialogLoop; a run goes on.
+  dialogLeft() {
+    if (this.dialogAsks.length === 0) this.settingsLeft();
+    else this.dialogAsk(() => this.settingsLeft());
+  }
+
   settingsLeft() {
     this.settingsState = settingsReduce(this.settingsState, { type: "cancel" }).state;
   }
@@ -732,12 +766,12 @@ export default class MakibaScreen extends View {
 
   // The end of a read of the model, drawn or not: the settings in it, unless
   // it is of an older program or began before the last run ended.
-  settingsReadEnd(out, current, cx) {
+  settingsReadEnd(out, current) {
     if (current && settingsTakes(this.settingsState)) {
       this.settingsRead = out.answer.ok ? readSettings(out.answer.model) : null;
       if (this.settingsRead?.ok) this.settingsWords = this.settingsRead.words;
       this.settingsState = settingsReduce(this.settingsState, { type: "read", read: this.settingsRead }).state;
-      this.dialogsRedraw(cx);
+      this.dialogsRedraw();
     }
     const ended = settingsReduce(this.settingsState, { type: "read_end" });
     this.settingsState = ended.state;
@@ -745,10 +779,10 @@ export default class MakibaScreen extends View {
   }
 
   // What was read is no longer shown as current: Refresh, or new settings.
-  settingsDropped(cx) {
+  settingsDropped() {
     this.settingsRead = null;
     this.settingsLeft();
-    this.dialogsRedraw(cx);
+    this.dialogsRedraw();
   }
 
   // Typing in the dialog's program or prefix field (Issue #197), as typing
@@ -794,7 +828,7 @@ export default class MakibaScreen extends View {
     this.talkEvent({ type: "settings_changed" });
     this.seenState = seenReduce(this.seenState, { type: "settings_changed" }).state;
     this.settingsState = settingsReduce(this.settingsState, { type: "settings_changed" }).state;
-    this.settingsDropped(cx);
+    this.settingsDropped();
     this.unseenAll = [];
     this.sent = null;
     this.discussing = [];
@@ -820,7 +854,7 @@ export default class MakibaScreen extends View {
       return;
     }
     if (this.refresher.running) return;
-    this.settingsDropped(cx);
+    this.settingsDropped();
     const program = String(this.programInput.value() ?? "").trim();
     const prefix = parsePrefix(String(this.prefixInput.value() ?? ""));
     if (!prefix.ok) {
@@ -867,7 +901,7 @@ export default class MakibaScreen extends View {
       const seenEnded = seenReduce(this.seenState, { type: "read_end" });
       this.seenState = seenEnded.state;
       if (revision !== this.revision) this.seenRun(seenEnded.commands, cx);
-      const settingsEnded = this.settingsReadEnd(out, revision === this.revision, cx);
+      const settingsEnded = this.settingsReadEnd(out, revision === this.revision);
       if (revision !== this.revision) this.settingsRun(settingsEnded.commands, cx);
       // The read's end is counted even for a read of older settings; the
       // read it releases runs once this one is drawn.
@@ -967,7 +1001,7 @@ export default class MakibaScreen extends View {
       const seenEnded = seenReduce(this.seenState, { type: "read_end" });
       this.seenState = seenEnded.state;
       if (revision !== this.revision) this.seenRun(seenEnded.commands, cx);
-      const settingsEnded = this.settingsReadEnd(out, revision === this.revision, cx);
+      const settingsEnded = this.settingsReadEnd(out, revision === this.revision);
       if (revision !== this.revision) this.settingsRun(settingsEnded.commands, cx);
       const ended = restartReduce(this.restartState, { type: "read_end" });
       this.restartState = ended.state;
@@ -1218,7 +1252,7 @@ export default class MakibaScreen extends View {
     const out = updateReduce(this.updateState, { ...event, otherBusy });
     this.updateState = out.state;
     this.updateRun(out.commands, cx);
-    this.dialogsRedraw(cx);
+    this.dialogsRedraw();
     cx.notify();
   }
 
@@ -1620,7 +1654,7 @@ export default class MakibaScreen extends View {
       this.noteKeysBack();
     }
     this.restartRun(out.commands, cx);
-    this.dialogsRedraw(cx);
+    this.dialogsRedraw();
     cx.notify();
   }
 
@@ -2258,7 +2292,7 @@ export default class MakibaScreen extends View {
 
   // The Settings button (Issue #197), where the dialog's three fields stood.
   renderSettings() {
-    return h_flex().child(this.button("side-settings", (this.settingsWords ?? SETTINGS_WORDS).open, () => this.openSettings(), false));
+    return h_flex().child(this.button("side-settings", (this.settingsWords ?? SETTINGS_WORDS).open, (cx) => this.openSettings(cx), false));
   }
 
   renderBody() {

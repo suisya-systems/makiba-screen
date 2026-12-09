@@ -68,6 +68,27 @@ export function dropScreen(screen) {
   for (const [token, s] of screens) if (s === screen) screens.delete(token);
 }
 
+/**
+ * How one view wakes a loop of another's: herdr-app refuses a task owned by
+ * a view that is not running, so each view awaits its own waker in a task of
+ * its own. A wake with nobody waiting is kept for the next wait.
+ */
+export function createWaker() {
+  let due = false;
+  let resume = null;
+  return {
+    wake() {
+      due = true;
+      resume?.();
+    },
+    async wait() {
+      if (!due) await new Promise((r) => (resume = r));
+      due = false;
+      resume = null;
+    },
+  };
+}
+
 // ---- Reading.
 
 function configArgs(key, value, project) {

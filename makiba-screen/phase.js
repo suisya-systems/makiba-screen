@@ -15,8 +15,16 @@
 // prefix and machine of `makiba screen model` (answer.js planVerb). The
 // control is offered only when the line is exactly that for the entry's own
 // slug. Nothing runs on render, refresh, timer or focus; never retried.
+//
+// Issue #202 (makiba#1765): the card's explaining line (`about`), each
+// landing's pull request title (`pr_title`) and address (`url`), and each
+// file (`files[]`: path, address, reason). An address is used only in the
+// exact form makiba sends (prUrl, fileUrl); a press opens the address the
+// shown model holds at the pressed place, only while it is the one drawn
+// (openTarget), through gpui-kit's open_url. The screen never builds one.
 import { planVerb } from "./answer.js";
 import { exitDetail, rejectionDetail } from "./send.js";
+import { isPr, isRepo } from "./pr-open.js";
 
 /** The run's cap in ms (as acts.js ACT_TIMEOUT_MS). */
 export const SEEN_TIMEOUT_MS = 60000;
@@ -63,6 +71,54 @@ function isRunVector(args) {
   return Array.isArray(args) && args.length === 6 && seenVector(["makiba", ...args].join(" "), args[5]) !== null;
 }
 
+// Issue #202 (makiba#1765): a pull request's address is used only when it is
+// exactly https://github.com/OWNER/NAME/pull/N, and a file's only when it is
+// exactly that address, "/files#diff-" and 64 lowercase hex. The screen
+// compares the model's string; it never builds one.
+const PR_URL = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/([1-9][0-9]{0,15})$/;
+const DIFF = /^\/files#diff-[0-9a-f]{64}$/;
+
+function prUrl(v) {
+  const m = typeof v === "string" ? PR_URL.exec(v) : null;
+  return m !== null && isRepo(m[1]) && isPr(Number(m[2])) ? v : null;
+}
+
+function fileUrl(v, pr) {
+  return typeof v === "string" && pr !== null && v.startsWith(pr) && DIFF.test(v.slice(pr.length)) ? v : null;
+}
+
+// An optional text field: absent or null is null with no mark; any other
+// value that is not a text is null with a mark.
+function optionalText(o, k, at, marks) {
+  if (!own(o, k) || o[k] === null) return null;
+  if (isText(o[k])) return o[k];
+  marks.push(bad(`${at}.${k}`));
+  return null;
+}
+
+function readFiles(r, url, at, marks) {
+  if (!own(r, "files") || r.files === null) return [];
+  if (!Array.isArray(r.files)) {
+    marks.push(bad(`${at}.files`));
+    return [];
+  }
+  const out = [];
+  r.files.forEach((f, j) => {
+    const fat = `${at}.files[${j}]`;
+    if (!isPlainObject(f) || !isText(f.path)) {
+      marks.push(bad(isPlainObject(f) ? `${fat}.path` : fat));
+      return;
+    }
+    let fu = null;
+    if (own(f, "url") && f.url !== null) {
+      fu = fileUrl(f.url, url);
+      if (fu === null) marks.push(bad(`${fat}.url`));
+    }
+    out.push({ path: f.path, url: fu, why: optionalText(f, "why", fat, marks) });
+  });
+  return out;
+}
+
 function readRow(r, at, marks) {
   if (!isPlainObject(r)) {
     marks.push(bad(at));
@@ -74,7 +130,13 @@ function readRow(r, at, marks) {
   let paths = [];
   if (Array.isArray(r.paths) && r.paths.every(isText)) paths = [...r.paths];
   else marks.push(bad(`${at}.paths`));
-  return { title, paths };
+  const prTitle = optionalText(r, "pr_title", at, marks);
+  let url = null;
+  if (own(r, "url") && r.url !== null) {
+    url = prUrl(r.url);
+    if (url === null) marks.push(bad(`${at}.url`));
+  }
+  return { title, paths, prTitle, url, files: readFiles(r, url, at, marks) };
 }
 
 function readControl(u, slug, at, marks) {
@@ -97,9 +159,10 @@ function readControl(u, slug, at, marks) {
 
 /**
  * One entry per project whose `unseen` is not null, in the model's order.
- * @returns {{project: string|null, phaseWords: string|null, words: string|null,
- *   rows: {title: string|null, paths: string[]}[], button: {words: string, line: string, args: string[]}|null,
- *   marks: string[]}[]}
+ * @returns {{project: string|null, phaseWords: string|null, about: string|null, words: string|null,
+ *   rows: {title: string|null, paths: string[], prTitle: string|null, url: string|null,
+ *     files: {path: string, url: string|null, why: string|null}[]}[],
+ *   button: {words: string, line: string, args: string[]}|null, marks: string[]}[]}
  */
 export function readUnseen(model) {
   const list = own(model, "projects") && Array.isArray(model.projects) ? model.projects : [];
@@ -111,16 +174,17 @@ export function readUnseen(model) {
     const phaseWords = readPhase(model, i).words;
     const u = e.unseen;
     if (!isPlainObject(u)) {
-      out.push({ project, phaseWords, words: null, rows: [], button: null, marks: [bad(at)] });
+      out.push({ project, phaseWords, about: null, words: null, rows: [], button: null, marks: [bad(at)] });
       return;
     }
     const marks = [];
+    const about = optionalText(u, "about", at, marks);
     const words = isText(u.words) ? u.words : null;
     if (words === null) marks.push(bad(`${at}.words`));
     let rows = [];
     if (Array.isArray(u.rows)) rows = u.rows.map((r, k) => readRow(r, `${at}.rows[${k}]`, marks)).filter((r) => r !== null);
     else marks.push(bad(`${at}.rows`));
-    out.push({ project, phaseWords, words, rows, button: readControl(u, project, at, marks), marks });
+    out.push({ project, phaseWords, about, words, rows, button: readControl(u, project, at, marks), marks });
   });
   return out;
 }
@@ -146,6 +210,37 @@ export function seenId(slug) {
 /** The slug of a drawn control's id, or null. */
 export function seenAction(id) {
   return typeof id === "string" && id.startsWith("mark-seen:") ? id.slice("mark-seen:".length) : null;
+}
+
+/**
+ * The id of the control that opens a landing's pull request (`j` null) or a
+ * file's diff (Issue #202): the entry's index in readUnseen's list, the row's,
+ * the file's, and the address drawn.
+ */
+export function openId(i, k, j, url) {
+  return j === null ? `unseen-pr:${i}:${k}:${url}` : `unseen-file:${i}:${k}:${j}:${url}`;
+}
+
+const OPEN_ID = /^unseen-(?:pr:(0|[1-9][0-9]{0,8}):(0|[1-9][0-9]{0,8})|file:(0|[1-9][0-9]{0,8}):(0|[1-9][0-9]{0,8}):(0|[1-9][0-9]{0,8})):(https:\/\/.+)$/;
+
+/** A drawn open control's id: {i, k, j, url} (j null for a landing), or null. */
+export function openAction(id) {
+  const m = typeof id === "string" ? OPEN_ID.exec(id) : null;
+  if (m === null) return null;
+  return m[1] !== undefined ? { i: Number(m[1]), k: Number(m[2]), j: null, url: m[6] } : { i: Number(m[3]), k: Number(m[4]), j: Number(m[5]), url: m[6] };
+}
+
+/**
+ * The address a press opens: the one readUnseen's list `unseen` (of the
+ * model shown at the press) holds at the pressed place, and only when it is
+ * still the address drawn; else null.
+ */
+export function openTarget(action, unseen) {
+  if (action === null || !Array.isArray(unseen)) return null;
+  const row = unseen[action.i]?.rows?.[action.k];
+  if (row === undefined) return null;
+  const url = action.j === null ? row.url : row.files?.[action.j]?.url;
+  return typeof url === "string" && url === action.url ? url : null;
 }
 
 /** One run per call, never a retry. */

@@ -10,4 +10,4 @@ wrong program, Refresh, errors, and the settings kept.
 3. A wrong program path, an unreachable machine or a stopped base shows an
    error with "Ran: …" and no model data.
 4. After closing and reopening the panel, the program, prefix and machine are
-   still set.
+   still set (press **Settings** to see them, settings.md).

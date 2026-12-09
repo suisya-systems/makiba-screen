@@ -106,8 +106,8 @@ export function failureLook(unattended) {
 // recommends (at most one in a card), outlined in ink for a card's other
 // acts, plain (null) for what only changes what the screen shows. What a
 // control sends and its keys do not depend on its look.
-const SOLID = /^(merge-approve:|range-approve:|setup-approve:|hand-merge-open:|(act-yes|merge-send|range-send|setup-send|restart-yes|update-send|resume-send|talk-send)$)/;
-const OUTLINED = /^((start|ask|fail|discuss|change|answer-yes|answer-no|resume-open|pr-open|mark-seen):|task:[0-9]+:x?[0-9]+:pr-open:|((act|merge|range|setup|restart|update|resume|talk)-cancel|(act|restart|merge)-dismiss|restart|update-open)$)/;
+const SOLID = /^(merge-approve:|range-approve:|setup-approve:|hand-merge-open:|(act-yes|merge-send|range-send|setup-send|restart-yes|update-send|resume-send|talk-send|setting-send)$)/;
+const OUTLINED = /^((start|ask|fail|discuss|change|answer-yes|answer-no|resume-open|pr-open|mark-seen|setting-change):|task:[0-9]+:x?[0-9]+:pr-open:|((act|merge|range|setup|restart|update|resume|talk|setting)-cancel|(act|restart|merge)-dismiss|restart|update-open)$)/;
 export function controlLook(id) {
   if (typeof id !== "string") return null;
   if (SOLID.test(id)) return "solid";

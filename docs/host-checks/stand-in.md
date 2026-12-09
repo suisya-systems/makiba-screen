@@ -1,7 +1,8 @@
 # The stand-in
 
 To see a part without making makiba reach that state (a fault of the whole
-organization, a waiting secretary, cards, ranges, ready rows), point
+organization, a waiting secretary, cards, ranges, ready rows), press
+**Settings** (then **Other settings** when it is there) and point
 **makiba program** for a moment at a stand-in that prints a recorded
 answer, for example an executable file `/abs/path/stand-in` holding
 

@@ -57,6 +57,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, InputState, Input, ScrollHandle } from "gpui-base";
 import * as gpuiBase from "gpui-base";
+import * as herdr from "herdr";
 import { exec, machines, theme as hostTheme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
 import {
   EXPECTED_INTERFACE,
@@ -137,6 +138,8 @@ import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, r
 import { ACT_START, actAction, actControls, actReduce, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import { readConfirmWords, wordMarks } from "./answer-words.js";
 import { issueLine } from "./issue.js";
+import { SETTINGS_START, SETTINGS_WORDS, createSettingRunner, dropScreen, readSettings, screenToken, settingsBusy, settingsHold, settingsReduce, settingsTakes } from "./settings.js";
+import { SettingsDialog } from "./settings-view.js";
 import { readSummary, summaryAction, summaryId, summaryLabel } from "./summary.js";
 import {
   RANGE_APPROVE_START,
@@ -370,6 +373,22 @@ function cellColor(place, t) {
 
 export default class MakibaScreen extends View {
   init(_props, cx) {
+    // Issue #197: the copy in the Settings dialog's overlay only draws the
+    // dialog of the screen that opened it; it reads and runs nothing itself.
+    const given = typeof herdr.props === "function" ? herdr.props() : null;
+    if (given && typeof given.settings === "string") {
+      this.dialog = new SettingsDialog(this, given, { div, v_flex, h_flex, InputState, theme, machineList, scrollWithBar, closeOverlay: herdr.closeOverlay }, cx);
+      return;
+    }
+    // The settings (settings.js): the last read of them and its words, the
+    // memory, the one runner (run only from settingsRun), the open dialogs,
+    // and whether this copy has closed.
+    this.settingsRead = null;
+    this.settingsWords = null;
+    this.settingsState = SETTINGS_START;
+    this.settingRunner = createSettingRunner({ exec });
+    this.dialogs = [];
+    this.closed = false;
     this.settings = loadSettings(storage());
     this.programInput = InputState.new({ placeholder: "/absolute/path/to/makiba", value: this.settings.program });
     this.prefixInput = InputState.new({ placeholder: '["wsl.exe", "-e"] or empty', value: this.settings.prefixText });
@@ -644,6 +663,103 @@ export default class MakibaScreen extends View {
     this.refresh(cx);
   }
 
+  // This copy goes (Issue #197): the dialog's leaves its screen; a screen's
+  // dialogs close with it.
+  async close() {
+    if (this.dialog) {
+      this.dialog.close();
+      return;
+    }
+    this.closed = true;
+    dropScreen(this);
+    for (const d of this.dialogs ?? []) herdr.closeOverlay(d.overlay);
+  }
+
+  // The Settings button (Issue #197): the dialog opens; nothing is run.
+  openSettings() {
+    if (checking()) return;
+    herdr.openOverlay({ mod: "makiba-screen", kind: "dialog", modal: true, width: 640, height: 0.8, props: { settings: screenToken(this) } });
+  }
+
+  // The open dialogs are views of their own: each is redrawn in a task it owns.
+  dialogsRedraw(cx) {
+    for (const d of this.dialogs) {
+      cx.spawn(
+        async (dcx) => {
+          if (!d.closed) dcx.notify();
+        },
+        { owner: d.view },
+      );
+    }
+  }
+
+  // A press in the dialog, or a check's or run's end, into the settings'
+  // memory (settings.js), then the commands it gives.
+  settingsEvent(event, cx) {
+    if (this.closed) return;
+    const out = settingsReduce(this.settingsState, { ...event, read: this.settingsRead, settings: this.runSettings, held: this.seenHeld() });
+    this.settingsState = out.state;
+    this.settingsRun(out.commands, cx);
+    this.dialogsRedraw(cx);
+    cx.notify();
+  }
+
+  // A dialog closed: its open confirmation goes; a run goes on.
+  settingsLeft() {
+    this.settingsState = settingsReduce(this.settingsState, { type: "cancel" }).state;
+  }
+
+  // The only place the screen changes a setting (Issue #197): commands of
+  // settingsReduce, which gives one only after the person's Send; never
+  // during herdr-app's check.
+  settingsRun(commands, cx) {
+    if (checking()) return;
+    for (const command of commands) {
+      if (command.type === "read") this.readInPlace(cx);
+      else if (command.type === "check") {
+        cx.spawn(async (cx) => {
+          const got = await this.settingRunner.check(command.settings, command.args);
+          this.settingsEvent({ type: "checked", n: command.n, ...got }, cx);
+        });
+      } else if (command.type === "run") {
+        cx.spawn(async (cx) => {
+          const got = await this.settingRunner.run(command.settings, command.args);
+          this.settingsEvent({ type: "done", n: command.n, ...got }, cx);
+        });
+      }
+    }
+  }
+
+  // The end of a read of the model, drawn or not: the settings in it, unless
+  // it is of an older program or began before the last run ended.
+  settingsReadEnd(out, current, cx) {
+    if (current && settingsTakes(this.settingsState)) {
+      this.settingsRead = out.answer.ok ? readSettings(out.answer.model) : null;
+      if (this.settingsRead?.ok) this.settingsWords = this.settingsRead.words;
+      this.settingsState = settingsReduce(this.settingsState, { type: "read", read: this.settingsRead }).state;
+      this.dialogsRedraw(cx);
+    }
+    const ended = settingsReduce(this.settingsState, { type: "read_end" });
+    this.settingsState = ended.state;
+    return ended;
+  }
+
+  // What was read is no longer shown as current: Refresh, or new settings.
+  settingsDropped(cx) {
+    this.settingsRead = null;
+    this.settingsLeft();
+    this.dialogsRedraw(cx);
+  }
+
+  // Typing in the dialog's program or prefix field (Issue #197), as typing
+  // in the screen's own: its inputs hold the text Refresh reads.
+  connectionTyped(which, text, cx) {
+    const input = which === "program" ? this.programInput : this.prefixInput;
+    if (String(input.value() ?? "") === text) return;
+    input.set_value(text);
+    this.keepFields(cx);
+  }
+
   keepFields(cx) {
     this.settings = {
       program: String(this.programInput.value() ?? ""),
@@ -677,6 +793,8 @@ export default class MakibaScreen extends View {
     this.resumeEvent({ type: "settings_changed" }, cx);
     this.talkEvent({ type: "settings_changed" });
     this.seenState = seenReduce(this.seenState, { type: "settings_changed" }).state;
+    this.settingsState = settingsReduce(this.settingsState, { type: "settings_changed" }).state;
+    this.settingsDropped(cx);
     this.unseenAll = [];
     this.sent = null;
     this.discussing = [];
@@ -702,6 +820,7 @@ export default class MakibaScreen extends View {
       return;
     }
     if (this.refresher.running) return;
+    this.settingsDropped(cx);
     const program = String(this.programInput.value() ?? "").trim();
     const prefix = parsePrefix(String(this.prefixInput.value() ?? ""));
     if (!prefix.ok) {
@@ -736,6 +855,7 @@ export default class MakibaScreen extends View {
     this.updateState = updateReduce(this.updateState, { type: "read_start" }).state;
     this.resumeState = resumeReduce(this.resumeState, { type: "read_start" }).state;
     this.seenState = seenReduce(this.seenState, { type: "read_start" }).state;
+    this.settingsState = settingsReduce(this.settingsState, { type: "read_start" }).state;
     cx.spawn(async (cx) => {
       const out = await this.refresher.refresh();
       const updateEnded = updateReduce(this.updateState, { type: "read_end" });
@@ -747,6 +867,8 @@ export default class MakibaScreen extends View {
       const seenEnded = seenReduce(this.seenState, { type: "read_end" });
       this.seenState = seenEnded.state;
       if (revision !== this.revision) this.seenRun(seenEnded.commands, cx);
+      const settingsEnded = this.settingsReadEnd(out, revision === this.revision, cx);
+      if (revision !== this.revision) this.settingsRun(settingsEnded.commands, cx);
       // The read's end is counted even for a read of older settings; the
       // read it releases runs once this one is drawn.
       const ended = restartReduce(this.restartState, { type: "read_end" });
@@ -776,6 +898,7 @@ export default class MakibaScreen extends View {
       this.updateRun(updateEnded.commands, cx);
       this.resumeRun(resumeEnded.commands, cx);
       this.seenRun(seenEnded.commands, cx);
+      this.settingsRun(settingsEnded.commands, cx);
     });
   }
 
@@ -802,7 +925,7 @@ export default class MakibaScreen extends View {
       // The field of #137 holds reads back only while it is drawn: a failed
       // read, another view or a filter hides it, and it comes back with its
       // text. A message out counts in sendsOut.
-      others: [this.rangeState, this.mergeState, this.setupState, this.updateState, this.resumeState, this.seenState, ...(this.talkDrawn ? [this.talkState] : [])],
+      others: [this.rangeState, this.mergeState, this.setupState, this.updateState, this.resumeState, this.seenState, settingsHold(this.settingsState), ...(this.talkDrawn ? [this.talkState] : [])],
     };
   }
 
@@ -829,6 +952,7 @@ export default class MakibaScreen extends View {
     this.updateState = updateReduce(this.updateState, { type: "read_start" }).state;
     this.resumeState = resumeReduce(this.resumeState, { type: "read_start" }).state;
     this.seenState = seenReduce(this.seenState, { type: "read_start" }).state;
+    this.settingsState = settingsReduce(this.settingsState, { type: "read_start" }).state;
     cx.spawn(async (cx) => {
       const out = await this.refresher.refresh();
       // Taken before the read's end is counted: a read owed by an act that
@@ -843,6 +967,8 @@ export default class MakibaScreen extends View {
       const seenEnded = seenReduce(this.seenState, { type: "read_end" });
       this.seenState = seenEnded.state;
       if (revision !== this.revision) this.seenRun(seenEnded.commands, cx);
+      const settingsEnded = this.settingsReadEnd(out, revision === this.revision, cx);
+      if (revision !== this.revision) this.settingsRun(settingsEnded.commands, cx);
       const ended = restartReduce(this.restartState, { type: "read_end" });
       this.restartState = ended.state;
       const actEnded = actReduce(this.actState, { type: "read_end" });
@@ -877,6 +1003,7 @@ export default class MakibaScreen extends View {
       this.updateRun(updateEnded.commands, cx);
       this.resumeRun(resumeEnded.commands, cx);
       this.seenRun(seenEnded.commands, cx);
+      this.settingsRun(settingsEnded.commands, cx);
     });
   }
 
@@ -1077,7 +1204,7 @@ export default class MakibaScreen extends View {
   // holds it back; its confirmation closes theirs.
   updateEvent(event, cx) {
     const otherBusy =
-      this.actState.phase === "running" || rangeApproveBusy(this.rangeState) || mergeApproveBusy(this.mergeState) || setupBusy(this.setupState) || this.restartState.phase === "running" || resumeBusy(this.resumeState);
+      this.actState.phase === "running" || rangeApproveBusy(this.rangeState) || mergeApproveBusy(this.mergeState) || setupBusy(this.setupState) || this.restartState.phase === "running" || resumeBusy(this.resumeState) || settingsBusy(this.settingsState);
     if (event.type === "press" && !otherBusy) {
       this.resumeCancel(cx);
       if (this.actState.phase === "confirming") this.actState = actReduce(this.actState, { type: "cancel" }).state;
@@ -1091,6 +1218,7 @@ export default class MakibaScreen extends View {
     const out = updateReduce(this.updateState, { ...event, otherBusy });
     this.updateState = out.state;
     this.updateRun(out.commands, cx);
+    this.dialogsRedraw(cx);
     cx.notify();
   }
 
@@ -1477,6 +1605,8 @@ export default class MakibaScreen extends View {
     // Issue #183: nor while a resume is checked or run.
     if ((event.type === "press" || event.type === "yes") && resumeBusy(this.resumeState)) return;
     if (event.type === "press") this.resumeCancel(cx);
+    // Issue #197: nor while a setting is checked or sent.
+    if ((event.type === "press" || event.type === "yes") && settingsBusy(this.settingsState)) return;
     this.outcomeCursor(event);
     const out = restartReduce(this.restartState, event);
     const started = out.state.phase === "running" && this.restartState.phase !== "running";
@@ -1490,6 +1620,7 @@ export default class MakibaScreen extends View {
       this.noteKeysBack();
     }
     this.restartRun(out.commands, cx);
+    this.dialogsRedraw(cx);
     cx.notify();
   }
 
@@ -2125,29 +2256,9 @@ export default class MakibaScreen extends View {
     return div().text_color(theme().muted).text_size(12).child(text);
   }
 
+  // The Settings button (Issue #197), where the dialog's three fields stood.
   renderSettings() {
-    return v_flex()
-      .gap(SPACE.rows)
-      .child(this.label("makiba program (absolute path)"))
-      .child(Input.new(this.programInput))
-      .child(this.label("prefix (JSON array, or empty)"))
-      .child(Input.new(this.prefixInput))
-      .child(this.label("machine"))
-      .child(
-        h_flex()
-          .gap(SPACE.rows)
-          .flex_wrap()
-          .children(
-            machineList().map((m, i) =>
-              this.button(
-                `machine-${i}`,
-                `${m.name ?? "this computer"}${m.layout === "unavailable" ? " (unavailable)" : ""}`,
-                (cx) => this.pickMachine(m.name ?? null, cx),
-                (m.name ?? null) === this.settings.on,
-              ),
-            ),
-          ),
-      );
+    return h_flex().child(this.button("side-settings", (this.settingsWords ?? SETTINGS_WORDS).open, () => this.openSettings(), false));
   }
 
   renderBody() {
@@ -2731,7 +2842,7 @@ export default class MakibaScreen extends View {
     const s = this.state;
     if (s.phase !== "ok") return null;
     const otherBusy =
-      this.actState.phase === "running" || rangeApproveBusy(this.rangeState) || mergeApproveBusy(this.mergeState) || setupBusy(this.setupState) || this.restartState.phase === "running" || resumeBusy(this.resumeState);
+      this.actState.phase === "running" || rangeApproveBusy(this.rangeState) || mergeApproveBusy(this.mergeState) || setupBusy(this.setupState) || this.restartState.phase === "running" || resumeBusy(this.resumeState) || settingsBusy(this.settingsState);
     return updateDraw(this.updateState, s.update.offer, otherBusy);
   }
 
@@ -2827,7 +2938,7 @@ export default class MakibaScreen extends View {
     const update = this.updateDrawn();
     if (update !== null && update.kind !== "button") return v_flex().gap(SPACE.rows).child(this.line(hint, t.muted)).child(this.renderUpdateConfirm(update));
     // Issue #112: no Restart while a registration is checked or run.
-    const held = setupBusy(this.setupState) || updateBusy(this.updateState) || resumeBusy(this.resumeState);
+    const held = setupBusy(this.setupState) || updateBusy(this.updateState) || resumeBusy(this.resumeState) || settingsBusy(this.settingsState);
     const controls = (held ? [] : drawn.controls).map((c) => this.control(c.id, c.words, false));
     if (drawn.text === null) {
       const next = update === null || this.restartState.phase !== "idle" ? [] : [this.control(update.control.id, update.control.words, false)];
@@ -4388,6 +4499,7 @@ export default class MakibaScreen extends View {
   }
 
   render(_cx) {
+    if (this.dialog) return this.dialog.render();
     drawing = true;
     drawTheme = null;
     try {

@@ -32,8 +32,9 @@ line that does not work as written.
    `mod.json` and `main.js`.
 7. Step 3 prints no error and `0`.
 8. Step 5: Ctrl+Shift+P (Cmd+Shift+P on macOS), then **makiba screen**,
-   opens the screen in a new tab with **makiba program**, **prefix**, the
-   **machine** buttons (**this computer** among them) and **Refresh**.
+   opens the screen in a new tab with **Refresh** and **Settings**; a press of
+   **Settings** shows **makiba program**, **prefix** and the **machine**
+   buttons (**this computer** among them).
 9. Steps 6 and 7 with makiba's base running: **Refresh** shows "Secretary: …"
    and makiba's counts. Close the screen's tab and open it again: the
    settings are still there.

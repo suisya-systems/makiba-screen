@@ -65,7 +65,7 @@ export function messageText(m) {
 
 // The person's text goes only where no shell reads it: no prefix, or
 // exactly wsl.exe, options that take a value, then -e or --exec.
-function shellFree(prefix) {
+export function shellFree(prefix) {
   const p = prefix ?? [];
   if (!Array.isArray(p)) return false;
   if (p.length === 0) return true;

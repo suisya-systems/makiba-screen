@@ -108,7 +108,7 @@ import { renderOneOff } from "./oneoff-view.js";
 import { FAILURES_PARTS } from "./failures.js";
 import { renderFailures } from "./failures-view.js";
 import { PROJECT_PARTS, readProjects } from "./projects.js";
-import { SEEN_START, UNSEEN_FIRST, allAction, allId, createMarker, readPhase, readUnseen, seenAction, seenButton, seenId, seenReduce } from "./phase.js";
+import { SEEN_START, UNSEEN_FIRST, allAction, allId, createMarker, openAction, openId, openTarget, readPhase, readUnseen, seenAction, seenButton, seenId, seenReduce } from "./phase.js";
 import { span as projectSpan } from "./projects-view.js";
 import { TALK_START, talkAction, talkDraw, talkReduce } from "./talk.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
@@ -1602,8 +1602,9 @@ export default class MakibaScreen extends View {
     const t = theme();
     const failed = this.seenState.failed;
     return s.unseen
-      .filter((u) => s.slug === null || u.project === null || u.project === s.slug)
-      .map((u) => {
+      .map((u, i) => [u, i])
+      .filter(([u]) => s.slug === null || u.project === null || u.project === s.slug)
+      .map(([u, i]) => {
         const button = seenButton(this.seenState, u, this.seenHeld());
         // Rows are folded only where the control that unfolds them can be
         // drawn; without it every row is drawn.
@@ -1611,6 +1612,7 @@ export default class MakibaScreen extends View {
         const all = this.unseenAll.includes(u.project);
         return card(v_flex(), t)
           .gap(SPACE.rows)
+          .children(u.about === null ? [] : [this.line(u.about, t.muted)])
           .child(
             h_flex()
               .gap(SPACE.label)
@@ -1619,19 +1621,46 @@ export default class MakibaScreen extends View {
               .children(u.phaseWords === null ? [] : [this.line(u.phaseWords, t.muted)]),
           )
           .children(u.words === null ? [] : [this.line(u.words, t.foreground)])
-          .children(
-            (folds && !all ? u.rows.slice(0, UNSEEN_FIRST) : u.rows).map((r) =>
-              v_flex()
-                .gap(SPACE.lines)
-                .children(r.title === null ? [] : [this.line(r.title, t.foreground)])
-                .children(r.paths.length === 0 ? [] : [div().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(r.paths.join(" · "))]),
-            ),
-          )
+          .children((folds && !all ? u.rows.slice(0, UNSEEN_FIRST) : u.rows).map((r, k) => this.unseenRow(r, i, k, t)))
           .children(folds ? [h_flex().child(this.control(allId(u.project), u.words, all))] : [])
           .children(u.marks.map((x) => this.line(x, t.blocked)))
           .children(this.footer(button === null ? [] : [this.control(seenId(u.project), button.words, false)]))
           .children(failed !== null && failed.project === u.project ? [this.line(failed.detail, t.blocked)] : []);
       });
+  }
+
+  // One landing of an unseen card (Issues #193, #202): its ref, as a control
+  // that opens its pull request where the model sends a usable address, and
+  // its title; then each file, as a control that opens its diff likewise,
+  // with its reason; then the paths no file names, as before (all of them
+  // for an older makiba, which sends no files).
+  unseenRow(r, i, k, t) {
+    const code = (text) => div().min_w(0).font_family(MONO).text_size(13).text_color(t.detail).child(text);
+    const named = new Set(r.files.map((f) => f.path));
+    const rest = r.paths.filter((p) => !named.has(p));
+    return v_flex()
+      .gap(SPACE.lines)
+      .children(
+        r.title === null && r.prTitle === null
+          ? []
+          : [
+              h_flex()
+                .gap(SPACE.label)
+                .flex_wrap()
+                .children(r.title === null ? [] : [r.url === null ? this.line(r.title, t.foreground) : this.control(openId(i, k, null, r.url), r.title, false)])
+                .children(r.prTitle === null ? [] : [this.line(r.prTitle, t.foreground)]),
+            ],
+      )
+      .children(
+        r.files.map((f, j) =>
+          h_flex()
+            .gap(SPACE.label)
+            .flex_wrap()
+            .child(f.url === null ? code(f.path) : this.control(openId(i, k, j, f.url), f.path, false))
+            .children(f.why === null ? [] : [this.line(f.why, t.muted)]),
+        ),
+      )
+      .children(rest.length === 0 ? [] : [code(rest.join(" · "))]);
   }
 
   // A press of a restart control (Issue #75, restart.js): the event into
@@ -1807,6 +1836,16 @@ export default class MakibaScreen extends View {
     // Mark seen (Issue #193).
     if (seenAction(id) !== null) {
       this.pressSeen(seenAction(id), cx);
+      return;
+    }
+    // A landing's pull request or a file's diff on an unseen card (Issue
+    // #202): the address the shown model holds at the pressed place, only
+    // while it is still the one drawn, opened by gpui-kit's open_url; nothing
+    // is sent and no verb is run.
+    const unseenOpen = openAction(id);
+    if (unseenOpen !== null) {
+      const url = openTarget(unseenOpen, this.state.phase === "ok" ? this.state.unseen : null);
+      if (url !== null) cx.open_url(url);
       return;
     }
     // Open on GitHub on a pull request row (Issue #109) or on a range's open
@@ -2215,7 +2254,8 @@ export default class MakibaScreen extends View {
     // A range's line drawn as a control (#57, "pick:") may wrap; every other
     // control keeps its label's width (#58 host check).
     // A sidebar entry (#63) wraps too, in the sidebar's narrow column.
-    const wrap = id.startsWith("pick:") || id.startsWith("side-");
+    // An unseen card's ref or file (#202) wraps too, so a long one stays in the card.
+    const wrap = id.startsWith("pick:") || id.startsWith("side-") || id.startsWith("unseen-pr:") || id.startsWith("unseen-file:");
     // Issue #126: a card's actions are outlined, its one primary act solid
     // (look.js controlLook); an answer card's is its recommended answer
     // (Issue #99, acts.js answerCardLook), but while the card's "Discuss it

@@ -278,6 +278,9 @@ function machineList() {
   return [{ name: null, layout: "ready" }, ...list];
 }
 
+// How often the screen looks for what its open Settings dialog asks (#197), in ms.
+const DIALOG_LOOK_MS = 50;
+
 // Issue #65: herdr-app ships Geist Mono (AGENTS.md, fonts).
 const MONO = "Geist Mono";
 // A monospace line drawn character by character (Issue #136): the least width of a
@@ -693,21 +696,25 @@ export default class MakibaScreen extends View {
     this.dialogWaker.wake();
   }
 
-  // The screen's one task that does what its dialogs ask, from the first
-  // open on. The dialog's press wakes it; after the sleep it runs on the
-  // app's executor, no longer inside that press, so what it spawns is the
-  // screen's and outlives the dialog. (The stand-in of an older test has no
-  // sleep.)
+  // The screen's one task that does what its dialogs ask, from the press of
+  // Settings until the dialog has gone. It looks every DIALOG_LOOK_MS and is
+  // never woken by the dialog: what starts in a task while another view's
+  // call runs it is that view's, and ends with it, so a run would be lost
+  // with the dialog. (The stand-in of the test of #197 has no sleep: there
+  // the dialog wakes it.)
   dialogLoop(cx) {
+    this.dialogSeen = false;
     if (this.dialogLooping) return;
     this.dialogLooping = true;
     cx.spawn(async (cx) => {
       try {
         for (;;) {
-          await this.dialogWaker.wait();
-          if (typeof cx.sleep === "function") await cx.sleep(0);
+          if (typeof cx.sleep === "function") await cx.sleep(DIALOG_LOOK_MS);
+          else await this.dialogWaker.wait();
           if (this.closed) return;
+          if (this.dialogs.length > 0) this.dialogSeen = true;
           for (const f of this.dialogAsks.splice(0)) f(cx);
+          if (this.dialogSeen && this.dialogs.length === 0) return;
         }
       } finally {
         // An ask that threw ends the task; the next open starts it again.

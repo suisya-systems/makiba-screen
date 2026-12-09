@@ -111,6 +111,16 @@ for that project (the makiba program through the same prefix and machine,
 then those words), never retried and not while a restart or an update runs;
 when it ends, the screen reads `makiba screen model` once, and a failure
 shows makiba's first error line in the card.
+In the Settings dialog (Issue #197), only the person's press of its "Set"
+changes a setting of makiba, once, never retried and not while a restart or
+an update runs: a choice runs `makiba config set <key> <value> [--project
+<slug>]`, only when the model's line is exactly that; a typed value runs
+first the read-only `makiba screen confirm --control <C> --typed <text>`,
+then, only when its line is exactly `config set` of that key, text and
+project, those words (the text as one argument, and only with an empty
+prefix or one that is `wsl.exe` up to `-e`). A setting that loosens what is
+asked of the person says so above "Set". When it ends, the screen reads
+`makiba screen model` once.
 It runs no other
 makiba verb that changes state, never sends, restarts, updates, answers or approves anything
 without a press (not on Refresh, the timer, focus or another key), never
@@ -164,6 +174,13 @@ types keys.
     ten rows and one button that draws the rest and folds them again (Issue
     #186, `reveal.js`): herdr-app interrupts a re-render that runs too long.
     That press sends nothing.
+  - `settings.js` — the settings a person may change (Issue #197): what
+    `model.settings` offers, the argument vectors of `makiba config set` and
+    `makiba screen confirm`, and the state of a change, which the screen
+    keeps. Plain JavaScript tested under node.
+  - `settings-view.js` — the Settings dialog, a second copy of the mod in a
+    herdr-app overlay: it draws that state and the screen's own program,
+    prefix and machine.
   - `send.js` — sending on a press: the message re-checked against the four
     templates (two of them with the person's own text, Issue #137), the
     argument vector of `makiba send secretary`, one run per
@@ -428,12 +445,11 @@ Then:
    `makiba screen` and choose the entry **makiba screen**. You should see
    the screen open in a new tab of its own, across the tab's whole width
    (wide enough for its three columns on a window of about 1440 px or
-   more), with the fields **makiba program**, **prefix** and **machine** and a
-   **Refresh** button.
+   more), with a **Refresh** and a **Settings** button.
 
-6. Tell the screen where makiba is: type the full path of the `makiba`
-   program (from `command -v makiba` above) into the **makiba program**
-   field.
+6. Tell the screen where makiba is: press **Settings** and type the full
+   path of the `makiba` program (from `command -v makiba` above) into the
+   **makiba program** field.
 
 7. Choose where the screen runs `makiba`: in the **machine** list, pick
    your own environment, the one where you run `makiba` yourself (here
@@ -443,7 +459,7 @@ Then:
    no valid key"). The conversation panel still finds the secretary in the
    makiba session (step 4), whatever machine is picked here.
 
-8. Check that it works: press **Refresh**. You should see "Loading…", then
+8. Check that it works: close the dialog and press **Refresh**. You should see "Loading…", then
    the line "Secretary: …" and makiba's counts, not "Could not read makiba
    screen model". The screen remembers these settings the next time it
    opens.
@@ -532,14 +548,13 @@ Then:
 5. Open the screen in herdr-app: press **Ctrl+Shift+P** (**Cmd+Shift+P** on
    macOS) to open the command palette, type `makiba screen` and choose the
    entry **makiba screen**. You should see the screen open in a new tab of
-   its own, with the fields **makiba program** and **prefix**, the
-   **machine** buttons and a **Refresh** button.
+   its own, with a **Refresh** and a **Settings** button.
 
-6. Tell the screen where makiba is: type the full path from step 4 into the
-   **makiba program** field (a bare `makiba` may not be found), leave the
+6. Tell the screen where makiba is: press **Settings**, type the full path
+   from step 4 into the **makiba program** field (a bare `makiba` may not be found), leave the
    **prefix** field empty, and for **machine** pick **this computer**.
 
-7. Press **Refresh**. You should see "Loading…", then the line
+7. Close the dialog and press **Refresh**. You should see "Loading…", then the line
    "Secretary: …" and makiba's counts, not "Could not read makiba screen
    model". The screen remembers these settings the next time it opens.
 

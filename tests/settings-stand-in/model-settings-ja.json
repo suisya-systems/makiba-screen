@@ -1,0 +1,227 @@
+{
+ "interface": 2,
+ "model": {
+  "settings": {
+   "groups": [
+    {
+     "main": [
+      {
+       "choices": null,
+       "confirm": null,
+       "confirm_words": null,
+       "does": "makiba が同時に動かすワーカーの上限です（トリアージ枠のワーカーは別に数えます）。",
+       "hint_words": "ここではまだ変更できません。",
+       "key": "max_concurrent_workers",
+       "kind": "number",
+       "loosens": false,
+       "name": "同時に動くワーカーの数",
+       "set": false,
+       "value": 4,
+       "value_words": "4"
+      },
+      {
+       "choices": [
+        {
+         "confirm_words": null,
+         "line": "makiba config set conversation_language en",
+         "loosens": false,
+         "now": false,
+         "number": 1,
+         "value": "en",
+         "words": "英語"
+        },
+        {
+         "confirm_words": null,
+         "line": "makiba config set conversation_language ja",
+         "loosens": false,
+         "now": true,
+         "number": 2,
+         "value": "ja",
+         "words": "日本語"
+        }
+       ],
+       "confirm": null,
+       "confirm_words": null,
+       "does": "窓口はこの言語であなたに返事をします。",
+       "hint_words": null,
+       "key": "conversation_language",
+       "kind": "choice",
+       "loosens": false,
+       "name": "makiba があなたと話す言語",
+       "set": true,
+       "value": "ja",
+       "value_words": "日本語"
+      },
+      {
+       "choices": null,
+       "confirm": {
+        "act": "setting",
+        "key": "notify_command",
+        "project": null
+       },
+       "confirm_words": null,
+       "does": "あなたの答えを待つものがあるとき、makiba がこのプログラムを実行します。",
+       "hint_words": "プログラムの絶対パスを入力します。空にするとオフになります。",
+       "key": "notify_command",
+       "kind": "path",
+       "loosens": false,
+       "name": "通知",
+       "set": true,
+       "value": "/home/you/bin/notify",
+       "value_words": "/home/you/bin/notify"
+      }
+     ],
+     "project": null,
+     "rest": [
+      {
+       "choices": null,
+       "confirm": {
+        "act": "setting",
+        "key": "allowed_repo_owners",
+        "project": null
+       },
+       "confirm_words": "追加した所有者のリポジトリは、あなたの操作なしに窓口が登録できるようになります。",
+       "does": "この所有者のリポジトリは、窓口が自分で登録できます。",
+       "hint_words": "カンマ区切りで入力します。空にすると、なしになります。",
+       "key": "allowed_repo_owners",
+       "kind": "list",
+       "loosens": true,
+       "name": "窓口がリポジトリを追加してよい GitHub の所有者",
+       "set": true,
+       "value": "example-org,example-user",
+       "value_words": "example-org,example-user"
+      }
+     ]
+    },
+    {
+     "main": [
+      {
+       "choices": [
+        {
+         "confirm_words": null,
+         "line": "makiba config set artifact_language en --project example",
+         "loosens": false,
+         "now": true,
+         "number": 1,
+         "value": "en",
+         "words": "英語"
+        },
+        {
+         "confirm_words": null,
+         "line": "makiba config set artifact_language ja --project example",
+         "loosens": false,
+         "now": false,
+         "number": 2,
+         "value": "ja",
+         "words": "日本語"
+        }
+       ],
+       "confirm": null,
+       "confirm_words": null,
+       "does": "このプロジェクトのプルリクエスト、Issue、コミットメッセージをこの言語で書きます。",
+       "hint_words": null,
+       "key": "artifact_language",
+       "kind": "choice",
+       "loosens": false,
+       "name": "プルリクエストと Issue の言語",
+       "set": false,
+       "value": "en",
+       "value_words": "英語"
+      },
+      {
+       "choices": [
+        {
+         "confirm_words": null,
+         "line": "makiba config set asking every --project example",
+         "loosens": false,
+         "now": false,
+         "number": 1,
+         "value": "every",
+         "words": "すべての変更で確認する。あなたが「はい」と答えるまで、何もマージしません。"
+        },
+        {
+         "confirm_words": "CI と makiba の確認を通った変更は、あなたに確認せずにマージできるようになります。",
+         "line": "makiba config set asking flagged --project example",
+         "loosens": true,
+         "now": true,
+         "number": 2,
+         "value": "flagged",
+         "words": "必要なときだけ確認する（おすすめ）。CI と makiba の確認を通った変更は自動でマージします。それ以外はあなたに確認し、一部は GitHub であなたがマージします。"
+        },
+        {
+         "confirm_words": "CI と makiba の確認を通った変更は、あなたに確認せずにマージできるようになります。普段のテストの変更も、より多くが確認なしになります。",
+         "line": "makiba config set asking fewest --project example",
+         "loosens": true,
+         "now": false,
+         "number": 3,
+         "value": "fewest",
+         "words": "確認をできるだけ減らす。2 に加えて、普段のテストの変更をより多く自動でマージし、後で見られるよう一覧に残します。"
+        }
+       ],
+       "confirm": null,
+       "confirm_words": null,
+       "does": "どの変更であなたの「はい」を待つかを決めます。",
+       "hint_words": null,
+       "key": "asking",
+       "kind": "choice",
+       "loosens": false,
+       "name": "確認を求める頻度",
+       "set": false,
+       "value": "flagged",
+       "value_words": "必要なときだけ確認する（おすすめ）。CI と makiba の確認を通った変更は自動でマージします。それ以外はあなたに確認し、一部は GitHub であなたがマージします。"
+      }
+     ],
+     "project": "example",
+     "rest": [
+      {
+       "choices": null,
+       "confirm": {
+        "act": "setting",
+        "key": "network_hosts",
+        "project": "example"
+       },
+       "confirm_words": "追加したサイトには、ワーカーがあなたに確認せずに接続できるようになります。",
+       "does": "このプロジェクトのワーカーは、次に起動したときからこのサイトに接続できます。",
+       "hint_words": "カンマ区切りで入力します。空にすると、なしになります。",
+       "key": "network_hosts",
+       "kind": "list",
+       "loosens": true,
+       "name": "ワーカーが接続できるサイト",
+       "set": true,
+       "value": "registry.npmjs.org,fonts.example.com",
+       "value_words": "registry.npmjs.org,fonts.example.com"
+      },
+      {
+       "choices": null,
+       "confirm": {
+        "act": "setting",
+        "key": "required_checks",
+        "project": "example"
+       },
+       "confirm_words": "一覧から外したチェックが GitHub で必須でなくても、makiba はマージを止めなくなります。",
+       "does": "これらのチェックが GitHub で必須でないと分かっている間、makiba は既定のブランチに何もマージしません。",
+       "hint_words": "カンマ区切りで入力します。",
+       "key": "required_checks",
+       "kind": "list",
+       "loosens": true,
+       "name": "GitHub で必須にするチェック",
+       "set": false,
+       "value": null,
+       "value_words": "未設定"
+      }
+     ]
+    }
+   ],
+   "words": {
+    "cancel": "キャンセル",
+    "change": "変更",
+    "close": "閉じる",
+    "main": "よく変える設定",
+    "open": "設定",
+    "organization": "すべてのプロジェクト共通",
+    "rest": "その他の設定",
+    "send": "設定する"
+   }
+  }
+ }
+}

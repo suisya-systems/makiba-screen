@@ -64,7 +64,7 @@ EOF
     open again: the list opens showing that entry.
 12. Make the window narrower than 1024 px (the real `makiba` or the
     stand-in): the same control stands in a card of its own under the
-    program, prefix and machine fields, and no list of projects is left near
+    Settings button's, and no list of projects is left near
     the bottom. Open it: the list lies over what is below, inside the window.
 13. In the one column choose a project: its name and repository stand under
     the control; the failures, the ranges, the ready part, the one-off tasks

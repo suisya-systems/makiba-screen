@@ -15,8 +15,8 @@ view, the read of a task you press: history.md).
    requests as buttons, each with its count, and under Issues to start its
    two lines as buttons that open their lists, issue-lists.md), then "Task
    history" as a
-   button with no count (its view is in history.md), then the program,
-   prefix and machine fields. The range that the
+   button with no count (its view is in history.md), then the
+   **Settings** button (settings.md). The range that the
    middle column shows as selected has its button highlighted; no other
    entry is.
 2. Press another range's entry: the middle column shows that range as the
@@ -37,7 +37,7 @@ view, the read of a task you press: history.md).
 5. Press any range's entry: the middle column shows the range part again,
    as in check 1, with that range selected.
 6. With a view selected, press Refresh: the same view stays selected after
-   the read. Then change the program field: the screen asks for a Refresh;
+   the read. Then change the program field in **Settings**: the screen asks for a Refresh;
    after it, the middle column shows the range part again.
 7. At about 1100 px (two columns): the selection works as in checks 2 to
    5; with the range selected the failures band and the ready part stand

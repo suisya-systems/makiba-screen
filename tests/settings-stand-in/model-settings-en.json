@@ -1,0 +1,227 @@
+{
+ "interface": 2,
+ "model": {
+  "settings": {
+   "groups": [
+    {
+     "main": [
+      {
+       "choices": null,
+       "confirm": null,
+       "confirm_words": null,
+       "does": "makiba runs up to this many workers at the same time, and one more for each triage lane.",
+       "hint_words": "It cannot be changed here yet.",
+       "key": "max_concurrent_workers",
+       "kind": "number",
+       "loosens": false,
+       "name": "Workers at once",
+       "set": false,
+       "value": 4,
+       "value_words": "4"
+      },
+      {
+       "choices": [
+        {
+         "confirm_words": null,
+         "line": "makiba config set conversation_language en",
+         "loosens": false,
+         "now": false,
+         "number": 1,
+         "value": "en",
+         "words": "English"
+        },
+        {
+         "confirm_words": null,
+         "line": "makiba config set conversation_language ja",
+         "loosens": false,
+         "now": true,
+         "number": 2,
+         "value": "ja",
+         "words": "Japanese"
+        }
+       ],
+       "confirm": null,
+       "confirm_words": null,
+       "does": "The secretary writes to you in this language.",
+       "hint_words": null,
+       "key": "conversation_language",
+       "kind": "choice",
+       "loosens": false,
+       "name": "The language makiba talks to you in",
+       "set": true,
+       "value": "ja",
+       "value_words": "Japanese"
+      },
+      {
+       "choices": null,
+       "confirm": {
+        "act": "setting",
+        "key": "notify_command",
+        "project": null
+       },
+       "confirm_words": null,
+       "does": "makiba runs this program when something waits for your answer.",
+       "hint_words": "The full path of a program. Leave it empty to turn this off.",
+       "key": "notify_command",
+       "kind": "path",
+       "loosens": false,
+       "name": "Notification",
+       "set": true,
+       "value": "/home/you/bin/notify",
+       "value_words": "/home/you/bin/notify"
+      }
+     ],
+     "project": null,
+     "rest": [
+      {
+       "choices": null,
+       "confirm": {
+        "act": "setting",
+        "key": "allowed_repo_owners",
+        "project": null
+       },
+       "confirm_words": "The secretary can then register repositories of an owner you add without a command from you.",
+       "does": "The secretary may register a repository of these owners itself.",
+       "hint_words": "Separate them with commas. Leave it empty for none.",
+       "key": "allowed_repo_owners",
+       "kind": "list",
+       "loosens": true,
+       "name": "GitHub owners the secretary may add repositories from",
+       "set": true,
+       "value": "example-org,example-user",
+       "value_words": "example-org,example-user"
+      }
+     ]
+    },
+    {
+     "main": [
+      {
+       "choices": [
+        {
+         "confirm_words": null,
+         "line": "makiba config set artifact_language en --project example",
+         "loosens": false,
+         "now": true,
+         "number": 1,
+         "value": "en",
+         "words": "English"
+        },
+        {
+         "confirm_words": null,
+         "line": "makiba config set artifact_language ja --project example",
+         "loosens": false,
+         "now": false,
+         "number": 2,
+         "value": "ja",
+         "words": "Japanese"
+        }
+       ],
+       "confirm": null,
+       "confirm_words": null,
+       "does": "makiba writes this project's pull requests, Issues and commit messages in this language.",
+       "hint_words": null,
+       "key": "artifact_language",
+       "kind": "choice",
+       "loosens": false,
+       "name": "The language of pull requests and Issues",
+       "set": false,
+       "value": "en",
+       "value_words": "English"
+      },
+      {
+       "choices": [
+        {
+         "confirm_words": null,
+         "line": "makiba config set asking every --project example",
+         "loosens": false,
+         "now": false,
+         "number": 1,
+         "value": "every",
+         "words": "About every change. Nothing lands until you say yes."
+        },
+        {
+         "confirm_words": "Changes that pass CI and makiba's checks can then land without asking you.",
+         "line": "makiba config set asking flagged --project example",
+         "loosens": true,
+         "now": true,
+         "number": 2,
+         "value": "flagged",
+         "words": "Only when makiba needs you (recommended). A change that passes CI and makiba's checks lands by itself. You are asked about the rest, and some of it you merge on GitHub."
+        },
+        {
+         "confirm_words": "Changes that pass CI and makiba's checks can then land without asking you, and so can more changes to everyday tests.",
+         "line": "makiba config set asking fewest --project example",
+         "loosens": true,
+         "now": false,
+         "number": 3,
+         "value": "fewest",
+         "words": "As little as possible. As 2, and more changes to everyday tests land by themselves; makiba lists them for you to look at later."
+        }
+       ],
+       "confirm": null,
+       "confirm_words": null,
+       "does": "It decides which changes wait for your yes.",
+       "hint_words": null,
+       "key": "asking",
+       "kind": "choice",
+       "loosens": false,
+       "name": "How much you are asked",
+       "set": false,
+       "value": "flagged",
+       "value_words": "Only when makiba needs you (recommended). A change that passes CI and makiba's checks lands by itself. You are asked about the rest, and some of it you merge on GitHub."
+      }
+     ],
+     "project": "example",
+     "rest": [
+      {
+       "choices": null,
+       "confirm": {
+        "act": "setting",
+        "key": "network_hosts",
+        "project": "example"
+       },
+       "confirm_words": "Workers can then reach the sites you add without asking you.",
+       "does": "This project's workers may reach these sites, from the next time each one starts.",
+       "hint_words": "Separate them with commas. Leave it empty for none.",
+       "key": "network_hosts",
+       "kind": "list",
+       "loosens": true,
+       "name": "Sites the workers may reach",
+       "set": true,
+       "value": "registry.npmjs.org,fonts.example.com",
+       "value_words": "registry.npmjs.org,fonts.example.com"
+      },
+      {
+       "choices": null,
+       "confirm": {
+        "act": "setting",
+        "key": "required_checks",
+        "project": "example"
+       },
+       "confirm_words": "makiba no longer stops merging because GitHub does not require a check you take off this list.",
+       "does": "makiba does not merge anything into the default branch that GitHub was last seen not to guard with these checks.",
+       "hint_words": "Separate them with commas.",
+       "key": "required_checks",
+       "kind": "list",
+       "loosens": true,
+       "name": "Checks GitHub must require",
+       "set": false,
+       "value": null,
+       "value_words": "Not set"
+      }
+     ]
+    }
+   ],
+   "words": {
+    "cancel": "Cancel",
+    "change": "Change",
+    "close": "Close",
+    "main": "Settings you may want to change",
+    "open": "Settings",
+    "organization": "All projects",
+    "rest": "Other settings",
+    "send": "Set"
+   }
+  }
+ }
+}

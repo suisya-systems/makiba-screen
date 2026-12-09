@@ -1,0 +1,114 @@
+[
+ {
+  "argv": [
+   "makiba",
+   "screen",
+   "confirm",
+   "--control",
+   "{\"key\": \"allowed_repo_owners\", \"confirm\": {\"act\": \"setting\", \"key\": \"allowed_repo_owners\", \"project\": null}}",
+   "--typed",
+   "example-org,example-user"
+  ],
+  "exit": 0,
+  "stdout": "{\"interface\":2,\"line\":\"makiba config set allowed_repo_owners 'example-org,example-user'\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "makiba",
+   "screen",
+   "confirm",
+   "--control",
+   "{\"key\": \"notify_command\", \"confirm\": {\"act\": \"setting\", \"key\": \"notify_command\", \"project\": null}}",
+   "--typed",
+   "/home/you/bin/notify"
+  ],
+  "exit": 0,
+  "stdout": "{\"interface\":2,\"line\":\"makiba config set notify_command '/home/you/bin/notify'\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "makiba",
+   "screen",
+   "confirm",
+   "--control",
+   "{\"key\": \"notify_command\", \"confirm\": {\"act\": \"setting\", \"key\": \"notify_command\", \"project\": null}}",
+   "--typed",
+   ""
+  ],
+  "exit": 0,
+  "stdout": "{\"interface\":2,\"line\":\"makiba config set notify_command ''\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "makiba",
+   "screen",
+   "confirm",
+   "--control",
+   "{\"key\": \"notify_command\", \"confirm\": {\"act\": \"setting\", \"key\": \"notify_command\", \"project\": null}}",
+   "--typed",
+   "/home/you/my \"own\" notify"
+  ],
+  "exit": 0,
+  "stdout": "{\"interface\":2,\"line\":\"makiba config set notify_command '/home/you/my \\\"own\\\" notify'\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "makiba",
+   "screen",
+   "confirm",
+   "--control",
+   "{\"key\": \"notify_command\", \"confirm\": {\"act\": \"setting\", \"key\": \"notify_command\", \"project\": null}}",
+   "--typed",
+   "/home/you/it's"
+  ],
+  "exit": 0,
+  "stdout": "{\"interface\":2,\"line\":\"makiba config set notify_command '/home/you/it'\\\\''s'\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "makiba",
+   "screen",
+   "confirm",
+   "--control",
+   "{\"key\": \"network_hosts\", \"confirm\": {\"act\": \"setting\", \"key\": \"network_hosts\", \"project\": \"example\"}}",
+   "--typed",
+   "a.example.com,b.example.com"
+  ],
+  "exit": 0,
+  "stdout": "{\"interface\":2,\"line\":\"makiba config set network_hosts 'a.example.com,b.example.com' --project example\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "makiba",
+   "screen",
+   "confirm",
+   "--control",
+   "{\"key\": \"network_hosts\", \"confirm\": {\"act\": \"setting\", \"key\": \"network_hosts\", \"project\": \"example\"}}",
+   "--typed",
+   ""
+  ],
+  "exit": 0,
+  "stdout": "{\"interface\":2,\"line\":\"makiba config set network_hosts '' --project example\"}\n",
+  "stderr": ""
+ },
+ {
+  "argv": [
+   "makiba",
+   "screen",
+   "confirm",
+   "--control",
+   "{\"key\": \"max_concurrent_workers\", \"confirm\": {\"act\": \"setting\", \"key\": \"max_concurrent_workers\", \"project\": null}}",
+   "--typed",
+   "6"
+  ],
+  "exit": 0,
+  "stdout": "{\"interface\":2,\"line\":null}\n",
+  "stderr": ""
+ }
+]

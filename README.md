@@ -56,6 +56,16 @@ Before you start, in WSL: note the full path of `makiba`
 `irm https://releases.herdr.dev/app/install.ps1 | iex` installs herdr-app.
 Open **Herdr** from the Start menu once, then open a new PowerShell window.
 
+**With the script.** In the WSL terminal, from the top of this repository,
+`sh install.sh` does steps 1 to 4: it finds your Windows user's herdr-app
+folder, copies the mod, runs the check, registers the machine and prints the
+full path of `makiba`; then go on at step 5. Where it cannot call
+`herdr-app.exe` or `hc.exe` from WSL, it prints the command to run in
+PowerShell instead. The script is **untried** on a real host, and so is
+calling those Windows programs from WSL. If it finds no folder, or more than
+one, give yours: `sh install.sh --app-home "/mnt/c/Users/<user>/.config/herdr-app"`.
+The same steps by hand:
+
 1. In the WSL terminal, find your Windows user name with `ls /mnt/c/Users`,
    put it in place of `<user>`, and look into herdr-app's folder. You should
    see `AGENTS.md`, `keys.json` and `mods` (if there is no such folder, the
@@ -108,8 +118,9 @@ Open **Herdr** from the Start menu once, then open a new PowerShell window.
    makiba's counts and the **Secretary** card, not "Could not read makiba
    screen model". The settings are remembered.
 
-To update: `git pull`, then step 2 again (set `APP_HOME` as in step 1 in a new
-terminal) and step 3. herdr-app reloads the mod; press **Refresh**.
+To update: `git pull`, then `sh install.sh` again, or by hand step 2 again
+(set `APP_HOME` as in step 1 in a new terminal) and step 3. herdr-app reloads
+the mod; press **Refresh**.
 
 ## Use
 

@@ -79,9 +79,14 @@ once the range is no longer drawn), and in the foot.
 
 On a pending merge card whose model `approve` control and fields are
 readable (Issue #103), an "Approve exactly this" control opens a
-confirmation in the card (the pull request, the full head, the method, the
-gate's verdict and reason, every warning, the approval text to sign, a field
-for the id); only the person's press of its "Send approval" runs, through
+confirmation in the card (the pull request, the head, the method, the
+gate's verdict, its reason, the warnings, the approval text to sign, a field
+for the id). Where the model sends the entry's `card` in plain words (Issue
+#123), the confirmation shows the card's first line, the first 12 characters
+of the head and the card's gate line for the verdict, and the warnings and
+the gate's reason are two folds that a press opens; without `card` it shows
+the full head, and the verdict, the reason and every warning in full. Only
+the person's press of its "Send approval" runs, through
 the same prefix and machine with the settings copied at the press, first the
 read-only `makiba screen confirm --control <C> --typed <text>` (C built by
 the screen from the entry's id), then, only when its line is exactly

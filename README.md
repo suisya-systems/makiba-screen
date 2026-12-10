@@ -51,7 +51,8 @@ herdr-core) and a copy of this repository.
 Before you start, in WSL: note the full path of `makiba`
 (`command -v makiba`; herdr-app does not use your login `PATH`), and run
 `git clone https://github.com/suisya-systems/makiba-screen` then
-`cd makiba-screen`. In Windows PowerShell (x64 Windows 10 1803 or newer):
+`cd makiba-screen`. In Windows PowerShell
+(x64 Windows 10 1803 or newer, with `curl` and `tar`):
 `irm https://releases.herdr.dev/app/install.ps1 | iex` installs herdr-app.
 Open **Herdr** from the Start menu once, then open a new PowerShell window.
 
@@ -98,7 +99,7 @@ Open **Herdr** from the Start menu once, then open a new PowerShell window.
    **makiba screen**. It opens in a tab of its own, with **Refresh** and
    **Settings** buttons; three columns need a window about 1440 px wide.
 6. Press **Settings** and type the full path of `makiba` into **makiba
-   program**.
+   program** (under **Other settings** when the dialog shows that).
 7. In the **machine** list pick your own environment (**wsl**) and leave
    **prefix** empty. Do not pick **makiba**: a `makiba` run there is inside the
    base's enclosure, cannot read your key, and makiba refuses every send
@@ -115,7 +116,8 @@ terminal) and step 3. herdr-app reloads the mod; press **Refresh**.
 Open the screen from the command palette. Press a button with a click, or
 move with the keys and press Enter or Space. An approval, an answer, a restart
 or an update asks once more before it runs. If the screen says it cannot read
-makiba, check **makiba program** and **machine** in **Settings**, then press
+makiba, check **makiba program** and **machine** in **Settings** (under **Other
+settings** when the dialog shows that), then press
 **Refresh**.
 
 ## Host checks

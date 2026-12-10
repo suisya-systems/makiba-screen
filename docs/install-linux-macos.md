@@ -86,7 +86,8 @@ Then:
    entry **makiba screen**. You should see the screen open in a new tab of
    its own, with a **Refresh** and a **Settings** button.
 
-6. Tell the screen where makiba is: press **Settings**, type the full path
+6. Tell the screen where makiba is: press **Settings** (then **Other
+   settings** when the dialog shows that), type the full path
    from step 4 into the **makiba program** field (a bare `makiba` may not be found), leave the
    **prefix** field empty, and for **machine** pick **this computer**.
 

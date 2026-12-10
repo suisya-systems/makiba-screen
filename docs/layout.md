@@ -133,7 +133,8 @@
     tested under node.
   - `merges.js` — the pending merges (`model.merges`, Issue #97): each
     open merge entry read into a card drawn after the answer cards (the
-    model's row, OWNER/NAME#N · method, the gate's reason, each warning,
+    model's row, OWNER/NAME#N · method, the gate's reason and each warning,
+    folded where the model sends the card's plain words,
     and the model's "Approve exactly this", a control where the entry
     offers the approval, else a label that presses nothing), with a visible
     mark for each field that cannot be read, plain JavaScript tested under

@@ -179,7 +179,10 @@ test("the line: Open when closed, Quarter/Half/Whole/Close when open, the in-ter
   const found = findTerminal(TERMINALS, "secretary", null);
   const closed = panelLine({ conversation, terminal: found, state: PANEL_CLOSED, available: true });
   assert.equal(closed.kind, "closed");
-  assert.deepEqual(closed.controls, [{ id: "open", label: "conv.open", selected: false }]);
+  assert.deepEqual(closed.controls, [
+    { id: "open", label: "conv.open", selected: false },
+    { id: "open_beside", label: "Open beside", selected: false },
+  ]);
   const open = panelLine({ conversation, terminal: found, state: WHOLE, available: true });
   assert.equal(open.kind, "open");
   assert.deepEqual(open.controls, [

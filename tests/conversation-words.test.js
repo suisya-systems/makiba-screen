@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 
 register("./render-stand-in/loader.mjs", import.meta.url);
 const host = await import("./render-stand-in/host.mjs");
-const { panelLine, readConversation } = await import("../makiba-screen/conversation.js");
+const { panelLine, readConversation, BESIDE_WORDS } = await import("../makiba-screen/conversation.js");
 const { default: MakibaScreen } = await import("../makiba-screen/main.js");
 
 const IDS = ["quarter", "half", "whole", "close"];
@@ -84,13 +84,13 @@ for (const lang of ["en", "ja"]) {
     });
   }
 
-  test(`${lang}: the closed panel's one button reads the recorded ${OPEN[lang]}`, () => {
+  test(`${lang}: the closed panel's buttons read the recorded ${OPEN[lang]}, then the screen's ${BESIDE_WORDS[lang]}`, () => {
     const line = panelLine({
       conversation: readConversation(answer(lang).model),
       terminal: { ok: true, found: true, address: "makiba/t1h9" },
       state: { size: "closed", made: false },
       available: true,
     });
-    assert.deepEqual(line.controls.map((c) => c.label), [OPEN[lang]]);
+    assert.deepEqual(line.controls.map((c) => c.label), [OPEN[lang], BESIDE_WORDS[lang]]);
   });
 }

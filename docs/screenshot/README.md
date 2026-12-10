@@ -7,7 +7,9 @@ real project, task, path or window title is published. Two files make it:
   `reference/makiba/model-en.json`, with made-up English names (owner
   `example-org`; projects `loom`, `kite`, `harbor`): two answer cards, a
   range waiting for approval, a range in work with its tasks, an ended
-  range, pull requests and Issues ready to start;
+  range, pull requests and Issues ready to start, and the English words of
+  the **Settings** button and dialog (without them the screen would keep the
+  words it last read from the real `makiba`, in that `makiba`'s language);
 - `stand-in`: a stand-in for `makiba` that prints that file
   ([the stand-in](../host-checks/stand-in.md)).
 
@@ -29,8 +31,10 @@ repository ([Install](../../README.md#install)).
   stand-in's full path there instead. Leave the **machine** and the
   **prefix** as they are.
 - Close the screen's tab and open the screen again, so that nothing read
-  from the real `makiba` stays on it. Leave the conversation closed: it
-  would show the real secretary's terminal.
+  from the real `makiba` stays on it. Press **Refresh** if the screen has
+  not read the stand-in yet; the **Settings** button then reads "Settings".
+  Leave the conversation closed: it would show the real secretary's
+  terminal.
 - Make the window wide enough for three columns (about 1600 px).
 - Take a picture of the screen's own area only (on Windows:
   **Windows+Shift+S**, the rectangle mode), from the **Refresh** button's

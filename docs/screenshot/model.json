@@ -1347,6 +1347,19 @@
     "views_words": {
       "heading": "Views",
       "history": "Task history"
+    },
+    "settings": {
+      "words": {
+        "open": "Settings",
+        "close": "Close",
+        "main": "Settings you may want to change",
+        "rest": "Other settings",
+        "organization": "All projects",
+        "change": "Change",
+        "cancel": "Cancel",
+        "send": "Set"
+      },
+      "groups": []
     }
   }
 }

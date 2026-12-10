@@ -19,6 +19,7 @@
 // terminal, and the frame handles no key of the panel: Escape and every
 // other key go to the terminal (herdr-app's own).
 import { SECRETARY_STATES } from "./frame.js";
+import { modelLanguage } from "./hand-merges.js";
 
 /** The herdr-app commands the panel may run, and no other. */
 export const PANEL_COMMANDS = Object.freeze(["terminal.park", "terminal.keep", "pane.focus", "pane.resize"]);
@@ -34,6 +35,17 @@ export const OPEN_LOOKS = 8;
 export const OPEN_LOOK_MS = 250;
 
 const SIZES = ["quarter", "half", "whole"];
+
+/**
+ * The panel opened beside the screen (Issue #205): its size is "beside",
+ * the half keep leaves; it has no Quarter, Half or Whole, only Close.
+ */
+export const BESIDE = "beside";
+
+/** The screen's own words for Open beside (the model sends none for it). */
+export const BESIDE_WORDS = Object.freeze({ en: "Open beside", ja: "横に開く" });
+
+const NOT_FOCUSED = "the screen is not focused";
 
 /** The screen's own mod name: its pane in panes() carries it as `mod`. */
 export const SCREEN_MOD = "makiba-screen";
@@ -102,6 +114,7 @@ export function readConversation(model) {
     state: c.state,
     termState: typeof c.term_state === "string" ? c.term_state : null,
     words,
+    lang: modelLanguage(model),
   };
 }
 
@@ -197,10 +210,10 @@ export function panelStep(state, event) {
   const type = event && event.type;
   if (type === "open") {
     if (s.size !== "closed") return s;
-    return { size: "quarter", made: true };
+    return { size: event.place === "right" ? BESIDE : "quarter", made: true };
   }
   if (type === "size") {
-    if (s.size === "closed" || !s.made || !SIZES.includes(event.size)) return s;
+    if (s.size === "closed" || s.size === BESIDE || !s.made || !SIZES.includes(event.size)) return s;
     return { ...s, size: event.size };
   }
   if (type === "close" || type === "gone") return PANEL_CLOSED;
@@ -221,8 +234,9 @@ export function panelPlan({ before, after, event, address, pane, screenHeight, m
   const type = event && event.type;
   const hasPane = isId(pane);
   if (type === "open") {
-    if (before.size === "closed" && after.size === "quarter") {
-      return hasPane ? [{ name: "terminal.park", args: { terminal: address } }] : keepPlan(address);
+    if (before.size === "closed" && (after.size === "quarter" || after.size === BESIDE)) {
+      const place = after.size === BESIDE ? "right" : "down";
+      return hasPane ? [{ name: "terminal.park", args: { terminal: address } }] : keepPlan(address, place);
     }
     return [];
   }
@@ -269,10 +283,30 @@ export function sizePlan({ from, to, pane, screenHeight, moved, quarter }) {
   return { ok: true, steps: [{ name: "pane.resize", args: { direction: "up", pane, px } }], moved: was + px };
 }
 
-/** Keep the secretary's terminal right below the screen's pane. */
-export function keepPlan(address) {
+/**
+ * Keep the secretary's terminal right below the screen's pane, or beside
+ * it with place "right" (Issue #205; herdr-app keeps it by the focused pane).
+ */
+export function keepPlan(address, place = "down") {
   if (!isAddress(address)) return [];
-  return [{ name: "terminal.keep", args: { terminal: address, place: "down" } }];
+  return [{ name: "terminal.keep", args: { terminal: address, place: place === "right" ? "right" : "down" } }];
+}
+
+/** The screen's own pane among herdr-app's panes(): the one pane whose mod is the screen, else null. */
+export function screenPane(entries) {
+  if (!Array.isArray(entries)) return null;
+  const own = entries.filter((e) => isPlainObject(e) && e.mod === SCREEN_MOD);
+  return own.length === 1 && isId(own[0].pane) ? own[0].pane : null;
+}
+
+/**
+ * Whether a keep beside may run now (Issue #205): herdr-app keeps the
+ * terminal by the focused pane, so only while that pane is the screen's.
+ * `focusedPane` is herdr-app's focused().pane, read just before.
+ */
+export function besideFocused(focusedPane, entries) {
+  const own = screenPane(entries);
+  return own !== null && isId(focusedPane) && focusedPane === own;
 }
 
 /** Move the input to the secretary's pane below the screen, by its id. */
@@ -315,6 +349,7 @@ export function openTick(wait, panesNow, revision, max = OPEN_LOOKS) {
  *   controls: {id: string, label: string, selected: boolean}[]}}
  */
 export function panelLine({ conversation, terminal, state, available, words, failedWords }) {
+  // The closed line's Open beside is the screen's own word (Issue #205).
   const size = state && typeof state.size === "string" ? state.size : "closed";
   const readable = conversation && conversation.ok === true;
   // An open panel keeps its controls while its pane is on screen, whatever
@@ -336,11 +371,21 @@ export function panelLine({ conversation, terminal, state, available, words, fai
       controls: [],
     };
   }
-  if (size === "closed") return { kind: "closed", controls: [{ id: "open", label: w.open, selected: false }] };
+  if (size === "closed") {
+    const beside = BESIDE_WORDS[conversation.lang] ?? BESIDE_WORDS.en;
+    return {
+      kind: "closed",
+      controls: [
+        { id: "open", label: w.open, selected: false },
+        { id: "open_beside", label: beside, selected: false },
+      ],
+    };
+  }
   return openLine(w, size);
 }
 
 function openLine(w, size) {
+  if (size === BESIDE) return { kind: "open", controls: [{ id: "close", label: w.close, selected: false }] };
   return {
     kind: "open",
     controls: [
@@ -353,7 +398,7 @@ function openLine(w, size) {
 }
 
 
-const LINE_IDS = Object.freeze(["open", ...SIZES, "close"]);
+const LINE_IDS = Object.freeze(["open", "open_beside", ...SIZES, "close"]);
 
 /**
  * Where the keys' cursor goes when the panel opens or closes (Issue #164):
@@ -367,7 +412,7 @@ const LINE_IDS = Object.freeze(["open", ...SIZES, "close"]);
 export function panelAim(before, after, aim) {
   if ((before === "closed") === (after === "closed")) return null;
   if (!aim || !LINE_IDS.includes(aim.id)) return aim ?? null;
-  return { id: after === "closed" ? "open" : "quarter", inList: false, at: 0 };
+  return { id: after === "closed" ? "open" : after === BESIDE ? "close" : "quarter", inList: false, at: 0 };
 }
 
 /** Whether a control is the panel's size chosen now. */
@@ -581,7 +626,10 @@ function press(state, event) {
   if (state.busy) return none;
   const before = state.panel;
   const id = event.id;
-  const step = id === "open" ? { type: "open" } : id === "close" ? { type: "close" } : { type: "size", size: id };
+  const step =
+    id === "open" ? { type: "open" } : id === "open_beside" ? { type: "open", place: "right" } : id === "close" ? { type: "close" } : { type: "size", size: id };
+  // Beside has no sizes (Issue #205).
+  if (step.type === "size" && before.size === BESIDE) return none;
   const after = panelStep(before, step);
   let address;
   let pane;
@@ -601,6 +649,10 @@ function press(state, event) {
     const own = findPane(event.panes, address);
     if (!own.ok) return { state: failure(state, own.error, "open_failed"), commands: [] };
     pane = own.pane;
+    // A keep beside at once only while the screen is focused (Issue #205).
+    if (step.place === "right" && pane === null && !besideFocused(event.focusedPane, event.panes)) {
+      return { state: failure(state, NOT_FOCUSED, "open_failed"), commands: [] };
+    }
   }
   let sized = null;
   let quarter = state.quarter;
@@ -637,7 +689,7 @@ function press(state, event) {
   if (steps.length === 0) return none;
   // A size's anchor: the offset before its resize and the screen's height then.
   const height = sized ? anchorHeight(state, event.screenHeight) : null;
-  const op = { type: step.type, after, address, pane, moved: sized ? sized.moved : null, base: offset, quarter, height };
+  const op = { type: step.type, after, address, pane, moved: sized ? sized.moved : null, base: offset, quarter, height, place: step.place === "right" ? "right" : "down" };
   const out = issue({ ...state, error: null }, steps, state.revision, { kind: "press", op });
   return { state: settle(out.state), commands: [out.command] };
 }
@@ -656,7 +708,7 @@ function completed(state, event, failed) {
     }
     if (op.type === "open") {
       const stage = op.pane === null ? "keeping" : "parking";
-      s = { ...s, wait: { address: op.address, stage, looks: 0, revision: s.revision, after: op.after }, moved: 0 };
+      s = { ...s, wait: { address: op.address, stage, looks: 0, revision: s.revision, after: op.after, place: op.place }, moved: 0 };
       return { state: settle(s), commands: [] };
     }
     s = { ...s, panel: op.after };
@@ -708,14 +760,31 @@ function sizingTick(state, event, max = OPEN_LOOKS) {
   return { state: failure(stopOpen(state), "the screen's height is not known yet", "press_failed"), commands: [] };
 }
 
+// An open beside whose keep waits for the screen to be focused (Issue
+// #205): it keeps once focused() is the screen's pane, else looks again,
+// up to `max` looks.
+function besideTick(state, event, max = OPEN_LOOKS) {
+  const w = state.wait;
+  if (w.revision !== state.revision) return { state: stopOpen(state), commands: [] };
+  if (besideFocused(event.focusedPane, event.panes)) {
+    const out = issue({ ...state, wait: { ...w, stage: "keeping", looks: 0 } }, keepPlan(w.address, "right"), w.revision, { kind: "follow" });
+    return { state: settle(out.state), commands: [out.command] };
+  }
+  const looks = w.looks + 1;
+  if (looks < max) return { state: { ...state, wait: { ...w, looks } }, commands: [] };
+  return { state: failure(stopOpen(state), `the screen was not focused after ${looks} looks`, "open_failed"), commands: [] };
+}
+
 function tick(state, event) {
   const w = state.wait;
   if (!w) return { state, commands: [] };
   if (w.stage === "sizing") return sizingTick(state, event);
+  if (w.stage === "keeping_beside") return besideTick(state, event);
   const got = openTick(w, event.panes, state.revision);
   let s = { ...state, wait: got.wait };
   if (got.state === "wait") return { state: s, commands: [] };
   if (got.state === "keep") {
+    if (w.place === "right") return besideTick({ ...s, wait: { ...got.wait, stage: "keeping_beside", looks: 0 } }, event);
     const out = issue(s, keepPlan(w.address), w.revision, { kind: "follow" });
     return { state: settle(out.state), commands: [out.command] };
   }
@@ -724,6 +793,23 @@ function tick(state, event) {
     const screen = screenTab(event.panes);
     if (screen !== null && tab !== screen) {
       return { state: failure(stopOpen(s), "the secretary's pane is not in the screen's tab", "open_failed"), commands: [] };
+    }
+    // Beside (Issue #205): the kept pane keeps its half; no sizing.
+    if (w.place === "right") {
+      s = {
+        ...s,
+        wait: null,
+        panel: { size: BESIDE, made: true },
+        owned: { address: w.address, pane: got.pane },
+        ownedTab: tab,
+        moved: 0,
+        base: 0,
+        quarter: null,
+        heightBefore: null,
+        heightNow: null,
+      };
+      const out = issue(s, focusPlan(got.pane), w.revision, { kind: "follow" });
+      return { state: settle(out.state), commands: [out.command] };
     }
     // The kept pane has the half; the open goes on to size it (sizingTick).
     s = {
@@ -763,7 +849,7 @@ function refreshed(state, event) {
 
 function screenSize(state, event) {
   const h = event.height;
-  if (state.panel.size === "closed" || !(typeof h === "number" && Number.isFinite(h) && h > 0)) return { state, commands: [] };
+  if (state.panel.size === "closed" || state.panel.size === BESIDE || !(typeof h === "number" && Number.isFinite(h) && h > 0)) return { state, commands: [] };
   return { state: { ...state, heightNow: h }, commands: [] };
 }
 
@@ -776,10 +862,10 @@ function screenSize(state, event) {
  * stays open, with its controls, while panes() lists that pane (same
  * terminal, pane and tab), whatever the model or terminals() say.
  * Events:
- * - press {id: "open"|"quarter"|"half"|"whole"|"close", name, on, terminals, panes, screenHeight}:
+ * - press {id: "open"|"open_beside"|"quarter"|"half"|"whole"|"close", name, on, terminals, panes, screenHeight, focusedPane}:
  *   name is the secretary's name from the shown model (null: nothing shown);
  *   only open reads name and terminals, the others act on the panel's pane;
- * - tick {panes, screenHeight}: one look of the timer while an open waits
+ * - tick {panes, screenHeight, focusedPane}: one look of the timer while an open waits
  *   (the open's sizing stage reads the height);
  * - refresh_ok {panes, conversation?: {name, on, terminals}}: a new read; an
  *   open under way whose secretary is not at its address stops, an open

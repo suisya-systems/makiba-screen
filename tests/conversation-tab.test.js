@@ -23,16 +23,17 @@ const CONVERSATION = { ok: true, name: "secretary", words: PANEL_WORDS };
 const FOUND = { ok: true, found: true };
 const line = (state) => panelLine({ conversation: CONVERSATION, terminal: FOUND, state, available: true });
 
-test("panel closed: only Open is drawn, and Tab and Shift-Tab stay on it", () => {
+test("panel closed: Open and Open beside are drawn, and Tab and Shift-Tab cycle between them", () => {
   const controls = line(PANEL_CLOSED).controls;
-  assert.deepEqual(controls.map((c) => c.id), ["open"]);
+  assert.deepEqual(controls.map((c) => c.id), ["open", "open_beside"]);
   for (const back of [false, true]) {
-    assert.deepEqual(tabKey({ focused: true, controls, cursor: 0, back }), { cursor: 0, focusScreen: false });
+    assert.deepEqual(tabKey({ focused: true, controls, cursor: 0, back }), { cursor: 1, focusScreen: false });
+    assert.deepEqual(tabKey({ focused: true, controls, cursor: 1, back }), { cursor: 0, focusScreen: false });
   }
   assert.deepEqual(
     tabKey({ focused: true, controls, cursor: 2, back: false }),
-    { cursor: 0, focusScreen: false },
-    "a cursor left from the open panel's Close lands on Open",
+    { cursor: 1, focusScreen: false },
+    "a cursor left from the open panel's Close is read as Open, and Tab moves on to Open beside",
   );
 });
 

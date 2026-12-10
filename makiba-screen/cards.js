@@ -422,7 +422,7 @@ export function markDiscussing(ids, id, panelHeld) {
   return [...kept, id];
 }
 
-const PANEL_IDS = ["open", "quarter", "half", "whole", "close"];
+const PANEL_IDS = ["open", "open_beside", "quarter", "half", "whole", "close"];
 
 /**
  * What a drawn control's id does: a panel control, a discuss of an answer,

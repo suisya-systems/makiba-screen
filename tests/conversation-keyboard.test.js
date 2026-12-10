@@ -113,7 +113,7 @@ test("keyboard only: Open, Whole, Half, Close, Open again through the reducer", 
     return got;
   };
 
-  assert.deepEqual(controls().map((c) => c.id), ["open"]);
+  assert.deepEqual(controls().map((c) => c.id), ["open", "open_beside"]);
   key("enter", false);
   assert.deepEqual(state.panel, PANEL_CLOSED, "Enter typed in a field opens nothing");
   key("enter");

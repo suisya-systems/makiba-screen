@@ -74,6 +74,7 @@ import {
   OPEN_LOOK_MS,
   panelAim,
   panelReduce,
+  besideFocused,
   chosenSize,
   commandWanted,
   panelLine,
@@ -216,7 +217,22 @@ function panelAvailable() {
 async function runPanel(steps) {
   for (const step of steps) {
     if (!PANEL_COMMANDS.includes(step.name)) throw new Error(`not a panel command: ${step.name}`);
+    // herdr-app keeps a terminal beside the focused pane: a keep beside runs
+    // only while that pane is still the screen's (Issue #205).
+    if (step.name === "terminal.keep" && step.args && step.args.place === "right" && !besideFocused(focusedPane(), listPanes())) {
+      throw new Error("the screen is not focused");
+    }
     await run(step.name, step.args);
+  }
+}
+
+// The focused pane (herdr-app's focused().pane), or null when it cannot be read.
+function focusedPane() {
+  try {
+    const f = typeof herdr.focused === "function" ? herdr.focused() : null;
+    return f && f.pane != null ? f.pane : null;
+  } catch {
+    return null;
   }
 }
 
@@ -1785,7 +1801,8 @@ export default class MakibaScreen extends View {
   // The person's press on the panel line: open, half, whole or close. What
   // it runs is decided by panelReduce (Open parks the secretary's own pane,
   // if any, then keeps the terminal below the screen and focuses it; Half and
-  // Whole move the border by pane.resize; Close parks the terminal).
+  // Whole move the border by pane.resize; Close parks the terminal). Open
+  // beside keeps it right of the screen instead, at the half (Issue #205).
   // An open panel acts on its own pane: it needs no shown conversation.
   pressPanel(id, cx) {
     if (checking() || !panelAvailable()) return;
@@ -1800,6 +1817,7 @@ export default class MakibaScreen extends View {
         terminals: listTerminals(),
         panes: listPanes(),
         screenHeight: this.screenHeight,
+        focusedPane: focusedPane(),
       },
       cx,
     );
@@ -2272,7 +2290,7 @@ export default class MakibaScreen extends View {
   // waiting, nothing is read.
   followOpen(cx) {
     if (!this.panelState.wait) return;
-    this.dispatch({ type: "tick", panes: listPanes(), screenHeight: this.screenHeight }, cx);
+    this.dispatch({ type: "tick", panes: listPanes(), screenHeight: this.screenHeight, focusedPane: focusedPane() }, cx);
     cx.notify();
   }
 

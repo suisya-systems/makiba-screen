@@ -18,8 +18,9 @@ until makiba's model carries its own words for them (makiba#1522; checks
    it is in the blocked colour while the secretary waits for input or has no
    terminal, muted otherwise.
 2. herdr-app's `terminals()` lists the makiba session's terminals: the line
-   under the secretary's line shows one button ("conv.open" until makiba's
-   model carries the word). With the secretary's terminal not found, it
+   under the secretary's line shows two buttons: Open ("conv.open" until
+   makiba's model carries the word) and "Open beside" (横に開く in
+   Japanese; Issue #205, checks 23 to 29). With the secretary's terminal not found, it
    shows "conv.in_terminal · terminal secretary" with no button, and nothing
    else changes. Refresh never opens the panel.
 3. With the secretary in its own pane (another tab or space), pressing it
@@ -69,8 +70,8 @@ until makiba's model carries its own words for them (makiba#1522; checks
    border; Enter opens the panel again, and the keyboard goes to the
    secretary below (come back with `pane.go` up). On the screen, Tab and
    Shift-Tab move the bold border only among the buttons drawn: Quarter,
-   Half, Whole and Close while the panel is open; on Open alone (it stays there) while
-   it is closed. The keyboard never goes to anything not drawn. Clicking
+   Half, Whole and Close while the panel is open; between Open and Open
+   beside while it is closed. The keyboard never goes to anything not drawn. Clicking
    the program or prefix field gives it the keyboard (no bold border then);
    there, typing, Enter, Space, h, l or the arrows press no panel control,
    and Tab brings the keyboard back to the screen, where the bold border
@@ -159,3 +160,28 @@ until makiba's model carries its own words for them (makiba#1522; checks
     green border on Open, press Enter. Come back onto the screen with
     `pane.go` up: the border and the bar are both on Quarter. Press Enter:
     nothing moves.
+23. Open beside (Issue #205), with the secretary in no pane of its own:
+    click Open beside. The secretary's terminal appears right of the
+    screen, in the screen's tab (`terminal.keep {terminal, place:
+    "right"}`), and the keyboard goes to it (`pane.focus {pane}`). Nothing
+    is resized. The line under the secretary's line shows only Close.
+24. The two halves are of equal width, as keep leaves them; with another
+    pane already in the screen's tab, the screen's own pane is split in
+    half, and the other pane keeps its width.
+25. At half width the screen draws its narrower layout (one column below
+    1024 px, two columns from 1024 px) and reads well: nothing cut off,
+    every button reachable.
+26. Close parks the secretary (`terminal.park {terminal}`): the pane on the
+    right goes and the screen has its full width again. Then Open: the
+    conversation opens below at a quarter, as before.
+27. With the secretary in its own pane in another tab or space, click Open
+    beside: that pane goes, then the secretary appears right of the screen.
+28. Keyboard only: with the conversation closed and the green border on
+    Open, press Right (or Tab), then Enter: it opens beside. Come back onto
+    the screen with `pane.go` left: the border is on Close; Enter closes it.
+29. With the secretary in its own pane elsewhere, click Open beside and at
+    once click another pane of the screen's tab: nothing is kept beside that
+    pane. Click back on the screen within 2 s: the secretary appears right
+    of the screen. Stay away longer: the line says "the screen was not
+    focused after 8 looks" (or the model's words for a failed open), and
+    nothing more is run.

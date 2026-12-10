@@ -1,7 +1,7 @@
 # Taking the README's screenshot again
 
 The picture in the top README shows the screen on made-up data, so that no
-real project, task, path or window title is published. Two files make it:
+real project, task, path or window title is published. Two files make the data:
 
 - `model.json`: an answer of `makiba screen model` in the shape of
   `reference/makiba/model-en.json`, with made-up English names (owner
@@ -47,4 +47,6 @@ repository ([Install](../../README.md#install)).
 - Set **makiba program** back to what it held, close the screen's tab and
   open the screen again.
 
-Look at the picture before it is committed: this repository is public.
+The committed picture is `screen.png` here. Crop a larger shot to the
+screen's own pane, and look at the picture before it is committed: this
+repository is public.

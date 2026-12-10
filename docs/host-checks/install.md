@@ -3,8 +3,8 @@
 That herdr-app accepts the mod and opens it (the README's Install steps).
 Checks 1 to 4 are on Windows with WSL. Checks 5 to 10 are on Linux and on
 macOS, whose steps are untried: go through them on each system you have,
-following the README's "Linux and macOS" part from its start, and note any
-line that does not work as written.
+following [the Linux and macOS steps](../install-linux-macos.md) from their
+start, and note any line that does not work as written.
 
 1. Install step 3 (`herdr-app.exe check` on
    `%USERPROFILE%\.config\herdr-app\mods\makiba-screen`, in Windows
@@ -23,7 +23,7 @@ line that does not work as written.
    menu, and in a new PowerShell window `herdr-app.exe` is found. Note
    whether `hc.exe`, which step 4 needs, is found too. In WSL, the `git
    clone` and `cd` lines give a folder that holds `makiba-screen/mod.json`.
-5. The README's way of installing herdr-app works: the install line (on
+5. Those steps' way of installing herdr-app works: the install line (on
    Apple silicon also, if you want to try them, the disk image or
    Homebrew), Herdr opens, and afterwards `ls ~/.local/bin/herdr-app` and
    `ls ~/.config/herdr-app/AGENTS.md ~/.config/herdr-app/keys.json` find the

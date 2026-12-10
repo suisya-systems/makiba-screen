@@ -44,6 +44,13 @@ Then:
    cd makiba-screen
    ```
 
+   **With the script**: `sh install.sh`, from the top of this repository,
+   does steps 2 to 4 (copy, check, the path of `makiba`); then go on at step 5.
+   It stops, changing nothing, when herdr-app's folder is not there, and where
+   it finds no `herdr-app` program it prints the check for you to run. It is
+   **untried** on a real Linux or macOS host. Steps 2 to 4 are the same by
+   hand:
+
 2. Copy the mod into herdr-app's `mods` folder, from the top of this
    repository:
 
@@ -102,5 +109,5 @@ here: while herdr-app does not list the secretary's terminal, the screen
 shows no button to open the conversation.
 
 To update the screen to a newer copy of this repository, run `git pull` in
-your copy, then steps 2 and 3 again (in a new terminal, step 2's `APP_HOME=`
-line first).
+your copy, then `sh install.sh` again, or by hand steps 2 and 3 again (in a
+new terminal, step 2's `APP_HOME=` line first).

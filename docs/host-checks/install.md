@@ -4,7 +4,9 @@ That herdr-app accepts the mod and opens it (the README's Install steps).
 Checks 1 to 4 are on Windows with WSL. Checks 5 to 10 are on Linux and on
 macOS, whose steps are untried: go through them on each system you have,
 following [the Linux and macOS steps](../install-linux-macos.md) from their
-start, and note any line that does not work as written.
+start, and note any line that does not work as written. Checks 11 to 15 are
+the install script `install.sh` on macOS, and checks 16 to 21 the script on
+Windows with WSL; run them from the top of this repository.
 
 1. Install step 3 (`herdr-app.exe check` on
    `%USERPROFILE%\.config\herdr-app\mods\makiba-screen`, in Windows
@@ -42,3 +44,40 @@ start, and note any line that does not work as written.
 10. With the secretary running, write down what stands under the secretary's
     line (a button to open the conversation, or none) and what `hc machine
     ls` lists. This is what is not established for the conversation panel.
+11. macOS, with herdr-app opened once: `sh install.sh` ends without an error,
+    says herdr-app's folder is `~/.config/herdr-app` (written out in full),
+    that it copied the mod and that the mod check passed.
+    `diff -r makiba-screen ~/.config/herdr-app/mods/makiba-screen` shows no
+    file that differs (a file only herdr-app wrote there may be listed). The
+    makiba path it prints is the one `command -v makiba` prints.
+12. macOS: open the screen as the lines the script printed say. It opens and
+    **Refresh** shows makiba's counts.
+13. macOS: `echo '// older' >> ~/.config/herdr-app/mods/makiba-screen/main.js`,
+    then `sh install.sh` again: it ends without an error and the `diff` of
+    check 11 no longer shows `main.js`.
+14. macOS: `HOME="$(mktemp -d)" sh install.sh` says herdr-app's folder is not
+    there and that nothing was changed, and `echo $?` right after it prints
+    `1`.
+15. macOS: that a failing check is noticed:
+    `d="$(mktemp -d)" && cp -R makiba-screen "$d/" && echo '(' >> "$d/makiba-screen/main.js"`,
+    then `~/.local/bin/herdr-app check "$d/makiba-screen"; echo $?` prints an
+    error and a number other than `0`.
+16. WSL: `sh install.sh` names your Windows user's
+    `.config/herdr-app` folder, copies the mod and either says the mod check
+    passed or prints the `herdr-app.exe check` command. Note which, and any
+    output of `herdr-app.exe` itself.
+17. WSL: run the printed command, or check 1's, in Windows PowerShell: no
+    error, as the script said.
+18. WSL: the script either lists herdr's machines, with `makiba` (target
+    `wsl`, session `makiba`), or prints the `hc.exe` commands. Note which. If
+    it listed them, copy the lines as they stand.
+19. WSL: `sh install.sh` a second time. It says the machine makiba is already
+    listed (when check 18 listed the machines), and `hc.exe machine ls` shows
+    `makiba` once.
+20. WSL: that a failing check is noticed:
+    `d="$(mktemp -d -p /mnt/c/Users/Public)" && cp -R makiba-screen "$d/" && echo '(' >> "$d/makiba-screen/main.js"`,
+    then `herdr-app.exe check "$(wslpath -w "$d/makiba-screen")"; echo $?`
+    prints a number other than `0`. Then remove that folder (`echo "$d"` names
+    it).
+21. WSL: open the screen as the lines the script printed say, and **Refresh**
+    shows makiba's counts and the **Secretary** card.

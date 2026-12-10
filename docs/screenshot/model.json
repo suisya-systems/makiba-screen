@@ -1,0 +1,1352 @@
+{
+  "interface": 2,
+  "model": {
+    "answers": {
+      "entries": [
+        {
+          "age_s": 420,
+          "background": "The report page lets each reader hide columns. The export can follow what is on screen, or always write every column.",
+          "heading": "Approve the design of the CSV export?",
+          "id": 7,
+          "if_no": "Only the columns now on screen are written.",
+          "if_yes": "Every column is written, in the table's own order.",
+          "issue": {
+            "number": 41,
+            "repo": "example-org/loom",
+            "title": "Export the report page as CSV"
+          },
+          "lines": {
+            "yes": "makiba answer 7 yes",
+            "no": "makiba answer 7 no"
+          },
+          "project": "loom",
+          "question": "Should the export include the hidden columns too?",
+          "range_id": 12,
+          "recommend": "Yes: a file that silently drops data is harder to notice than a wide one.",
+          "recommended_answer": "yes",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "loom · t41 · design",
+            "state": "needs_you",
+            "state_words": "needs you",
+            "title": "Approve the design of the CSV export?"
+          },
+          "stop_kind": "design",
+          "stop_line": "The design is written and waits for your answer.",
+          "task_id": "t41",
+          "why": "The Issue says “export the table” and does not say whether hidden columns count."
+        },
+        {
+          "age_s": 95,
+          "background": "Settings are read by hand today and two of the Issue's cases fail with it.",
+          "heading": "Add a new dependency?",
+          "id": 9,
+          "if_no": "The task keeps the hand-written reader and fixes the two cases.",
+          "if_yes": "The parser is added and its version is pinned.",
+          "issue": {
+            "number": 7,
+            "repo": "example-org/kite",
+            "title": "Read settings from one file"
+          },
+          "lines": {
+            "yes": "makiba answer 9 yes",
+            "no": "makiba answer 9 no"
+          },
+          "project": "kite",
+          "question": "May the task add a small TOML parser?",
+          "range_id": null,
+          "recommend": "Yes: the hand-written reader has failed twice.",
+          "recommended_answer": "yes",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "kite · t7 · design",
+            "state": "needs_you",
+            "state_words": "needs you",
+            "title": "Add a new dependency?"
+          },
+          "stop_kind": "other",
+          "stop_line": "A new dependency waits for your answer.",
+          "task_id": "t7",
+          "why": "A new dependency needs your yes."
+        }
+      ],
+      "with_secretary": 0,
+      "words": {
+        "discuss": "Discuss it first",
+        "discussing": "Discussing"
+      }
+    },
+    "band": {
+      "heading_words": "Whole organization",
+      "more": 0,
+      "more_unattended": 0,
+      "rows": [],
+      "shown": []
+    },
+    "conv": {
+      "age_s": 8,
+      "key": "term.done",
+      "name": "secretary",
+      "row": {
+        "age_words": null,
+        "bar": null,
+        "detail": "terminal secretary",
+        "state": null,
+        "state_words": null,
+        "title": "Secretary"
+      },
+      "since": "2026-01-01T00:00:00.000Z",
+      "state": "ordinary",
+      "term_state": "done",
+      "with_secretary": 0,
+      "words": {
+        "close": "Close",
+        "in_terminal": "The conversation is in the terminal",
+        "open": "Open the conversation",
+        "open_failed": "The conversation didn't open here. Try again, or use the secretary's terminal.",
+        "press_failed": "That didn't work. Try again.",
+        "secretary": "Secretary",
+        "send_failed": "Not sent: {text}",
+        "sent": "Sent · the secretary is working",
+        "sent_only": "Sent",
+        "sent_text": "Sent: {text}",
+        "several": "Other terminals have the secretary's name. Close them to open the conversation here.",
+        "size_half": "Half",
+        "size_max": "The conversation can't get any bigger.",
+        "size_quarter": "Quarter",
+        "size_whole": "Whole",
+        "state": "done",
+        "where": "terminal secretary",
+        "with_secretary": null
+      }
+    },
+    "failures": {
+      "more": 0,
+      "more_unattended": 0,
+      "rows": [],
+      "shown": [],
+      "words": {
+        "heading": "Failures",
+        "more": null,
+        "more_stuck": null
+      }
+    },
+    "headings": {
+      "answers": {
+        "words": "Needs your answer"
+      },
+      "failures": {
+        "words": "Failures"
+      },
+      "one_off": {
+        "words": "One-off tasks"
+      },
+      "pull_requests": {
+        "words": "Pull requests"
+      },
+      "ranges": {
+        "words": "All approved items"
+      },
+      "ready": {
+        "words": "Ready to start"
+      }
+    },
+    "merges": [],
+    "merges_words": {
+      "cancel": "Cancel",
+      "head": "Head",
+      "method": "Method",
+      "no_warnings": "none",
+      "pull_request": "Pull request",
+      "send": "Send approval",
+      "verdict": "Gate's verdict",
+      "warnings": "Warnings"
+    },
+    "one_off": [],
+    "one_off_words": {
+      "heading": "One-off tasks",
+      "none": "No one-off task"
+    },
+    "others": [
+      13,
+      11
+    ],
+    "others_more": 0,
+    "others_words": {
+      "more": null
+    },
+    "projects": [
+      {
+        "budget_words": "budget: 4 of 10 used",
+        "heading_words": null,
+        "line": {
+          "count": 1,
+          "name": "loom",
+          "state": "needs_you",
+          "state_words": "1 need you"
+        },
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": 12,
+        "range_words": "Make the report page easier to use",
+        "repo": "example-org/loom",
+        "shared_with": [],
+        "slug": "loom",
+        "state_words": "1 need you",
+        "status_words": null,
+        "total_words": "4 tasks in all"
+      },
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "line": {
+          "count": 1,
+          "name": "kite",
+          "state": "needs_you",
+          "state_words": "1 need you"
+        },
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": 11,
+        "range_words": "Timeline layout",
+        "repo": "example-org/kite",
+        "shared_with": [],
+        "slug": "kite",
+        "state_words": "1 need you",
+        "status_words": null,
+        "total_words": "2 tasks in all"
+      },
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "line": {
+          "count": 1,
+          "name": "harbor",
+          "state": "needs_you",
+          "state_words": "1 need you"
+        },
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": 13,
+        "range_words": "Safer file uploads",
+        "repo": "example-org/harbor",
+        "shared_with": [],
+        "slug": "harbor",
+        "state_words": "1 need you",
+        "status_words": null,
+        "total_words": null
+      }
+    ],
+    "projects_words": {
+      "heading": "All repositories"
+    },
+    "pull_requests": [
+      {
+        "also_words": null,
+        "ci": "running",
+        "merge_order": [],
+        "merge_state": "blocked",
+        "merge_state_words": "GitHub blocks its merge",
+        "merged_by": null,
+        "pr": 58,
+        "projects": [
+          "loom"
+        ],
+        "ref": "loom#58",
+        "repo": "example-org/loom",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_passed",
+            "in_progress"
+          ],
+          "detail": "loom#58",
+          "state": "in_progress",
+          "state_words": "checks running",
+          "title": "Show a message for an empty search",
+          "bar_more_words": null
+        },
+        "state": "open",
+        "task_id": "t43",
+        "title": "Show a message for an empty search",
+        "words": "checks running"
+      },
+      {
+        "also_words": null,
+        "ci": "passed",
+        "merge_order": [],
+        "merge_state": "clean",
+        "merge_state_words": "can merge",
+        "merged_by": null,
+        "pr": 8,
+        "projects": [
+          "kite"
+        ],
+        "ref": "kite#8",
+        "repo": "example-org/kite",
+        "row": {
+          "age_words": null,
+          "bar": [
+            "in_progress",
+            "checks_failed",
+            "in_progress",
+            "checks_passed"
+          ],
+          "detail": "kite#8",
+          "state": "in_review",
+          "state_words": "checks passed",
+          "title": "Sort the events by their start",
+          "bar_more_words": null
+        },
+        "state": "open",
+        "task_id": "t6",
+        "title": "Sort the events by their start",
+        "words": "checks passed"
+      }
+    ],
+    "pull_requests_words": {
+      "heading": "Pull requests",
+      "none": null
+    },
+    "ranges": [
+      {
+        "active": [
+          {
+            "age_s": 600,
+            "detail": null,
+            "did_not_start": false,
+            "issue": 41,
+            "place": "waiting_person",
+            "pr": null,
+            "pr_title": null,
+            "ref": "loom#41",
+            "row": {
+              "age_words": null,
+              "bar": [
+                "in_progress",
+                "needs_you"
+              ],
+              "detail": "loom#41",
+              "state": "needs_you",
+              "state_words": "needs you",
+              "title": "Export the report page as CSV",
+              "bar_more_words": null
+            },
+            "task_id": "t41",
+            "title": "Export the report page as CSV",
+            "words": "needs you"
+          },
+          {
+            "age_s": 600,
+            "detail": null,
+            "did_not_start": false,
+            "issue": 42,
+            "place": "in_work",
+            "pr": null,
+            "pr_title": null,
+            "ref": "loom#42",
+            "row": {
+              "age_words": null,
+              "bar": [
+                "in_progress"
+              ],
+              "detail": "loom#42",
+              "state": "in_progress",
+              "state_words": "being worked on",
+              "title": "Keep the filter when the page reloads",
+              "bar_more_words": null
+            },
+            "task_id": "t42",
+            "title": "Keep the filter when the page reloads",
+            "words": "being worked on"
+          },
+          {
+            "age_s": 600,
+            "detail": null,
+            "did_not_start": false,
+            "issue": 43,
+            "place": "review",
+            "pr": 58,
+            "pr_title": "Show a message for an empty search",
+            "ref": "loom#43",
+            "row": {
+              "age_words": null,
+              "bar": [
+                "in_progress",
+                "in_review"
+              ],
+              "detail": "loom#43 · pull request #58",
+              "state": "in_review",
+              "state_words": "in review",
+              "title": "Show a message for an empty search",
+              "bar_more_words": null
+            },
+            "task_id": "t43",
+            "title": "Show a message for an empty search",
+            "words": "in review"
+          }
+        ],
+        "approve": null,
+        "band": {
+          "cells": [
+            "waiting_person",
+            "in_work",
+            "review",
+            "landed",
+            "not_in",
+            "not_in"
+          ]
+        },
+        "budget_words": "budget: 4 of 10 used",
+        "change": {
+          "confirm": null,
+          "key": "range.change",
+          "line": null,
+          "words": "Ask to change it"
+        },
+        "did_not_start": 0,
+        "groups": {
+          "folded": [
+            {
+              "count": 1,
+              "issues": [
+                44
+              ],
+              "key": "place.merged",
+              "words": "merged"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.closed",
+              "words": "closed, not merged"
+            },
+            {
+              "count": 2,
+              "issues": [
+                45,
+                46
+              ],
+              "key": "place.not_started",
+              "words": "not started"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.skipped",
+              "words": "skipped"
+            }
+          ],
+          "open": [
+            {
+              "count": 1,
+              "issues": [
+                41
+              ],
+              "key": "place.needs_you",
+              "words": "needs you"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "fail.did_not_start",
+              "words": "did not start"
+            },
+            {
+              "count": 1,
+              "issues": [
+                43
+              ],
+              "key": "place.in_review",
+              "words": "in review"
+            },
+            {
+              "count": 1,
+              "issues": [
+                42
+              ],
+              "key": "place.working.long",
+              "words": "being worked on"
+            }
+          ]
+        },
+        "heading": "Make the report page easier to use",
+        "id": 12,
+        "items": [
+          {
+            "age_s": 600,
+            "detail": null,
+            "did_not_start": false,
+            "issue": 41,
+            "place": "waiting_person",
+            "pr": null,
+            "pr_title": null,
+            "ref": "loom#41",
+            "row": {
+              "age_words": null,
+              "bar": [
+                "in_progress",
+                "needs_you"
+              ],
+              "detail": "loom#41",
+              "state": "needs_you",
+              "state_words": "needs you",
+              "title": "Export the report page as CSV",
+              "bar_more_words": null
+            },
+            "task_id": "t41",
+            "title": "Export the report page as CSV",
+            "words": "needs you"
+          },
+          {
+            "age_s": 600,
+            "detail": null,
+            "did_not_start": false,
+            "issue": 42,
+            "place": "in_work",
+            "pr": null,
+            "pr_title": null,
+            "ref": "loom#42",
+            "row": {
+              "age_words": null,
+              "bar": [
+                "in_progress"
+              ],
+              "detail": "loom#42",
+              "state": "in_progress",
+              "state_words": "being worked on",
+              "title": "Keep the filter when the page reloads",
+              "bar_more_words": null
+            },
+            "task_id": "t42",
+            "title": "Keep the filter when the page reloads",
+            "words": "being worked on"
+          },
+          {
+            "age_s": 600,
+            "detail": null,
+            "did_not_start": false,
+            "issue": 43,
+            "place": "review",
+            "pr": 58,
+            "pr_title": "Show a message for an empty search",
+            "ref": "loom#43",
+            "row": {
+              "age_words": null,
+              "bar": [
+                "in_progress",
+                "in_review"
+              ],
+              "detail": "loom#43 · pull request #58",
+              "state": "in_review",
+              "state_words": "in review",
+              "title": "Show a message for an empty search",
+              "bar_more_words": null
+            },
+            "task_id": "t43",
+            "title": "Show a message for an empty search",
+            "words": "in review"
+          },
+          {
+            "age_s": 600,
+            "detail": null,
+            "did_not_start": false,
+            "issue": 44,
+            "place": "landed",
+            "pr": 55,
+            "pr_title": "Fix the date order in the activity list",
+            "ref": "loom#44",
+            "row": {
+              "age_words": null,
+              "bar": [
+                "in_progress",
+                "in_review",
+                "merged"
+              ],
+              "detail": "loom#44 · pull request #55",
+              "state": "merged",
+              "state_words": "merged",
+              "title": "Fix the date order in the activity list",
+              "bar_more_words": null
+            },
+            "task_id": "t44",
+            "title": "Fix the date order in the activity list",
+            "words": "merged"
+          },
+          {
+            "age_s": null,
+            "detail": "waits for its turn",
+            "did_not_start": false,
+            "issue": 45,
+            "place": "not_in",
+            "pr": null,
+            "pr_title": null,
+            "ref": "loom#45",
+            "row": {
+              "age_words": null,
+              "bar": null,
+              "detail": "loom#45",
+              "state": "not_started",
+              "state_words": "not started",
+              "title": "Remember the chosen language",
+              "bar_more_words": null
+            },
+            "task_id": null,
+            "title": "Remember the chosen language",
+            "words": "not started"
+          },
+          {
+            "age_s": null,
+            "detail": "waits for its turn",
+            "did_not_start": false,
+            "issue": 46,
+            "place": "not_in",
+            "pr": null,
+            "pr_title": null,
+            "ref": "loom#46",
+            "row": {
+              "age_words": null,
+              "bar": null,
+              "detail": "loom#46",
+              "state": "not_started",
+              "state_words": "not started",
+              "title": "Add keyboard shortcuts to the editor",
+              "bar_more_words": null
+            },
+            "task_id": null,
+            "title": "Add keyboard shortcuts to the editor",
+            "words": "not started"
+          }
+        ],
+        "line": {
+          "count": 1,
+          "name": "Make the report page easier to use",
+          "state": "needs_you",
+          "state_words": "1 need you"
+        },
+        "lines": {
+          "end": null,
+          "hold": null,
+          "resume": null
+        },
+        "open_runs": 2,
+        "open_runs_words": "2 tasks not closed",
+        "place_order": [
+          "landed",
+          "closed",
+          "waiting_person",
+          "review",
+          "in_work",
+          "not_in",
+          "skipped"
+        ],
+        "places": {
+          "closed": 0,
+          "in_work": 1,
+          "landed": 1,
+          "not_in": 2,
+          "review": 1,
+          "skipped": 0,
+          "waiting_person": 1
+        },
+        "project": "loom",
+        "proposal": null,
+        "row": {
+          "age_words": null,
+          "bar": [
+            "needs_you",
+            "in_progress",
+            "in_review",
+            "merged",
+            "not_started",
+            "not_started"
+          ],
+          "detail": "loom · 6 Issues · budget: 4 of 10 used",
+          "state": "in_progress",
+          "state_words": "in progress",
+          "title": "Make the report page easier to use"
+        },
+        "selected": true,
+        "status": "active",
+        "status_words": "in progress",
+        "terms": {
+          "approval_mode": "acceptance",
+          "approved_at": "2026-01-01T00:00:00.000Z",
+          "approved_by": "person-2",
+          "at_once": 2,
+          "brief_head": "",
+          "budget": {
+            "fixes": 3,
+            "hours": null,
+            "tasks": 10
+          },
+          "design_ahead": false,
+          "ended_reason": null,
+          "follow_ups": "inside",
+          "issues": [
+            41,
+            42,
+            43,
+            44,
+            45,
+            46
+          ],
+          "takes": "",
+          "used": {
+            "counted": 2,
+            "hours": 0.054,
+            "tasks": 2
+          }
+        },
+        "total_words": "4 tasks in all"
+      },
+      {
+        "active": [],
+        "approve": {
+          "confirm": {
+            "act": "approve",
+            "id": "13",
+            "mode": "acceptance",
+            "read_id": 2001,
+            "type_words": "Type 13 to show its line.",
+            "words": null
+          },
+          "key": "range.approve",
+          "line": null,
+          "words": "Approve exactly this"
+        },
+        "band": {
+          "cells": [
+            "not_in",
+            "not_in",
+            "not_in"
+          ]
+        },
+        "budget_words": "budget: 0 of 3 used",
+        "change": {
+          "confirm": null,
+          "key": "range.change",
+          "line": null,
+          "words": "Ask to change it"
+        },
+        "did_not_start": 0,
+        "groups": {
+          "folded": [
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.merged",
+              "words": "merged"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.closed",
+              "words": "closed, not merged"
+            },
+            {
+              "count": 3,
+              "issues": [
+                12,
+                13,
+                14
+              ],
+              "key": "place.not_started",
+              "words": "not started"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.skipped",
+              "words": "skipped"
+            }
+          ],
+          "open": [
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.needs_you",
+              "words": "needs you"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "fail.did_not_start",
+              "words": "did not start"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.in_review",
+              "words": "in review"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.working.long",
+              "words": "being worked on"
+            }
+          ]
+        },
+        "heading": "Safer file uploads",
+        "id": 13,
+        "items": [
+          {
+            "age_s": null,
+            "detail": "waits for its turn",
+            "did_not_start": false,
+            "issue": 12,
+            "place": "not_in",
+            "pr": null,
+            "pr_title": null,
+            "ref": "harbor#12",
+            "row": {
+              "age_words": null,
+              "bar": null,
+              "detail": "harbor#12",
+              "state": "not_started",
+              "state_words": "not started",
+              "title": "Retry a failed upload",
+              "bar_more_words": null
+            },
+            "task_id": null,
+            "title": "Retry a failed upload",
+            "words": "not started"
+          },
+          {
+            "age_s": null,
+            "detail": "waits for its turn",
+            "did_not_start": false,
+            "issue": 13,
+            "place": "not_in",
+            "pr": null,
+            "pr_title": null,
+            "ref": "harbor#13",
+            "row": {
+              "age_words": null,
+              "bar": null,
+              "detail": "harbor#13",
+              "state": "not_started",
+              "state_words": "not started",
+              "title": "Show the upload's progress",
+              "bar_more_words": null
+            },
+            "task_id": null,
+            "title": "Show the upload's progress",
+            "words": "not started"
+          },
+          {
+            "age_s": null,
+            "detail": "waits for its turn",
+            "did_not_start": false,
+            "issue": 14,
+            "place": "not_in",
+            "pr": null,
+            "pr_title": null,
+            "ref": "harbor#14",
+            "row": {
+              "age_words": null,
+              "bar": null,
+              "detail": "harbor#14",
+              "state": "not_started",
+              "state_words": "not started",
+              "title": "Reject files that are too large",
+              "bar_more_words": null
+            },
+            "task_id": null,
+            "title": "Reject files that are too large",
+            "words": "not started"
+          }
+        ],
+        "line": {
+          "count": 0,
+          "name": "Safer file uploads",
+          "state": "proposed",
+          "state_words": "needs your approval"
+        },
+        "lines": {
+          "end": null,
+          "hold": null,
+          "resume": null
+        },
+        "open_runs": 0,
+        "open_runs_words": null,
+        "place_order": [
+          "landed",
+          "closed",
+          "waiting_person",
+          "review",
+          "in_work",
+          "not_in",
+          "skipped"
+        ],
+        "places": {
+          "closed": 0,
+          "in_work": 0,
+          "landed": 0,
+          "not_in": 3,
+          "review": 0,
+          "skipped": 0,
+          "waiting_person": 0
+        },
+        "project": "harbor",
+        "proposal": {
+          "approves_under": "acceptance",
+          "not_now": [],
+          "read_at": "2026-01-01T00:00:00.000Z",
+          "read_complete": true,
+          "read_id": 2001,
+          "replaces": null,
+          "would_start": [
+            {
+              "design_only_waits": null,
+              "detail": null,
+              "issue": 12,
+              "ref": "harbor#12",
+              "title": "Retry a failed upload"
+            },
+            {
+              "design_only_waits": null,
+              "detail": null,
+              "issue": 13,
+              "ref": "harbor#13",
+              "title": "Show the upload's progress"
+            },
+            {
+              "design_only_waits": null,
+              "detail": null,
+              "issue": 14,
+              "ref": "harbor#14",
+              "title": "Reject files that are too large"
+            }
+          ]
+        },
+        "row": {
+          "age_words": null,
+          "bar": [
+            "not_started",
+            "not_started",
+            "not_started"
+          ],
+          "detail": "harbor · 3 Issues",
+          "state": "proposed",
+          "state_words": "needs your approval",
+          "title": "Safer file uploads"
+        },
+        "selected": false,
+        "status": "proposed",
+        "status_words": "needs your approval",
+        "terms": {
+          "approval_mode": null,
+          "approved_at": null,
+          "approved_by": null,
+          "at_once": 2,
+          "brief_head": "",
+          "budget": {
+            "fixes": 3,
+            "hours": null,
+            "tasks": 3
+          },
+          "design_ahead": false,
+          "ended_reason": null,
+          "follow_ups": "inside",
+          "issues": [
+            12,
+            13,
+            14
+          ],
+          "takes": "",
+          "used": {
+            "counted": 0,
+            "hours": null,
+            "tasks": 0
+          }
+        },
+        "total_words": null
+      },
+      {
+        "active": [],
+        "approve": null,
+        "band": {
+          "cells": [
+            "landed",
+            "landed"
+          ]
+        },
+        "budget_words": "budget: 2 of 3 used",
+        "change": null,
+        "did_not_start": 0,
+        "groups": {
+          "folded": [
+            {
+              "count": 2,
+              "issues": [
+                3,
+                5
+              ],
+              "key": "place.merged",
+              "words": "merged"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.closed",
+              "words": "closed, not merged"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.not_started",
+              "words": "not started"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.skipped",
+              "words": "skipped"
+            }
+          ],
+          "open": [
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.needs_you",
+              "words": "needs you"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "fail.did_not_start",
+              "words": "did not start"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.in_review",
+              "words": "in review"
+            },
+            {
+              "count": 0,
+              "issues": [],
+              "key": "place.working.long",
+              "words": "being worked on"
+            }
+          ]
+        },
+        "heading": "Timeline layout",
+        "id": 11,
+        "items": [
+          {
+            "age_s": 90000,
+            "detail": null,
+            "did_not_start": false,
+            "issue": 3,
+            "place": "landed",
+            "pr": 4,
+            "pr_title": "Draw the timeline on a narrow window",
+            "ref": "kite#3",
+            "row": {
+              "age_words": null,
+              "bar": [
+                "in_progress",
+                "in_review",
+                "merged"
+              ],
+              "detail": "kite#3 · pull request #4",
+              "state": "merged",
+              "state_words": "merged",
+              "title": "Draw the timeline on a narrow window",
+              "bar_more_words": null
+            },
+            "task_id": "t3",
+            "title": "Draw the timeline on a narrow window",
+            "words": "merged"
+          },
+          {
+            "age_s": 86000,
+            "detail": null,
+            "did_not_start": false,
+            "issue": 5,
+            "place": "landed",
+            "pr": 6,
+            "pr_title": "Print the totals under the timeline",
+            "ref": "kite#5",
+            "row": {
+              "age_words": null,
+              "bar": [
+                "in_progress",
+                "in_review",
+                "merged"
+              ],
+              "detail": "kite#5 · pull request #6",
+              "state": "merged",
+              "state_words": "merged",
+              "title": "Print the totals under the timeline",
+              "bar_more_words": null
+            },
+            "task_id": "t5",
+            "title": "Print the totals under the timeline",
+            "words": "merged"
+          }
+        ],
+        "line": {
+          "count": 0,
+          "name": "Timeline layout",
+          "state": "ended",
+          "state_words": "ended"
+        },
+        "lines": {
+          "end": null,
+          "hold": null,
+          "resume": null
+        },
+        "open_runs": 0,
+        "open_runs_words": null,
+        "place_order": [
+          "landed",
+          "closed",
+          "waiting_person",
+          "review",
+          "in_work",
+          "not_in",
+          "skipped"
+        ],
+        "places": {
+          "closed": 0,
+          "in_work": 0,
+          "landed": 2,
+          "not_in": 0,
+          "review": 0,
+          "skipped": 0,
+          "waiting_person": 0
+        },
+        "project": "kite",
+        "proposal": null,
+        "row": {
+          "age_words": null,
+          "bar": [
+            "merged",
+            "merged"
+          ],
+          "detail": "kite · 2 Issues",
+          "state": "merged",
+          "state_words": "ended",
+          "title": "Timeline layout"
+        },
+        "selected": false,
+        "status": "ended",
+        "status_words": "ended",
+        "terms": {
+          "approval_mode": "acceptance",
+          "approved_at": "2026-01-01T00:00:00.000Z",
+          "approved_by": "person-2",
+          "at_once": 2,
+          "brief_head": "",
+          "budget": {
+            "fixes": 3,
+            "hours": null,
+            "tasks": 3
+          },
+          "design_ahead": false,
+          "ended_reason": "used_up",
+          "follow_ups": "inside",
+          "issues": [
+            3,
+            5
+          ],
+          "takes": "",
+          "used": {
+            "counted": 2,
+            "hours": 0.247,
+            "tasks": 2
+          }
+        },
+        "total_words": "2 tasks in all"
+      }
+    ],
+    "ready": {
+      "held": [],
+      "left_out_not_listed": 0,
+      "left_out_not_listed_words": null,
+      "not_listed": 0,
+      "not_listed_words": null,
+      "not_ready": [],
+      "rows": [
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 47,
+          "lines": [
+            {
+              "line": "Please take up example-org/loom#47.",
+              "project": "loom",
+              "words": "Ask to start"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "loom"
+          ],
+          "ref": "loom#47",
+          "repo": "example-org/loom",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "loom#47",
+            "state": "not_started",
+            "state_words": "not started",
+            "title": "Say how old each saved view is"
+          },
+          "size_words": "size S (estimate)",
+          "suggested": false,
+          "title": "Say how old each saved view is",
+          "why": "Readers asked for it in two Issues."
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 9,
+          "lines": [
+            {
+              "line": "Please take up example-org/kite#9.",
+              "project": "kite",
+              "words": "Ask to start"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "kite"
+          ],
+          "ref": "kite#9",
+          "repo": "example-org/kite",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "kite#9",
+            "state": "not_started",
+            "state_words": "not started",
+            "title": "Export one day as a calendar file"
+          },
+          "size_words": "size M (estimate)",
+          "suggested": false,
+          "title": "Export one day as a calendar file",
+          "why": "Closes the last gap of the first goal."
+        },
+        {
+          "also_words": null,
+          "clause_id": "G2",
+          "issue": 15,
+          "lines": [
+            {
+              "line": "Please take up example-org/harbor#15.",
+              "project": "harbor",
+              "words": "Ask to start"
+            }
+          ],
+          "no_goal": false,
+          "projects": [
+            "harbor"
+          ],
+          "ref": "harbor#15",
+          "repo": "example-org/harbor",
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "harbor#15",
+            "state": "not_started",
+            "state_words": "not started",
+            "title": "Delete uploads nobody opened"
+          },
+          "size_words": "size M (estimate)",
+          "suggested": false,
+          "title": "Delete uploads nobody opened",
+          "why": "Storage grows without it."
+        }
+      ],
+      "scanned_at": "2026-01-01T00:00:00.000Z",
+      "state": "listed",
+      "truncated": [],
+      "unranked": [],
+      "words": "3 Issues, not yet approved"
+    },
+    "top": {
+      "failed": 0,
+      "failed_in": {},
+      "heartbeat_age_s": 15,
+      "needs_you": 3,
+      "needs_you_in": [
+        "loom",
+        "kite",
+        "harbor"
+      ],
+      "organization": "example",
+      "running": true,
+      "tiles": [
+        {
+          "count": 3,
+          "key": "needs_you",
+          "words": "Needs your answer"
+        },
+        {
+          "count": 0,
+          "key": "failed",
+          "words": "Failures"
+        },
+        {
+          "count": 2,
+          "key": "in_progress",
+          "words": "being worked on"
+        },
+        {
+          "count": 3,
+          "key": "merged",
+          "words": "merged"
+        }
+      ],
+      "unattended": 0,
+      "updated_words": null,
+      "words": {
+        "failed": "Failed 0",
+        "needs_you": "Needs you 3",
+        "running": "Running · updated 15 s ago"
+      }
+    },
+    "views": {
+      "failures": {
+        "count": 0,
+        "mark": null,
+        "mark_words": null,
+        "words": "Failures"
+      },
+      "issues": {
+        "count": 3,
+        "mark": null,
+        "mark_words": null,
+        "not_ready": 0,
+        "not_ready_words": null,
+        "unchecked": 0,
+        "unchecked_words": null,
+        "words": "Issues to start"
+      },
+      "one_off": {
+        "count": 0,
+        "mark": null,
+        "mark_words": null,
+        "words": "One-off tasks"
+      },
+      "pull_requests": {
+        "count": 2,
+        "mark": null,
+        "mark_words": null,
+        "words": "Pull requests"
+      }
+    },
+    "views_words": {
+      "heading": "Views",
+      "history": "Task history"
+    }
+  }
+}

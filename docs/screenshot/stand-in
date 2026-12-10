@@ -1,0 +1,4 @@
+#!/bin/sh
+# A stand-in for makiba (docs/host-checks/stand-in.md): whatever it is asked,
+# it prints the made-up screen model of the README's screenshot.
+cat "$(dirname "$0")/model.json"

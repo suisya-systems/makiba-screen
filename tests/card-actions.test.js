@@ -184,7 +184,7 @@ function form(own) {
 
 // The controls that only change what the screen shows.
 const VIEW_ONLY = /^(refresh$|machine-|half$|whole$|close$|pick:|side-|fold:|ranges-more$|project:|history)/;
-const isAction = (id) => /^(start|ask|fail|discuss|change|answer-yes|answer-no|pr-open|merge-approve|range-approve|hand-merge-open|task):|^(act|merge|range|restart)-(yes|send|cancel)$|^restart$/.test(id);
+const isAction = (id) => /^(start|ask|fail|discuss|change|answer-yes|answer-no|pr-open|merge-approve|range-end|range-approve|hand-merge-open|task):|^(act|merge|range|restart)-(yes|send|cancel)$|^restart$/.test(id);
 const actionIds = (all) => pressed(all).map(idOf).filter(isAction);
 
 // ---------------------------------------------------------------------------
@@ -236,7 +236,7 @@ const PULLS = { kind: "view", key: "pull_requests" };
 const BAND = ["ask:0", "restart"];
 const FAILURES = ["fail:0", "fail:1"];
 const QUESTION = ["discuss:402", "answer-yes:402", "answer-no:402"];
-const APPROVALS = [BY_HAND, "merge-approve:512", "merge-approve:513", "range-approve:118"];
+const APPROVALS = [BY_HAND, "merge-approve:512", "merge-approve:513", "range-end:118", "range-approve:118"];
 const RANGES = [TASK, "change:90", "change:118", "change:91"];
 const READY = ["start:0", "start:1"];
 const PRS = [`pr-open:${PR}`, "pr-open:example-org/loom-3#1218"];
@@ -326,7 +326,7 @@ for (const [name, o] of LAYOUTS) {
       inFooter(all, [id]);
       under(id, m.merges[k].reason);
     }
-    inFooter(all, ["range-approve:118"]);
+    inFooter(all, ["range-end:118", "range-approve:118"]);
     under("range-approve:118", "#118 · ");
     if (ids.includes("change:90")) {
       const { row, col } = inFooter(all, ["change:90"]);
@@ -397,7 +397,8 @@ for (const [name, o] of LAYOUTS) {
     inFooter(all, ["fail:1"], ["Not from here"]);
     inFooter(all, QUESTION);
     inFooter(all, [BY_HAND]);
-    for (const id of ["merge-approve:512", "merge-approve:513", "range-approve:118", ...READY]) inFooter(all, [id]);
+    for (const id of ["merge-approve:512", "merge-approve:513", ...READY]) inFooter(all, [id]);
+    inFooter(all, ["range-end:118", "range-approve:118"]);
     for (const [k, id] of READY.entries()) {
       const { row, col } = inFooter(all, [id]);
       assert.equal(kidsOf(col).at(-1), row, `${id} ends its entry`);

@@ -75,6 +75,24 @@ retried; when it ends, the screen reads `makiba screen model` once and shows
 range still waits, else under the range's row (at the top of the ranges part
 once the range is no longer drawn), and in the foot.
 
+## Turning down a proposed range
+
+On a proposed range's card among the answer cards (Issue #213), also one
+makiba is still reading, a "Turn it down" control opens a confirmation in the
+card with the command it stands for, and runs nothing; only the person's
+press of its "Turn down now" runs, through the same prefix and machine with
+the settings copied at the first press, first the read-only
+`makiba screen model`, then, only when the range is still proposed there with
+the read the card was drawn from,
+`makiba range end <id> --reason turned-down-by-the-person-on-the-screen`,
+once, one run at a time and never retried; when it ends, the screen reads
+`makiba screen model` once and shows "Turned down range <id>.", makiba's
+first error line, or that nothing was run and why, in the card while the
+range still waits, else at the top of the ranges part, and in the foot.
+
+`range end` also ends an active range and takes no guard: a range approved
+between that read and the run is still ended.
+
 ## Approving a merge
 
 On a pending merge card whose model `approve` control and fields are

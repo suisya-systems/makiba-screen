@@ -101,6 +101,11 @@
     (snapshot, settings revision, stale check results dropped, outcome, the
     one read after) and what a range draws for it. Plain JavaScript
     tested under node.
+  - `range-end.js` — turning down a proposed range from its card on the
+    person's two presses (Issue #213): the read that checks the range is
+    still proposed as shown, the argument vector of `makiba range end`, one
+    run per confirmed press, the act's state, its words and what the card
+    draws for it. Plain JavaScript tested under node.
   - `range-waiting.js` — the ranges that wait for the person's approval
     (Issue #131): one card per proposed range, with the model's status
     words, its id, project and how many Issues it would start, drawn with

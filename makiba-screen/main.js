@@ -1074,6 +1074,7 @@ export default class MakibaScreen extends View {
       this.resumeRun(resumeEnded.commands, cx);
       this.seenRun(seenEnded.commands, cx);
       this.settingsRun(settingsEnded.commands, cx);
+      this.endRun(endEnded.commands, cx);
     });
   }
 

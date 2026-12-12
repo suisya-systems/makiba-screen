@@ -64,7 +64,9 @@ export function readReport(g, lang, repo) {
   const out = [];
 
   // The heading by trigger, with `at` as given.
-  const trigger = own(r, "trigger") && own(W.heading, r.trigger) ? W.heading[r.trigger] : null;
+  // Only a string is looked up: an object or a list as key would be turned
+  // into text (or throw) before the own-key test.
+  const trigger = own(r, "trigger") && typeof r.trigger === "string" && own(W.heading, r.trigger) ? W.heading[r.trigger] : null;
   const when = own(r, "at") && isText(r.at) ? r.at : null;
   if (trigger !== null) out.push(line(when === null ? trigger : `${trigger} · ${when}`, "muted"));
   else {

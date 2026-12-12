@@ -156,7 +156,8 @@ import {
   rangeTypedWords,
   readRangeApprovals,
 } from "./range-approve.js";
-import { issueOpenAction, issueOpenUrl, readWaitingRanges } from "./range-waiting.js";
+import { issueOpenAction, issueOpenUrl, readWaitingRanges, repoOf } from "./range-waiting.js";
+import { readReport, reportIssueUrl } from "./range-report.js";
 import { RANGE_END_START, createRangeEnder, rangeEndAction, rangeEndBusy, rangeEndDraw, rangeEndReduce, rangeEndShownText, readDrafts } from "./range-end.js";
 import { handMergeAction, modelLanguage, readHandMerges } from "./hand-merges.js";
 import { mergeFoldAction, mergeFolds } from "./merge-card.js";
@@ -1963,12 +1964,13 @@ export default class MakibaScreen extends View {
       openPress(opened, rows, (url) => cx.open_url(url));
       return;
     }
-    // An Issue's number in a waiting range's statement (Issue #218): its page,
-    // built again from the shown model, by gpui-kit's open_url; nothing is
-    // sent and no verb is run.
+    // An Issue's number in a waiting range's statement (Issue #218) or in a
+    // range's report (Issue #221): its page, built again from the shown
+    // model, by gpui-kit's open_url; nothing is sent and no verb is run.
     const issueOpen = issueOpenAction(id);
     if (issueOpen !== null) {
-      const url = issueOpenUrl(this.state.phase === "ok" ? this.state.shownModel : null, issueOpen);
+      const shown = this.state.phase === "ok" ? this.state.shownModel : null;
+      const url = issueOpenUrl(shown, issueOpen) ?? reportIssueUrl(shown, issueOpen);
       if (url !== null) cx.open_url(url);
       return;
     }
@@ -3537,19 +3539,36 @@ export default class MakibaScreen extends View {
     const s = this.state;
     if (s.phase !== "ok") return [];
     const t = theme();
-    const tone = (x) => (x === "blocked" ? t.blocked : x === "muted" ? t.muted : t.foreground);
-    // Issue #218: the statement above the buttons; an Issue's number is a
-    // control that opens the Issue when its repository is known.
-    const statement = (l) =>
-      l.open === null
-        ? this.line(l.text, tone(l.tone))
-        : h_flex().min_w(0).items_center().child(this.control(l.open.id, l.open.label, false)).child(div().flex_1().min_w(0).text_color(tone(l.tone)).child(l.open.rest));
+    // Issue #218: the statement above the buttons.
     return s.waiting.map((w) =>
       card(v_flex(), t).child(
         // Issue #213: "Turn it down" stands left of Approve.
-        this.cardRow({ title: w.title, detail: w.detail, state: "needs_you", stateWords: w.ask, age: null, bar: null }, { extra: w.statement.map(statement), foot: [this.rangeEndButton(w.id), this.rangeApproveButton(w.id)], after: [...this.rangeEndLines(w.id), ...this.rangeActLines(w.id)] }),
+        this.cardRow({ title: w.title, detail: w.detail, state: "needs_you", stateWords: w.ask, age: null, bar: null }, { extra: w.statement.map((l) => this.issueLine(l)), foot: [this.rangeEndButton(w.id), this.rangeApproveButton(w.id)], after: [...this.rangeEndLines(w.id), ...this.rangeActLines(w.id)] }),
       ),
     );
+  }
+
+  // One line of a statement (#218) or a report (#221): an Issue's number is
+  // a control that opens the Issue when its repository is known, the rest
+  // of the line after it.
+  issueLine(l) {
+    const t = theme();
+    const tone = l.tone === "blocked" ? t.blocked : l.tone === "muted" ? t.muted : t.foreground;
+    return l.open === null
+      ? this.line(l.text, tone)
+      : h_flex().min_w(0).items_center().child(this.control(l.open.id, l.open.label, false)).child(div().flex_1().min_w(0).text_color(tone).child(l.open.rest));
+  }
+
+  // The selected range's report at its pause or end (Issue #221,
+  // range-report.js), after the card's Issues and before its footer: one
+  // block, its lines SPACE.lines apart; nothing when the report is null or absent.
+  rangeReportLines(id) {
+    const m = this.state.phase === "ok" ? this.state.shownModel : null;
+    const g = m && Array.isArray(m.ranges) ? m.ranges.find((x) => x !== null && typeof x === "object" && x.id === id) : null;
+    const lines = g ? readReport(g, modelLanguage(m), repoOf(m, g)) : [];
+    if (lines.length === 0) return [];
+    const pad = { none: 0, entry: INDENT.entry, nested: INDENT.nested };
+    return [v_flex().gap(SPACE.lines).children(lines.map((l) => div().pl(pad[l.pad]).child(this.issueLine(l))))];
   }
 
   // What a waiting range's card draws for the turn-down (range-end.js).
@@ -3817,6 +3836,8 @@ export default class MakibaScreen extends View {
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
             // Issue #106: the open tasks, then the model's groups, folded.
             .children(this.rangeCardLines(r.card, (it, pad) => div().pl(pad).child(this.taskLine(r.id, it))))
+            // Issue #221: the range's report at its pause or end.
+            .children(this.rangeReportLines(r.id))
             .children(this.rangeFooter(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
             .children(this.talkLines("change", r.id, SPACE.lines))
             .children(this.rangeRowLines(r.id, SPACE.lines));
@@ -4657,6 +4678,8 @@ export default class MakibaScreen extends View {
             .when(r.open !== null, (el) => el.child(this.line(r.open.text, r.open.mark ? t.blocked : t.muted)))
             // Issue #106: the open tasks, then the model's groups, folded.
             .children(this.rangeCardLines(r.card, itemEl))
+            // Issue #221: the range's report at its pause or end.
+            .children(this.rangeReportLines(r.id))
             // Issue #126: the footer row; under it (#96) the confirmation, the line while out, the outcome.
             .children(this.rangeFooter(r.id, r.change ? this.control(`change:${r.id}`, r.changeWords, false) : null))
             .children(this.talkLines("change", r.id, SPACE.blocks))

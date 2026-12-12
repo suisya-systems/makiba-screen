@@ -156,7 +156,7 @@ import {
   rangeTypedWords,
   readRangeApprovals,
 } from "./range-approve.js";
-import { readWaitingRanges } from "./range-waiting.js";
+import { issueOpenAction, issueOpenUrl, readWaitingRanges } from "./range-waiting.js";
 import { RANGE_END_START, createRangeEnder, rangeEndAction, rangeEndBusy, rangeEndDraw, rangeEndReduce, rangeEndShownText, readDrafts } from "./range-end.js";
 import { handMergeAction, modelLanguage, readHandMerges } from "./hand-merges.js";
 import { mergeFoldAction, mergeFolds } from "./merge-card.js";
@@ -1963,6 +1963,15 @@ export default class MakibaScreen extends View {
       openPress(opened, rows, (url) => cx.open_url(url));
       return;
     }
+    // An Issue's number in a waiting range's statement (Issue #218): its page,
+    // built again from the shown model, by gpui-kit's open_url; nothing is
+    // sent and no verb is run.
+    const issueOpen = issueOpenAction(id);
+    if (issueOpen !== null) {
+      const url = issueOpenUrl(this.state.phase === "ok" ? this.state.shownModel : null, issueOpen);
+      if (url !== null) cx.open_url(url);
+      return;
+    }
     // Open on GitHub on a hand-merge card (Issue #129): the same, from the
     // shown model's hand_merges.
     const byHand = handMergeAction(id);
@@ -3528,10 +3537,17 @@ export default class MakibaScreen extends View {
     const s = this.state;
     if (s.phase !== "ok") return [];
     const t = theme();
+    const tone = (x) => (x === "blocked" ? t.blocked : x === "muted" ? t.muted : t.foreground);
+    // Issue #218: the statement above the buttons; an Issue's number is a
+    // control that opens the Issue when its repository is known.
+    const statement = (l) =>
+      l.open === null
+        ? this.line(l.text, tone(l.tone))
+        : h_flex().min_w(0).items_center().child(this.control(l.open.id, l.open.label, false)).child(div().flex_1().min_w(0).text_color(tone(l.tone)).child(l.open.rest));
     return s.waiting.map((w) =>
       card(v_flex(), t).child(
         // Issue #213: "Turn it down" stands left of Approve.
-        this.cardRow({ title: w.title, detail: w.detail, state: "needs_you", stateWords: w.ask, age: null, bar: null }, { foot: [this.rangeEndButton(w.id), this.rangeApproveButton(w.id)], after: [...this.rangeEndLines(w.id), ...this.rangeActLines(w.id)] }),
+        this.cardRow({ title: w.title, detail: w.detail, state: "needs_you", stateWords: w.ask, age: null, bar: null }, { extra: w.statement.map(statement), foot: [this.rangeEndButton(w.id), this.rangeApproveButton(w.id)], after: [...this.rangeEndLines(w.id), ...this.rangeActLines(w.id)] }),
       ),
     );
   }

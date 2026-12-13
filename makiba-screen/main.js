@@ -133,7 +133,7 @@ import {
   bandHasRestartRow,
   RESTART_START,
 } from "./restart.js";
-import { UPDATE_START, buildWords, createUpdateRunner, readUpdate, updateAction, updateBusy, updateDraw, updateReduce, updateStatus, updateTypedWords } from "./update.js";
+import { UPDATE_START, behindWords, buildWords, createUpdateRunner, readUpdate, updateAction, updateBusy, updateDraw, updateReduce, updateStatus, updateTypedWords } from "./update.js";
 import { RESUME_START, createResumeRunner, readResumes, resumeAction, resumeBusy, resumeDraw, resumeMark, resumeOffer, resumeReduce, resumeShownPlace, resumeShownText, resumeTypedWords } from "./resume.js";
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote } from "./answer-note.js";
 import { ACT_START, actAction, actControls, actReduce, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
@@ -2577,7 +2577,18 @@ export default class MakibaScreen extends View {
       .child(renderPullRequests(this, s.prs, { div, v_flex, h_flex, theme: t }))
       .child(viewsElement(s.views, t))
       .child(v_flex().gap(SPACE.lines).children(parts), OWN_BOXES)
-      .child(this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`), OWN_BOXES).el;
+      .child(this.renderRan(), OWN_BOXES).el;
+  }
+
+  // The footnote at the end (the "ran" part, both layouts): the model's
+  // behind_words (Issue #226) in one muted row when it says something, then
+  // the interface and the command that was run.
+  renderRan() {
+    const s = this.state;
+    const behind = behindWords(s.model);
+    const ran = this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`);
+    if (behind === null) return ran;
+    return v_flex().gap(SPACE.lines).child(this.line(behind, theme().muted)).child(ran);
   }
 
   // The model parts no module draws yet, one muted line each.
@@ -2677,7 +2688,7 @@ export default class MakibaScreen extends View {
       case "placeholders":
         return v_flex().gap(SPACE.lines).children(this.placeholderLines(view));
       case "ran":
-        return this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`);
+        return this.renderRan();
       case "secretary":
         return this.renderSecretaryLine(view.secretary);
       case "send":

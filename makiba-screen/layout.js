@@ -43,13 +43,13 @@ const FOOT = Object.freeze(["secretary", "send", "panel"]);
 const REGIONS = Object.freeze({
   three: Object.freeze({
     sidebar: SIDEBAR,
-    centre: Object.freeze(["answers", "ranges", "one_off", "pull_requests", "placeholders", "ran"]),
+    centre: Object.freeze(["answers", "ranges", "one_off", "pull_requests", "placeholders"]),
     foot: FOOT,
     watch: Object.freeze(["failures", "ready"]),
   }),
   two: Object.freeze({
     sidebar: SIDEBAR,
-    centre: Object.freeze(["answers", "ranges", "failures", "ready", "one_off", "pull_requests", "placeholders", "ran"]),
+    centre: Object.freeze(["answers", "ranges", "failures", "ready", "one_off", "pull_requests", "placeholders"]),
     foot: FOOT,
     watch: Object.freeze([]),
   }),

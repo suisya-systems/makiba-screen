@@ -133,7 +133,7 @@ import {
   bandHasRestartRow,
   RESTART_START,
 } from "./restart.js";
-import { UPDATE_START, buildWords, createUpdateRunner, readUpdate, updateAction, updateBusy, updateDraw, updateReduce, updateStatus, updateTypedWords } from "./update.js";
+import { UPDATE_START, behindWords, buildWords, createUpdateRunner, readUpdate, updateAction, updateBusy, updateDraw, updateReduce, updateStatus, updateTypedWords } from "./update.js";
 import { RESUME_START, createResumeRunner, readResumes, resumeAction, resumeBusy, resumeDraw, resumeMark, resumeOffer, resumeReduce, resumeShownPlace, resumeShownText, resumeTypedWords } from "./resume.js";
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote } from "./answer-note.js";
 import { ACT_START, actAction, actControls, actReduce, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
@@ -2523,7 +2523,7 @@ export default class MakibaScreen extends View {
         .when(resumeShown, (el) => el.child(this.renderResumeShownLine()));
     }
     const view = s.view;
-    const parts = this.placeholderLines(view);
+    const parts = this.footnoteLines(view);
     // Issue #103: the merge cards are built once per render, in their place
     // after the answer cards: each control built is a keyboard stop
     // (control()), in the order built.
@@ -2577,6 +2577,14 @@ export default class MakibaScreen extends View {
       .child(renderPullRequests(this, s.prs, { div, v_flex, h_flex, theme: t }))
       .child(viewsElement(s.views, t))
       .child(v_flex().gap(SPACE.lines).children(parts), OWN_BOXES).el;
+  }
+
+  // The footnotes at the end, in both layouts: the placeholder lines, then the
+  // model's behind_words (Issue #226) in one muted row when it says something.
+  footnoteLines(view) {
+    const behind = behindWords(this.state.model);
+    const lines = this.placeholderLines(view);
+    return behind === null ? lines : [...lines, this.line(behind, theme().muted)];
   }
 
   // The model parts no module draws yet, one muted line each.
@@ -2674,7 +2682,7 @@ export default class MakibaScreen extends View {
       case "history":
         return this.renderHistory();
       case "placeholders":
-        return v_flex().gap(SPACE.lines).children(this.placeholderLines(view));
+        return v_flex().gap(SPACE.lines).children(this.footnoteLines(view));
       case "secretary":
         return this.renderSecretaryLine(view.secretary);
       case "send":

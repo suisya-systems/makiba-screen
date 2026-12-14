@@ -72,6 +72,15 @@ export function buildWords(model) {
   return isPlainObject(model) && isText(model.build_words) ? model.build_words : null;
 }
 
+/**
+ * How far the running build is behind the default branch, as the model says
+ * it (Issue #226, makiba#1991), or null: null, absent or not a non-empty
+ * string. Nothing else is read from it.
+ */
+export function behindWords(model) {
+  return isPlainObject(model) && isText(model.behind_words) ? model.behind_words : null;
+}
+
 function isOffer(o) {
   return isPlainObject(o) && isVersion(o.id) && isText(o.next) && isPlainObject(o.words);
 }

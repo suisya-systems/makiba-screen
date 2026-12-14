@@ -111,6 +111,12 @@
     words, its id, project and how many Issues it would start, drawn with
     the answer cards and holding the approve act. Plain JavaScript tested
     under node.
+  - `range-report.js` — a paused or ended range's report
+    (`ranges[].report`, Issue #221): what the selected range's card draws
+    after its Issues and before its footer (the heading, the reason, what
+    landed, what did not and what waits on the person), each Issue's number
+    opening the Issue on GitHub as in a waiting range's statement. Plain
+    JavaScript tested under node.
   - `hand-merges.js` — the pull requests the person merges by hand on
     GitHub (`model.hand_merges`, Issue #129): one card per entry, drawn
     after the answer cards, with what to merge, why, what follows (what

@@ -41,8 +41,8 @@ export function issueOpenAction(id) {
 }
 
 // The repository of a range's project (model.projects[] by slug), or null
-// when it is not recorded or cannot be read.
-function repoOf(model, g) {
+// when it is not recorded or cannot be read. Also read by range-report.js (#221).
+export function repoOf(model, g) {
   const list = isPlainObject(model) && Array.isArray(model.projects) ? model.projects : [];
   const p = list.find((x) => isPlainObject(x) && own(x, "slug") && x.slug === g.project);
   return p && own(p, "repo") && isRepo(p.repo) ? p.repo : null;

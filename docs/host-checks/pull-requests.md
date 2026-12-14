@@ -19,7 +19,10 @@ The pull requests band (Issue #44).
    "not in the model" marks still show.
 Checks 2 to 4 (Issue #134) use the stand-in (stand-in.md); check 5 uses the
 real `makiba` program. The bar is the thin scroll bar at the right edge of
-the part that scrolls; it must be there without moving the pointer.
+the part that scrolls. In one column it must be there without moving the
+pointer; in the middle column it shows only while the column is scrolled or
+the pointer is over it (Issue #229), and the grey words "More below ↓" under
+the column say that more lies below.
 
 2. Room for every row, in the middle column.
    - Load: point the stand-in at
@@ -34,19 +37,24 @@ the part that scrolls; it must be there without moving the pointer.
      "Title 12", and ends under the last one. No row is in a box of its own.
    - Look at the right edge of the middle column, and at each row's **Open
      on GitHub**: no bar is needed here. If one is drawn, write it down; it
-     must not cover a button.
+     must not cover a button. "More below ↓" is not drawn.
 3. No room, in the middle column.
    - Load: keep the same recording and the same view.
    - Make the window about 1440 px wide and about 600 px high.
-   - See, without touching the mouse: the card is cut by the middle column's
-     lower edge, and the bar stands at the middle column's right edge, part
-     way down it. It covers no text and no button.
-   - Put the pointer over the rows and turn the wheel until it stops.
-     "Title 12" comes fully into view, and the bar moves to the bottom. The
+   - See, with the pointer off the middle column: the card is cut by the
+     middle column's lower edge, no bar stands at its right edge, and the
+     grey words "More below ↓" stand under the column, above the
+     secretary's card.
+   - Put the pointer over the rows: the bar shows at the middle column's
+     right edge, part way down it. It covers no text and no button.
+   - Turn the wheel until it stops. "Title 12" comes fully into view, the
+     bar moves to the bottom, and "More below ↓" goes within about a
+     quarter of a second. Turn the wheel up a little: it comes back. The
      secretary's card under the column stays where it is.
+   - Move the pointer off the column and wait: the bar goes.
    - Make the window about 1100 px wide (two columns): the same.
    - Do this once in a dark theme (graphite) and once in the light theme
-     (paper): the bar can be seen in both.
+     (paper): the bar and the words can be seen in both.
 4. One column.
    - Load: keep the same recording. Make the window narrower than 1024 px.
    - See, without touching the mouse: the bar stands at the screen's right
@@ -68,6 +76,7 @@ the part that scrolls; it must be there without moving the pointer.
      opens at a quarter of the height. Then press **Half** at the top of the
      screen, then **Close**.
    - See, at the quarter, at the half and closed: when the rows fit they are
-     all shown; when they do not, the bar is there and the wheel reaches the
+     all shown; when they do not, "More below ↓" stands under the column, the
+     bar shows with the pointer over the rows, and the wheel reaches the
      last row.
    - At **Whole** the screen keeps about 120 px and shows no list, as before.

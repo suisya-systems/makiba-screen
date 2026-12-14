@@ -202,6 +202,7 @@ import {
 import { MENU_ID, chosenRow, menuBoxed, menuKey, menuReveal } from "./project-menu.js";
 import { columnChildren, readyBoxed, readyReveal, readyShown, READY_ALL_ID } from "./reveal.js";
 import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed } from "./boxes.js";
+import { moreBelow, CENTRE_END_MS, MORE_BELOW_ID, MORE_BELOW_WORDS } from "./more-below.js";
 import { REREAD_MS, SETTLE_MS, tickWants, actsBusy, readKey, inPlaceApply, keepCursor, settleAim } from "./reread.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
@@ -329,19 +330,23 @@ function theme() {
   return (drawTheme ??= screenTheme(hostTheme()));
 }
 
-// A scrolling area with a bar that stays in view while there is more than
-// fits (Issue #134): a bar that overflow_y_scrollbar() paints follows the
-// theme and may hide at rest. The bar finds the area by its id, which must
-// scroll by overflow_y_scroll() (gpui-kit.d.ts, Scrollbar). Scrollbar is read
-// from the module's namespace, so a host without it still draws the area.
-function scrollWithBar(id, area) {
+// A scrolling area with a bar of a mode of its own (gpui-kit.d.ts,
+// ScrollbarMode): "always" stays in view while there is more than fits
+// (Issue #134), where a bar that overflow_y_scrollbar() paints follows the
+// theme and may hide at rest. The centre pane asks for "hover", shown only
+// while it is scrolled or hovered, and says that more lies below with a
+// marker of its own (Issue #229, more-below.js). The bar finds the area by
+// its id, which must scroll by overflow_y_scroll() (gpui-kit.d.ts,
+// Scrollbar). Scrollbar is read from the module's namespace, so a host
+// without it still draws the area.
+function scrollWithBar(id, area, mode = "always") {
   const bar = gpuiBase.Scrollbar;
   return v_flex()
     .relative()
     .flex_1()
     .min_h_0()
     .child(area)
-    .when(bar !== undefined, (el) => el.child(bar.vertical(id).absolute().inset_0().mode("always")));
+    .when(bar !== undefined, (el) => el.child(bar.vertical(id).absolute().inset_0().mode(mode)));
 }
 
 // The parts of the one column (Issue #65, round 3: each part a card on the
@@ -552,6 +557,10 @@ export default class MakibaScreen extends View {
     this.screenWidth = null;
     // The layout of the last render ("one", "two" or "three").
     this.layout = "one";
+    // Whether the last render drew the centre's marker of more below (Issue
+    // #229); a tick of CENTRE_END_MS compares it with the centre's handle.
+    this.centreMoreDrawn = false;
+    if (!checking()) cx.timer.every(CENTRE_END_MS, (cx) => this.followCentreEnd(cx));
     // herdr-app mods have no setTimeout: an open is followed on one
     // cx.timer.every, which reads nothing while no open waits.
     if (!checking()) cx.timer.every(OPEN_LOOK_MS, (cx) => this.followOpen(cx));
@@ -2397,6 +2406,16 @@ export default class MakibaScreen extends View {
     return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, small ?? own ?? controlLook(id), chosenSize(id, this.panelState.panel.size));
   }
 
+  // One tick of the timer (Issue #229): scrolling the centre does not render
+  // the screen, and its handle holds the last layout's position, so a tick
+  // asks for one render when the marker of more below as drawn no longer
+  // matches the handle (more-below.js); otherwise it asks for nothing. In
+  // one column there is no marker to keep.
+  followCentreEnd(cx) {
+    if (this.layout === "one") return;
+    if (moreBelow(this.bodyScroll) !== this.centreMoreDrawn) cx.notify();
+  }
+
   // One tick of the timer: while an open waits, look once at herdr-app's
   // panes (conversation.js openTick through panelReduce); with no open
   // waiting, nothing is read.
@@ -2755,6 +2774,9 @@ export default class MakibaScreen extends View {
     }
     // Where the ready rows are, for the keys' cursor (revealCursor).
     this.readyPlace = { mode, shown, ready };
+    // Issue #229: whether the centre holds more below, from its handle's
+    // last layout; followCentreEnd compares the handle with this.
+    this.centreMoreDrawn = moreBelow(this.bodyScroll);
     return v_flex()
       .flex_1()
       .min_h_0()
@@ -2790,7 +2812,14 @@ export default class MakibaScreen extends View {
                     .overflow_y_scroll()
                     .track_scroll(this.bodyScroll)
                     .children(built.centre),
+                  "hover",
                 ),
+              )
+              // Issue #229: the centre's bar hides at rest, so a marker under
+              // it says that more lies below, while the end is not in view
+              // (followCentreEnd keeps it in step with the scrolling).
+              .when(this.centreMoreDrawn, (el) =>
+                el.child(div().id(MORE_BELOW_ID).flex_none().min_w(0).text_color(t.muted).child(MORE_BELOW_WORDS)),
               )
               .when(built.foot.length > 0, (el) => el.child(card(v_flex(), t).flex_none().gap(SPACE.pieces).children(built.foot))),
           )
@@ -4822,6 +4851,9 @@ export default class MakibaScreen extends View {
       if ((mode === "one") !== (this.layout === "one")) this.menuOpen = false;
       this.menuDrawn = false;
       this.layout = mode;
+      // Issue #229: the marker of more below is the centre's alone; the one
+      // column's body keeps its bar in view. renderColumns sets it again.
+      this.centreMoreDrawn = false;
       // In one column the ready rows are in their box, if they have one;
       // renderColumns says where they are in columns.
       this.readyPlace = { mode: "one", ready: s.ready };

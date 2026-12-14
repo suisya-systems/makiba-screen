@@ -1,7 +1,9 @@
 // Issue #134: the pull request list uses the height there is. Every row is
 // drawn with no box of its own between it and the area that scrolls (the
-// centre column, or the one column's body), and that area has a bar that
-// stays in view, so it shows that there is more. main.js's render() runs
+// centre column, or the one column's body), and that area has a bar. The one
+// column's bar stays in view; the centre's shows while it is scrolled or
+// hovered (Issue #229), and tests/centre-more-below.test.js pins the cue
+// that says there is more. main.js's render() runs
 // over a stand-in of herdr-app's modules (tests/pr-list-height-stand-in/);
 // pixels and the scrolling itself are host checks. Runs under `node --test`
 // with no herdr-app.
@@ -62,10 +64,10 @@ const FIXTURES = [
 ];
 
 for (const [name, file, count, titlesOf] of FIXTURES) {
-  for (const [layout, width, areaId] of [
-    ["three columns", 1440, "centre-scroll"],
-    ["two columns", 1100, "centre-scroll"],
-    ["one column", 900, "body-scroll"],
+  for (const [layout, width, areaId, barMode] of [
+    ["three columns", 1440, "centre-scroll", "hover"],
+    ["two columns", 1100, "centre-scroll", "hover"],
+    ["one column", 900, "body-scroll", "always"],
   ]) {
     const stdout = readFileSync(new URL(`./fixtures/${file}`, import.meta.url), "utf8");
 
@@ -84,7 +86,7 @@ for (const [name, file, count, titlesOf] of FIXTURES) {
       }
     });
 
-    test(`${name}, ${layout}: the area scrolls and has a bar that stays in view`, async () => {
+    test(`${name}, ${layout}: the area scrolls and has a bar (mode ${barMode})`, async () => {
       const all = nodes(await drawnAt(stdout, width));
       const areas = all.filter((n) => n.rec && n.rec.id === areaId);
       assert.equal(areas.length, 1, areaId);
@@ -96,7 +98,7 @@ for (const [name, file, count, titlesOf] of FIXTURES) {
       const bars = beside.kids.map(record).filter((r) => r && r.bar !== null && r.bar.id === areaId);
       assert.equal(bars.length, 1, "one bar of the area's id beside it");
       assert.equal(bars[0].bar.axis, "vertical");
-      assert.deepEqual(bars[0].calls.filter((c) => c[0] === "mode"), [["mode", "always"]]);
+      assert.deepEqual(bars[0].calls.filter((c) => c[0] === "mode"), [["mode", barMode]]);
     });
   }
 }

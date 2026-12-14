@@ -138,6 +138,7 @@ import { RESUME_START, createResumeRunner, readResumes, resumeAction, resumeBusy
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote } from "./answer-note.js";
 import { ACT_START, actAction, actControls, actReduce, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import { readConfirmWords, wordMarks } from "./answer-words.js";
+import { FACE, FOLDED, answerFoldAction, answerFoldId, cardWordMarks, outcomeKey, partLine, readAnswerParts, readCardWords, sentKeys } from "./answer-parts.js";
 import { issueLine } from "./issue.js";
 import { SETTINGS_START, SETTINGS_WORDS, createSettingRunner, createWaker, dropScreen, readSettings, screenToken, settingsBusy, settingsHold, settingsReduce, settingsTakes } from "./settings.js";
 import { SettingsDialog } from "./settings-view.js";
@@ -659,6 +660,9 @@ export default class MakibaScreen extends View {
     // own state; it sends nothing. A Refresh keeps it. The two maps are of
     // the folds drawn at the last render.
     this.summaryFolds = [];
+    // The answer cards' "Background and why" folds opened in place
+    // (answer-parts.js): the screen's own state; it sends nothing.
+    this.answerFolds = [];
     this.summaryDrawn = new Map();
     this.readyFolds = new Map();
     // Whether every ready row is drawn (Issue #186, reveal.js readyShown): the
@@ -896,6 +900,7 @@ export default class MakibaScreen extends View {
     this.centre = centreReduce(this.centre, { type: "settings_changed" });
     this.issueLists = [];
     this.summaryFolds = [];
+    this.answerFolds = [];
     this.readyAll = false;
     this.history = historyReduce(this.history, { type: "settings_changed" }).state;
     this.filter = filterReduce(this.filter, { type: "settings_changed" });
@@ -1964,6 +1969,12 @@ export default class MakibaScreen extends View {
     // A summary's fold (Issue #167): the screen's own state; nothing is sent.
     if (summaryAction(id) !== null) {
       this.summaryFolds = foldToggle(this.summaryFolds, id);
+      cx.notify();
+      return;
+    }
+    // An answer card's "Background and why": the screen's own state; nothing is sent.
+    if (answerFoldAction(id) !== null) {
+      this.answerFolds = foldToggle(this.answerFolds, id);
       cx.notify();
       return;
     }
@@ -3466,6 +3477,7 @@ export default class MakibaScreen extends View {
               el.child(div().id(`question-${c.id}`).h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground))),
             )
             .when(!questionBoxed(c.question), (el) => el.child(this.line(c.question, t.foreground)))
+            .children(this.answerPartLines(c.id))
             .when(this.discussing.includes(c.id), (el) => el.child(this.line(words.discussing, t.muted)))
             .children(this.footer(this.actFooter(c.id, this.control(`discuss:${c.id}`, words.discuss, false))))
             .children(this.talkLines("discuss", c.id))
@@ -3568,9 +3580,47 @@ export default class MakibaScreen extends View {
         : [];
     // Issue #99: which answer the secretary recommends.
     const rec = drawn.recommended ? [this.line(drawn.recommended, t.foreground)] : [];
+    // Option B (pending entry 1255): what the answer being sent leads to.
+    const follows = this.partLines(id, sentKeys(this.answerParts(id).parts, [outcomeKey(this.actState.answer)]), "act-part", t.muted);
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
     // Both cards that draw this leave 4 px between their lines.
-    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...this.markLines(this.state.confirm.marks), ...rec, ...q], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
+    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...this.markLines(this.state.confirm.marks), ...rec, ...q, ...follows], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
+  }
+
+  // The parts of the entry drawn on its card (answer-parts.js).
+  answerParts(id) {
+    return readAnswerParts(this.state.shownModel, id);
+  }
+
+  // One line for each part of `keys`, labelled in the model's words; a long
+  // one stands in a box of fixed height that scrolls, as the question does
+  // (boxes.js questionBoxed). Then the marks of the words drawn.
+  partLines(id, keys, box, color) {
+    const read = readCardWords(this.state.shownModel);
+    const { parts } = this.answerParts(id);
+    const lines = keys.map((key) => {
+      const text = partLine(read.words[key], parts[key]);
+      return questionBoxed(text) ? div().id(`${box}-${key}-${id}`).h(96).overflow_y_scrollbar().child(this.line(text, color)) : this.line(text, color);
+    });
+    return keys.length === 0 ? [] : [...lines, ...this.markLines(cardWordMarks(read, keys))];
+  }
+
+  // Under an answer card's question (option B, pending entry 1255): the
+  // recommendation, what yes and what no lead to, then the "Background and
+  // why" fold, whose press only opens or closes it, and what it holds while
+  // it is open; a part that cannot be read is a mark.
+  answerPartLines(id) {
+    const t = theme();
+    const { parts, marks } = this.answerParts(id);
+    const out = [...this.partLines(id, sentKeys(parts, FACE), "part", t.foreground), ...marks.map((x) => this.line(x, t.blocked))];
+    const folded = sentKeys(parts, FOLDED);
+    const foldId = answerFoldId(id);
+    if (folded.length === 0 || foldId === null) return out;
+    const read = readCardWords(this.state.shownModel);
+    const open = this.answerFolds.includes(foldId);
+    out.push(h_flex().child(this.control(foldId, `${read.words.more} ▾`, open)), ...this.markLines(cardWordMarks(read, ["more"])));
+    if (open) out.push(...this.partLines(id, folded, "part", t.muted));
+    return out;
   }
 
   // The optional note in an answer's confirmation (Issue #100): its label,
@@ -4688,6 +4738,7 @@ export default class MakibaScreen extends View {
               questionBoxed(c.question)
                 ? div().id(`question-${c.id}`).h(96).overflow_y_scrollbar().child(this.line(c.question, t.foreground))
                 : this.line(c.question, t.foreground),
+              ...this.answerPartLines(c.id),
               ...(this.discussing.includes(c.id) ? [this.line(s.cards.words.discussing, t.muted)] : []),
             ], after: [...this.talkLines("discuss", c.id), ...this.actLines(c.id, c.question), ...this.resumeLines(c.id)] }),
           );

@@ -195,8 +195,9 @@ into a terminal.
 "Open on GitHub" (on a pull request, a range's open task or a pull request
 to merge by hand) and the links of a project's landings open that page on
 github.com in the browser; nothing is sent and no verb runs. Filtering by
-repository, choosing a view or a range, folding and unfolding, and Dismiss
-change only what the screen draws.
+repository, choosing a view or a range, folding and unfolding (an answer
+card's "Background and why" too), and Dismiss change only what the screen
+draws.
 
 ## The conversation panel
 

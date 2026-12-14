@@ -108,7 +108,7 @@ test("the regions: the range entries after the projects; the centre shows the an
     assert.deepEqual(range.foot, [...base.foot], mode);
     assert.deepEqual(range.centre.slice(0, 2), ["answers", "ranges"], mode);
     assert.ok(!range.centre.includes("one_off") && !range.centre.includes("pull_requests"), `${mode}: only the selection`);
-    assert.deepEqual(range.centre.slice(-2), ["placeholders", "ran"], mode);
+    assert.equal(range.centre.at(-1), "placeholders", mode);
     for (const [key, part] of VIEW_SELECTIONS) {
       const r = selectRegions(base, { kind: "view", key });
       assert.deepEqual(r.centre.slice(0, 2), ["answers", part], `${mode} ${key}`);
@@ -125,8 +125,8 @@ test("the regions: the range entries after the projects; the centre shows the an
   assert.deepEqual(selectRegions(three, { kind: "view", key: "issues" }).watch, ["failures"]);
   // Two columns: the folded parts stay in the centre under the selection.
   const two = layoutRegions("two");
-  assert.deepEqual(selectRegions(two, CENTRE_START).centre, ["answers", "ranges", "failures", "ready", "placeholders", "ran"]);
-  assert.deepEqual(selectRegions(two, { kind: "view", key: "issues" }).centre, ["answers", "ready", "failures", "placeholders", "ran"]);
+  assert.deepEqual(selectRegions(two, CENTRE_START).centre, ["answers", "ranges", "failures", "ready", "placeholders"]);
+  assert.deepEqual(selectRegions(two, { kind: "view", key: "issues" }).centre, ["answers", "ready", "failures", "placeholders"]);
 });
 
 test("one control per range, worded by the model; the range the band shows is the one highlighted", () => {

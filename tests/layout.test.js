@@ -39,7 +39,6 @@ const TODAY = [
   "send",
   "panel",
   "placeholders",
-  "ran",
 ];
 
 // The text of one method of main.js's class, from its head to its closing brace.

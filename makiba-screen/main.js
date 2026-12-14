@@ -353,7 +353,7 @@ function scrollWithBar(id, area, mode = "always") {
 // ground, as in columns): child(x) stands x in a card of its own; child(x,
 // OWN_BOXES) adds x as it is, for the parts that draw their own boxes or
 // stand on the ground in columns too (renderColumns columnBox: answers,
-// failures, placeholders, ran; the band, which has its own bordered box;
+// failures, placeholders; the band, which has its own bordered box;
 // the foot's card of the secretary, send and panel lines). `when` hands the
 // stack itself to its branch; `el` is the element built.
 const OWN_BOXES = true;
@@ -2533,7 +2533,7 @@ export default class MakibaScreen extends View {
         .gap(SPACE.rows)
         .child(div().text_color(t.blocked).font_semibold().child("Could not read makiba screen model"))
         .child(this.text("error-message", plain(s.message)))
-        .when(s.ran !== null, (el) => el.child(this.text("error-ran", `Ran: ${plain(s.ran)}`)))
+        .when(s.ran !== null, (el) => el.child(this.text("error-ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`)))
         .when(restartShown, (el) => el.child(this.dismissable(this.renderRestartLine(), this.restartState.shown, "restart-dismiss")))
         .when(updateShown, (el) => el.child(this.renderUpdateLine()))
         .when(actShown, (el) => el.child(this.dismissable(this.renderActLine(), this.actState.shown, "act-dismiss")))
@@ -2544,7 +2544,7 @@ export default class MakibaScreen extends View {
         .when(resumeShown, (el) => el.child(this.renderResumeShownLine()));
     }
     const view = s.view;
-    const parts = this.placeholderLines(view);
+    const parts = this.footnoteLines(view);
     // Issue #103: the merge cards are built once per render, in their place
     // after the answer cards: each control built is a keyboard stop
     // (control()), in the order built.
@@ -2597,19 +2597,15 @@ export default class MakibaScreen extends View {
       // The pull requests band (Issue #30, read in prs.js, drawn by prs-view.js).
       .child(renderPullRequests(this, s.prs, { div, v_flex, h_flex, theme: t }))
       .child(viewsElement(s.views, t))
-      .child(v_flex().gap(SPACE.lines).children(parts), OWN_BOXES)
-      .child(this.renderRan(), OWN_BOXES).el;
+      .child(v_flex().gap(SPACE.lines).children(parts), OWN_BOXES).el;
   }
 
-  // The footnote at the end (the "ran" part, both layouts): the model's
-  // behind_words (Issue #226) in one muted row when it says something, then
-  // the interface and the command that was run.
-  renderRan() {
-    const s = this.state;
-    const behind = behindWords(s.model);
-    const ran = this.text("ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`);
-    if (behind === null) return ran;
-    return v_flex().gap(SPACE.lines).child(this.line(behind, theme().muted)).child(ran);
+  // The footnotes at the end, in both layouts: the placeholder lines, then the
+  // model's behind_words (Issue #226) in one muted row when it says something.
+  footnoteLines(view) {
+    const behind = behindWords(this.state.model);
+    const lines = this.placeholderLines(view);
+    return behind === null ? lines : [...lines, this.line(behind, theme().muted)];
   }
 
   // The model parts no module draws yet, one muted line each.
@@ -2707,9 +2703,7 @@ export default class MakibaScreen extends View {
       case "history":
         return this.renderHistory();
       case "placeholders":
-        return v_flex().gap(SPACE.lines).children(this.placeholderLines(view));
-      case "ran":
-        return this.renderRan();
+        return v_flex().gap(SPACE.lines).children(this.footnoteLines(view));
       case "secretary":
         return this.renderSecretaryLine(view.secretary);
       case "send":
@@ -4194,13 +4188,13 @@ export default class MakibaScreen extends View {
   // A child of a column as a card (round 3): a part, or one ready row; the
   // ready heading and words stay on the ground as its title; parts that
   // already draw their own boxes (answers, failures), the filter line and
-  // the footnotes (placeholders, ran) are not wrapped. The foot's parts
+  // the footnotes (placeholders) are not wrapped. The foot's parts
   // share one card (renderColumns).
   columnBox(c, el) {
     const t = theme();
     if (c.kind === "row") return card(el, t);
     if (c.kind !== "part") return el;
-    if (["answers", "failures", "filter", "placeholders", "ran", "secretary", "send", "panel"].includes(c.name)) return el;
+    if (["answers", "failures", "filter", "placeholders", "secretary", "send", "panel"].includes(c.name)) return el;
     return card(el, t);
   }
 

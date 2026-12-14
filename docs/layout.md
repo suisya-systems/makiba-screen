@@ -207,3 +207,6 @@
   picture, the made-up data and the stand-in that show it again.
 - `tests/` — `node --test` tests of the modules and of `main.js` drawn under
   stand-ins of herdr-app, with fixtures.
+- `tools/preview.js`, `tools/preview/` — a preview of the screen or of one
+  part, drawn by `main.js` under a stand-in of herdr-app and written as an
+  HTML page ([`preview.md`](preview.md)).

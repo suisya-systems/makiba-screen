@@ -147,6 +147,9 @@ git ls-files -z '*.js' | xargs -0 -r -n1 node --check
 node --test "tests/*.test.js"
 ```
 
+To show a proposed look, make a picture of a card from the screen's own
+code: [the preview](docs/preview.md).
+
 ## License
 
 makiba-screen is under the MIT License: see [`LICENSE`](LICENSE).

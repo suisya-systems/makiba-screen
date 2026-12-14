@@ -50,10 +50,10 @@ screen runs.
 3. With the real `makiba` program: in your login shell (a terminal outside
    herdr-app, for example a WSL tab of Windows Terminal), type
    `makiba down`, then press Refresh on the screen. While makiba is down
-   the screen shows its usual read error (the message and "Ran: ..."), and
-   no band. Type `makiba up`, press Refresh again: the screen reads the
-   model, and after a restart onto the installed binary the
-   binary_replaced row and the line under it are gone.
+   the screen shows its usual read error (the message and
+   "interface 2 · ran: ..."), and no band. Type `makiba up`, press
+   Refresh again: the screen reads the model, and after a restart onto the
+   installed binary the binary_replaced row and the line under it are gone.
 4. With `stand-in-restart`, press Refresh, then click **Restart**. The
    Restart button goes away; under the hint a new line reads "Restart
    makibad onto the installed binary; the runs and terminals are kept.",

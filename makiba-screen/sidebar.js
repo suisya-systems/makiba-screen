@@ -38,7 +38,7 @@ const WATCH_PARTS = Object.freeze(["failures", "ready"]);
 const HISTORY_ID = "side-history";
 
 /** The parts the centre ends with, whatever is selected. */
-const CENTRE_TAIL = Object.freeze(["placeholders", "ran"]);
+const CENTRE_TAIL = Object.freeze(["placeholders"]);
 
 function has(o, k) {
   return o !== null && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, k);
@@ -109,9 +109,8 @@ export function selectionPart(centre) {
  * the one column, stays null): the sidebar with the range entries
  * ("ranges_side") after the projects; the centre with the answer cards,
  * then the selection's part, then the watch column's parts folded into it
- * (in "two") that the selection does not show, then the placeholders and
- * the ran line; the watch column without the selection's part. A part is
- * never in two regions.
+ * (in "two") that the selection does not show, then the placeholders; the
+ * watch column without the selection's part. A part is never in two regions.
  */
 export function selectRegions(regions, centre) {
   if (!isPlainObject(regions)) return null;

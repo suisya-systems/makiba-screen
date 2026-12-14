@@ -73,10 +73,13 @@ export const div = () => element("div");
 export const v_flex = () => element("v_flex");
 export const h_flex = () => element("h_flex");
 export const TextView = {
-  // The screen hands TextView only plain text (main.js text(), plain()).
+  // The screen hands TextView only plain text, each Markdown sign escaped
+  // with a backslash (main.js text(), plain()); a backslash before ASCII
+  // punctuation is that sign itself in Markdown (CommonMark, backslash
+  // escapes), so the words are drawn without it.
   markdown(_id, md) {
     const el = element("div");
-    el[TREE].kids.push(String(md));
+    el[TREE].kids.push(String(md).replace(/\\([!-/:-@[-`{-~])/g, "$1"));
     return el;
   },
 };

@@ -188,7 +188,10 @@ export function pageOf(root, width, shown = null, font = "Geist") {
     };
     walk(root, []);
   }
-  const draw = (x, hide, partOrIn) => {
+  // whole: x and everything under it is drawn as the screen built it (the
+  // part, or a box left out or invisible: its own hide style is inherited,
+  // and what is in it keeps its size).
+  const draw = (x, hide, whole) => {
     if (typeof x === "string") return `<span${hide ? ` style="${hide}"` : ""}>${escapeText(x)}</span>`;
     const own = recordOf(x);
     if (!own) {
@@ -213,13 +216,12 @@ export function pageOf(root, width, shown = null, font = "Geist") {
         else css.push([p, v]);
       }
     }
-    const isIn = partOrIn || inside.has(own);
     const row = css.some(([p, v]) => p === "flex-direction" && v === "row");
     const kids = own.kids.map((k) => {
-      if (shown === null || isIn) return draw(k, "", true);
+      if (shown === null || whole || inside.has(own)) return draw(k, "", true);
       const ko = recordOf(k);
       if (ko !== null && (keep.has(ko) || inside.has(ko))) return draw(k, "", false);
-      return draw(k, row ? "visibility:hidden" : "display:none", false);
+      return draw(k, row ? "visibility:hidden" : "display:none", true);
     });
     if (own.kind === "input" && own.input !== null) kids.push(`<span>${escapeText(String(own.input.value() ?? ""))}</span>`);
     const style = [...css.map(([p, v]) => `${p}:${v}`), ...(hide ? [hide] : [])].join(";");

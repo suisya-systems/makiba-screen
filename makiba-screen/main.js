@@ -204,6 +204,7 @@ import { columnChildren, readyBoxed, readyReveal, readyShown, READY_ALL_ID } fro
 import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed } from "./boxes.js";
 import { moreBelow, CENTRE_END_MS, MORE_BELOW_ID, MORE_BELOW_WORDS } from "./more-below.js";
 import { REREAD_MS, SETTLE_MS, tickWants, actsBusy, readKey, inPlaceApply, keepCursor, settleAim } from "./reread.js";
+import { TAB_NAME, tabsToName } from "./tab-name.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -225,7 +226,21 @@ async function runPanel(steps) {
     if (step.name === "terminal.keep" && step.args && step.args.place === "right" && !besideFocused(focusedPane(), listPanes())) {
       throw new Error("the screen is not focused");
     }
+    // Before the secretary's terminal joins the screen's tab (Issue #217).
+    if (step.name === "terminal.keep") nameScreenTabs();
     await run(step.name, step.args);
+  }
+}
+
+// Names each tab of the screen's own that nobody named (Issue #217,
+// tab-name.js). Where herdr-app refuses, the tab stays unnamed and nothing
+// else changes.
+function nameScreenTabs() {
+  try {
+    const spaces = typeof herdr.spaces === "function" ? herdr.spaces() : null;
+    for (const id of tabsToName(listPanes(), spaces)) run("tab.rename", { id, name: TAB_NAME });
+  } catch {
+    // The panel and the screen work without the name.
   }
 }
 
@@ -698,6 +713,7 @@ export default class MakibaScreen extends View {
         }
       });
     }
+    if (!checking()) nameScreenTabs();
     this.refresh(cx);
   }
 

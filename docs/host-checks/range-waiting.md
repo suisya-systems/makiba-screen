@@ -37,7 +37,7 @@ For checks 1 to 4, use the stand-in (stand-in.md) with
    its empty field, and nowhere else on the screen. Click **Cancel**: it
    closes and the button is back. Nothing ran.
 5. With the real `makiba` program, when a range is proposed for you: its
-   card is there after **Refresh** (or within 90 seconds). Once you
+   card is there after **Refresh** (or within 15 seconds). Once you
    approve it, or the secretary ends or replaces it, the card is gone at
    the next read.
 6. Point **makiba program** at a stand-in file holding these two lines,

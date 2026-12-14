@@ -14,7 +14,7 @@ secretary's line. When the card is no longer drawn after that read (a real
 answer removes the entry), the line stands once at the top of the answers
 part instead. A success line ends at the first readable read after the
 one its run owes in which the entry is no longer listed (the next Refresh
-or the 90 s re-read, Issue #121), and stays while the entry is listed; a
+or the 15 s re-read, Issue #121), and stays while the entry is listed; a
 failure line stays through Refresh and re-reads, until the person presses
 **Dismiss** under its copy in the foot (Issue #125). Either goes at the next
 Answer press (unless the settings changed while it ran: then nothing is shown or read;
@@ -153,7 +153,7 @@ column.
     (and no `/abs/path/answered` file), in one column and in three
     columns: Answer yes, then Send yes, and press nothing more. "Answered
     entry 307: yes." stands at the top of the answers part and in the foot
-    after the one read; within two minutes (the 90 s re-read) both lines
+    after the one read; within half a minute (the 15 s re-read) both lines
     are gone by themselves, and nothing ran (no new "Answering entry
     307…"). Remove `/abs/path/answered`. Then with `stand-in-answer-fails`:
     Answer no, then Send no; wait two minutes and press **Refresh**: the

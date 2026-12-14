@@ -3,8 +3,8 @@
 //
 // A read-only herdr-app view. On open and on Refresh it runs
 // `makiba screen model` once (no overlap, no retry) with the program, machine
-// and prefix the person set (and, while open, once every 90 s in place:
-// Issue #101, reread.js), checks the interface, and draws the band of the
+// and prefix the person set (and, while open, once every 15 s in place:
+// Issues #101, #220, reread.js), checks the interface, and draws the band of the
 // whole organization, the secretary's line, the top line under the header
 // (Issue #26, top.js: the model's words, never raw `key: value` lines) and
 // the other model parts as placeholders. Its one exception to read-only (Issue #17,
@@ -589,8 +589,12 @@ export default class MakibaScreen extends View {
     // one more render paints the cursor's border; this timer does nothing
     // otherwise (a mod has no setTimeout).
     this.cursorSettle = false;
+    // Issue #220: a re-read held back by an act or a hidden window, made up
+    // as soon as that ends.
+    this.readHeld = false;
     if (!checking())
       cx.timer.every(SETTLE_MS, (cx) => {
+        this.readMissed(cx);
         if (!this.cursorSettle) return;
         this.cursorSettle = false;
         cx.notify();
@@ -932,6 +936,7 @@ export default class MakibaScreen extends View {
     if (this.centre.kind === "history") this.historyEvent({ type: this.layout !== "one" ? "refresh" : "leave" }, cx);
     cx.notify();
     const revision = this.revision;
+    if (!actsBusy(this.rereadSnapshot())) this.readHeld = false;
     // Issue #75: a read out holds back the read owed after a restart.
     this.restartState = restartReduce(this.restartState, { type: "read_start" }).state;
     // Issue #95: and the read owed after an answer.
@@ -999,8 +1004,18 @@ export default class MakibaScreen extends View {
   // and only when tickWants allows: never while the settings changed, a read
   // is out, or an act is open, running or owed its read.
   tick(cx) {
-    if (!tickWants(this.rereadSnapshot()).read) return;
-    this.readInPlace(cx);
+    const s = this.rereadSnapshot();
+    if (tickWants(s).read) this.readInPlace(cx);
+    else if (actsBusy(s) || s.visible === false) this.readHeld = true;
+  }
+
+  // Issue #220: looked at every SETTLE_MS, so every way an act or a
+  // confirmation closes is seen here and none is listed. A read that starts
+  // with no act busy (the one an act owes) makes up what was held.
+  readMissed(cx) {
+    const s = this.rereadSnapshot();
+    if (actsBusy(s)) this.readHeld = true;
+    else if (this.readHeld && tickWants(s).read) this.readInPlace(cx);
   }
 
   // What tickWants and inPlaceApply read: the phase, the read out, and every
@@ -1008,6 +1023,7 @@ export default class MakibaScreen extends View {
   rereadSnapshot() {
     return {
       checking: checking(),
+      visible: herdr.window?.()?.visible,
       phase: this.state.phase,
       reading: this.refresher.running,
       restart: this.restartState,
@@ -1037,6 +1053,7 @@ export default class MakibaScreen extends View {
     if (!prefix.ok) return;
     this.runSettings = { program, on: this.settings.on, prefix: prefix.prefix };
     const revision = this.revision;
+    if (!actsBusy(this.rereadSnapshot())) this.readHeld = false;
     this.restartState = restartReduce(this.restartState, { type: "read_start" }).state;
     this.actState = actReduce(this.actState, { type: "read_start" }).state;
     this.rangeState = rangeApproveReduce(this.rangeState, { type: "read_start" }).state;
@@ -1052,6 +1069,8 @@ export default class MakibaScreen extends View {
       // Taken before the read's end is counted: a read owed by an act that
       // ended while this one was out still counts as busy.
       const busy = actsBusy(this.rereadSnapshot());
+      // Dropped below for a busy act: made up once nothing is busy (#220).
+      if (busy) this.readHeld = true;
       const endEnded = rangeEndReduce(this.endState, { type: "read_end" });
       this.endState = endEnded.state;
       const updateEnded = updateReduce(this.updateState, { type: "read_end" });

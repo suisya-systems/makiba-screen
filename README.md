@@ -27,8 +27,8 @@ The words that come from makiba are in the language makiba writes them in.
 
 ## It does nothing you did not press
 
-On its own the screen only reads: when it opens, on **Refresh** and every
-90 seconds. It never sends, answers, approves, restarts or updates anything
+On its own the screen only reads: when it opens, on **Refresh**, every
+15 seconds while its window shows, and when an act or a confirmation closes. It never sends, answers, approves, restarts or updates anything
 without your press, and an approval first shows you what you approve. It never
 builds a shell line and never types into a terminal.
 [What each press runs](docs/presses.md) lists every command.

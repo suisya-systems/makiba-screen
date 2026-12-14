@@ -1,8 +1,10 @@
 # Re-reading the model by itself, in place
 
 While the screen is open, it reads `makiba screen model` by itself once
-every 90 seconds (Issue #101), with the same program, machine and prefix as
-Refresh. The read after an answer, a restart or a range approval is drawn the same way
+every 15 seconds (Issues #101, #220), with the same program, machine and
+prefix as Refresh. It does not read while its window is hidden; a read held
+back by that, or by an act or a confirmation, is made as soon as it ends.
+The read after an answer, a restart or a range approval is drawn the same way
 (Issue #104): the last drawing stays while the read is out, and the new one
 replaces it in place, with no "Loading…", the columns kept, the scroll kept
 and the keyboard cursor on the same control. An answer that is the same as
@@ -23,7 +25,7 @@ use the real makiba.
    stays where you left it and the bold border stays on the same control.
    Refresh still shows "Loading…" when you press it.
 2. With the screen open on the real makiba, rebuild makiba so that its
-   binary is replaced. Do not press Refresh. Within 90 seconds (and the
+   binary is replaced. Do not press Refresh. Within 15 seconds (and the
    time of one read) the band of the whole organization shows the
    binary_replaced row with its **Restart** button.
 3. On the real makiba, with a pending entry whose card offers **Answer
@@ -39,5 +41,19 @@ use the real makiba.
    Refresh to read makiba with them."). Leave it for three minutes: the
    screen still says that, and nothing is read until you press Refresh.
 6. On the real makiba, watch the top line's "updated N s ago" for three
-   minutes without pressing anything: it changes about every 90 seconds,
+   minutes without pressing anything: it changes about every 15 seconds,
    in place, without "Loading…" and without the screen scrolling.
+7. The 15 seconds were chosen without measuring a read. In a terminal on
+   this computer, run this three times, with the screen's makiba program
+   (and its prefix, when one is set) in place of `/absolute/path/to/makiba`:
+   `time /absolute/path/to/makiba screen model > /dev/null`. When the screen
+   reads from a remote machine (`on`), also run this three times, with that
+   machine's SSH host in place of `HOST`:
+   `time ssh HOST /absolute/path/to/makiba screen model > /dev/null`
+   (it includes opening the SSH connection). Tell the secretary the times;
+   a read that takes more than a second or two calls for a longer interval.
+8. On the real makiba, open a confirmation on a card (**Answer yes**),
+   leave it for a minute, then click **Cancel**: the top line's "updated N s
+   ago" is read again at once, not up to 15 seconds later.
+9. Minimize the herdr-app window for a minute and restore it: the top line
+   is read again at once.

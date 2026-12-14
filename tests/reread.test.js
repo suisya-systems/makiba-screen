@@ -53,8 +53,8 @@ const without307 = (m) => {
 
 const idle = { checking: false, phase: "ok", reading: false, restart: RESTART_START, act: ACT_START, sendsOut: 0, others: [] };
 
-test("the interval is generous: a minute or more (90 s)", () => {
-  assert.equal(REREAD_MS, 90000);
+test("the interval is short: 15 s (Issue #220)", () => {
+  assert.equal(REREAD_MS, 15000);
   assert.ok(SETTLE_MS > 0 && SETTLE_MS < REREAD_MS);
 });
 

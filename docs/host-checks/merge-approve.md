@@ -146,7 +146,7 @@ column.
    approval. After the read, 512 still has its button, and under it a line
    in the blocked colour reads "Approve failed: makiba: conflict: pending
    merge entry 512 is approved, not open"; the foot reads the same. Nothing
-   runs again by itself (wait two minutes: the 90 s re-read reads the
+   runs again by itself (wait half a minute: the 15 s re-read reads the
    model, and nothing else).
 8. With `stand-in-merge-slow`: Approve exactly this on 512, `512`, Send
    approval. "Approving entry 512…" stays, and no Approve button on 513,
@@ -205,7 +205,7 @@ column.
     the read the approval owes), press **Refresh** once more: "Approved
     merge entry 512." is gone from the head of the merge cards and from
     the foot, and nothing ran. Repeat check 6 and press nothing: within
-    two minutes (the 90 s re-read) both lines are gone by themselves.
+    half a minute (the 15 s re-read) both lines are gone by themselves.
     After check 5 (`stand-in-merge-kept`, 512 still listed), the lines stay
     through a Refresh and a re-read. After check 7, "Approve failed: …"
     stays through a Refresh and a re-read; a press of **Approve exactly

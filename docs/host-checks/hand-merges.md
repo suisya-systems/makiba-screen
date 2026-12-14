@@ -86,7 +86,7 @@ EOF
    and press **Refresh**: both cards are gone.
 6. With the real `makiba` program (one that sends `hand_merges`,
    makiba#1447), when a pull request needs your merge: its card is there
-   after **Refresh** (or within 90 seconds), and **Open on GitHub** opens
+   after **Refresh** (or within 15 seconds), and **Open on GitHub** opens
    that pull request. Merge it there: the card goes by itself once makiba
    has seen the merge.
 7. With the stand-in at `/abs/path/follow-en.json`, press **Refresh**. On the

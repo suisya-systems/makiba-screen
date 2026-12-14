@@ -15,6 +15,7 @@
 //
 // Where the model carries no word for these controls, each is shown by its
 // record name, as the panel shows conv.open (makiba screen.md 11).
+import { entryQuestion } from "./answer-parts.js";
 import { readFailures } from "./failures.js";
 import { readIssue } from "./issue.js";
 import { readItem, readRangeCard } from "./range-card.js";
@@ -70,7 +71,8 @@ export function readAnswers(model) {
       ...(issue === null ? {} : { issue }),
       id: e.id,
       heading: e.heading,
-      question: e.question,
+      // Issue #238: plain's question, in the person's language, when sent.
+      question: entryQuestion(e),
       taskId: typeof e.task_id === "string" ? e.task_id : null,
     });
   }

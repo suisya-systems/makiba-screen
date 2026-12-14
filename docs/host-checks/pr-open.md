@@ -39,8 +39,8 @@ the sidebar's views to show the part in the centre.
    row has no **Open on GitHub**; under it a line in the blocked colour
    reads `Not opened: repo is not OWNER/NAME · "a/b/c"`. The other three
    rows still have the button, and each opens its own page.
-4. Wait two minutes with the screen open (the model is re-read every
-   90 s): no page opens by itself.
+4. Wait half a minute with the screen open (the model is re-read every
+   15 s): no page opens by itself.
 5. With the real `makiba` program, on a real pull request row (one makiba
    lists in the pull requests part), click **Open on GitHub**: the system
    browser opens that pull request's page on GitHub, the one whose number

@@ -7,9 +7,9 @@ The screen's code and its tests under `tests/` hold them.
 
 The screen only reads on its own: makiba's state changes only on a press by
 the person, as listed here. It reads with `makiba screen model`, with a
-constant argument vector: when it opens, on Refresh, once every 90 s while
-open (it waits while an act is under way), and once after an act or a
-restart ends. When the person presses a task in the Task history view it
+constant argument vector: when it opens, on Refresh, once every 15 s while
+open (it waits while an act is under way or the window is hidden, and reads
+as soon as that ends), and once after an act or a restart ends. When the person presses a task in the Task history view it
 reads with `makiba screen history --task <id>` (a checked task id, through
 the same prefix and machine), and again on Refresh while that history is
 shown.

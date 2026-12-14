@@ -4,8 +4,10 @@
 // While the screen is open, a timer (main.js, cx.timer.every) asks
 // tickWants once every REREAD_MS whether to read. A tick only reads: it
 // never sends, restarts, answers or opens anything (G1). It reads only while
-// a model or a read error is shown, no read is out and no act is open,
-// running or owed its read; a skipped tick is not retried.
+// a model or a read error is shown, no read is out, no act is open,
+// running or owed its read, and the window is not hidden. A read held back
+// by an act or a hidden window is made up as soon as that ends (Issue #220,
+// main.js readMissed).
 //
 // The read after a tick and the read after an act are drawn in place: the
 // last drawing stays while the read is out (no "Loading…"), and the new
@@ -14,8 +16,8 @@
 // keys' cursor stays on the same control across that redraw (keepCursor,
 // settleAim). Plain JavaScript with no herdr-app import, tested under node.
 
-/** The interval between two ticks, in ms (90 s: Issue #101's design). */
-export const REREAD_MS = 90000;
+/** The interval between two ticks, in ms (15 s: Issue #220; not measured). */
+export const REREAD_MS = 15000;
 
 /** The interval of the cursor's settle timer, in ms (see settleAim). */
 export const SETTLE_MS = 250;
@@ -58,6 +60,7 @@ export function tickWants(snapshot) {
   if (s.phase !== "ok" && s.phase !== "error") return { read: false, why: `phase ${String(s.phase)}` };
   if (s.reading !== false) return { read: false, why: "a read is out" };
   if (actsBusy(s)) return { read: false, why: "an act is open, running or owed its read" };
+  if (s.visible === false) return { read: false, why: "the window is hidden" };
   return { read: true };
 }
 

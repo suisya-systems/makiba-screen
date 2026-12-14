@@ -177,10 +177,10 @@
     per press, the reading of its answer (every row, every field) and what
     the view draws, plain JavaScript tested under node.
   - `reread.js` — the screen's own re-read of `makiba screen model` once
-    every 90 s while open (Issue #101) and the in-place read it shares with
-    the read after an answer, a restart or a range approval (Issue #104):
-    when a tick reads (never while a read is out, the settings changed, or
-    an act is open, running or owed its read), whether a read is drawn
+    every 15 s while open (Issues #101, #220) and the in-place read it shares
+    with the read after an answer, a restart or a range approval (Issue #104):
+    when a tick reads (never while a read is out, the settings changed, the
+    window is hidden, or an act is open, running or owed its read), whether a read is drawn
     (only a changed answer) and how the keys' cursor is kept. A tick only
     reads. Plain JavaScript tested under node.
   - `failures.js`, `failures-view.js` — the failures band and its drawing;

@@ -1,0 +1,440 @@
+{
+  "interface": 2,
+  "model": {
+    "answers": {
+      "entries": [
+        {
+          "age_s": 83,
+          "background": "English background 1.",
+          "heading": "Heading 1",
+          "id": 755,
+          "if_no": "English if no 1.",
+          "if_yes": "English if yes 1.",
+          "issue": {
+            "number": 117,
+            "repo": "example-org/loom",
+            "title": "Title 1"
+          },
+          "lines": {
+            "yes": "makiba answer 755 yes",
+            "no": "makiba answer 755 no"
+          },
+          "project": "loom",
+          "question": "The question as asked 1?",
+          "range_id": 150,
+          "recommend": "English recommendation 1.",
+          "recommended_answer": null,
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 10",
+            "state": "needs_you",
+            "state_words": "判断待ち",
+            "title": "Title 1"
+          },
+          "stop_kind": "other",
+          "stop_line": "Text 11",
+          "task_id": "t1",
+          "why": "English why 1.",
+          "plain": {
+            "question": "平易な質問 1？",
+            "if_yes": "「はい」の結果 1。",
+            "if_no": "「いいえ」の結果 1。",
+            "recommend": "平易な推奨 1。",
+            "why": "平易な理由 1。",
+            "background": "平易な背景 1。"
+          }
+        },
+        {
+          "age_s": 83,
+          "background": "English background 2.",
+          "heading": "Heading 2",
+          "id": 756,
+          "if_no": "English if no 2.",
+          "if_yes": "English if yes 2.",
+          "issue": {
+            "number": 118,
+            "repo": "example-org/loom",
+            "title": "Title 2"
+          },
+          "lines": {
+            "yes": "makiba answer 756 yes",
+            "no": "makiba answer 756 no"
+          },
+          "project": "loom",
+          "question": "The question as asked 2?",
+          "range_id": 150,
+          "recommend": "English recommendation 2.",
+          "recommended_answer": null,
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 10",
+            "state": "needs_you",
+            "state_words": "判断待ち",
+            "title": "Title 2"
+          },
+          "stop_kind": "other",
+          "stop_line": "Text 11",
+          "task_id": "t2",
+          "why": "English why 2.",
+          "plain": {
+            "question": "平易な質問 2？",
+            "if_yes": "「はい」の結果 2。",
+            "if_no": "「いいえ」の結果 2。",
+            "recommend": "平易な推奨 2。",
+            "why": "平易な理由 2。",
+            "background": null
+          }
+        },
+        {
+          "age_s": 83,
+          "background": "English background 3.",
+          "heading": "Heading 3",
+          "id": 757,
+          "if_no": "English if no 3.",
+          "if_yes": "English if yes 3.",
+          "issue": {
+            "number": 119,
+            "repo": "example-org/loom",
+            "title": "Title 3"
+          },
+          "lines": {
+            "yes": "makiba answer 757 yes",
+            "no": "makiba answer 757 no"
+          },
+          "project": "loom",
+          "question": "The question as asked 3?",
+          "range_id": 150,
+          "recommend": "English recommendation 3.",
+          "recommended_answer": null,
+          "row": {
+            "age_words": null,
+            "bar": null,
+            "detail": "Text 10",
+            "state": "needs_you",
+            "state_words": "判断待ち",
+            "title": "Title 3"
+          },
+          "stop_kind": "other",
+          "stop_line": "Text 11",
+          "task_id": "t3",
+          "why": "English why 3.",
+          "plain": null
+        }
+      ],
+      "with_secretary": 0,
+      "words": {
+        "discuss": "先に相談する",
+        "discussing": "相談中"
+      },
+      "card_words": {
+        "recommend": "推奨: {text}",
+        "if_yes": "「はい」なら: {text}",
+        "if_no": "「いいえ」なら: {text}",
+        "background": "背景: {text}",
+        "why": "理由: {text}",
+        "more": "背景と理由"
+      }
+    },
+    "band": {
+      "heading_words": "組織全体",
+      "more": 0,
+      "more_unattended": 0,
+      "rows": [],
+      "shown": []
+    },
+    "conv": {
+      "age_s": 17,
+      "key": "term.done",
+      "name": "secretary",
+      "row": {
+        "age_words": null,
+        "bar": null,
+        "detail": "端末 secretary",
+        "state": null,
+        "state_words": null,
+        "title": "窓口"
+      },
+      "since": "2026-01-01T00:00:00.000Z",
+      "state": "ordinary",
+      "term_state": "done",
+      "with_secretary": 0,
+      "words": {
+        "close": "閉じる",
+        "in_terminal": "会話は端末で",
+        "open": "会話を開く",
+        "open_failed": "ここに会話を開けませんでした。もう一度開くか、窓口の端末を使ってください。",
+        "press_failed": "うまくいきませんでした。もう一度試してください。",
+        "secretary": "窓口",
+        "send_failed": "送れませんでした: {text}",
+        "sent": "送信済み・窓口が作業中",
+        "sent_only": "送信済み",
+        "sent_text": "送りました: {text}",
+        "several": "窓口と同じ名前の端末がほかにもあります。それを閉じると、ここで会話を開けます。",
+        "size_half": "ハーフ",
+        "size_max": "会話の表示はこれ以上大きくできません。",
+        "size_quarter": "クォーター",
+        "size_whole": "全体",
+        "state": "完了",
+        "where": "端末 secretary",
+        "with_secretary": null
+      }
+    },
+    "failures": {
+      "more": 0,
+      "more_unattended": 0,
+      "rows": [],
+      "shown": [],
+      "words": {
+        "heading": "失敗",
+        "more": null,
+        "more_stuck": null
+      }
+    },
+    "headings": {
+      "answers": {
+        "words": "判断待ち"
+      },
+      "failures": {
+        "words": "失敗"
+      },
+      "one_off": {
+        "words": "単発の作業"
+      },
+      "pull_requests": {
+        "words": "プルリクエスト"
+      },
+      "ranges": {
+        "words": "承認済みの全件"
+      },
+      "ready": {
+        "words": "着手できる Issue"
+      }
+    },
+    "merges": [],
+    "merges_words": {
+      "cancel": "キャンセル",
+      "head": "先頭のコミット",
+      "method": "マージ方法",
+      "no_warnings": "なし",
+      "pull_request": "プルリクエスト",
+      "send": "承認を送る",
+      "verdict": "ゲートの判定",
+      "warnings": "警告"
+    },
+    "one_off": [],
+    "one_off_words": {
+      "heading": "単発の作業",
+      "none": "単発の作業はありません"
+    },
+    "others": [
+      141,
+      144,
+      146
+    ],
+    "others_more": 3,
+    "others_words": {
+      "more": "ほか 3 件"
+    },
+    "projects": [
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "line": {
+          "count": 0,
+          "name": "Text 13",
+          "state": null,
+          "state_words": null
+        },
+        "no_repo_words": "リポジトリが未登録",
+        "proposal": null,
+        "range_id": null,
+        "range_words": null,
+        "repo": null,
+        "shared_with": [],
+        "slug": "loom-2",
+        "state_words": null,
+        "status_words": null,
+        "total_words": null
+      },
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "line": {
+          "count": 0,
+          "name": "Text 14",
+          "state": null,
+          "state_words": null
+        },
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": null,
+        "range_words": null,
+        "repo": "example-org-2/loom-3",
+        "shared_with": [],
+        "slug": "loom-3",
+        "state_words": null,
+        "status_words": null,
+        "total_words": null
+      },
+      {
+        "budget_words": "予算 25 件中 0 件を使用",
+        "heading_words": null,
+        "line": {
+          "count": 7,
+          "name": "Text 15",
+          "state": "in_progress",
+          "state_words": "進行中"
+        },
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": 149,
+        "range_words": "Title 60",
+        "repo": "example-org/loom-4",
+        "shared_with": [],
+        "slug": "loom-4",
+        "state_words": null,
+        "status_words": "進行中",
+        "total_words": null
+      },
+      {
+        "budget_words": "予算 10 件中 2 件を使用",
+        "heading_words": null,
+        "line": {
+          "count": 1,
+          "name": "Text 16",
+          "state": "needs_you",
+          "state_words": "判断待ち 1"
+        },
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": 150,
+        "range_words": "Title 66",
+        "repo": "example-org/loom",
+        "shared_with": [],
+        "slug": "loom",
+        "state_words": "判断待ち 1",
+        "status_words": "進行中",
+        "total_words": "タスク 計 2 件"
+      },
+      {
+        "budget_words": null,
+        "heading_words": null,
+        "line": {
+          "count": 0,
+          "name": "Text 17",
+          "state": null,
+          "state_words": null
+        },
+        "no_repo_words": null,
+        "proposal": null,
+        "range_id": null,
+        "range_words": null,
+        "repo": "example-org-2/loom-5",
+        "shared_with": [],
+        "slug": "loom-5",
+        "state_words": null,
+        "status_words": null,
+        "total_words": null
+      }
+    ],
+    "projects_words": {
+      "heading": "すべてのリポジトリ"
+    },
+    "pull_requests": [],
+    "pull_requests_words": {
+      "heading": "プルリクエスト",
+      "none": null
+    },
+    "ranges": [],
+    "ready": {
+      "held": [],
+      "left_out_not_listed": 0,
+      "left_out_not_listed_words": null,
+      "not_listed": 0,
+      "not_listed_words": null,
+      "not_ready": [],
+      "rows": [],
+      "scanned_at": "2026-01-01T00:00:00.000Z",
+      "state": "listed",
+      "truncated": [],
+      "unranked": [],
+      "words": "未承認の Issue 76 件"
+    },
+    "top": {
+      "failed": 0,
+      "failed_in": {},
+      "heartbeat_age_s": 14,
+      "needs_you": 3,
+      "needs_you_in": [
+        "loom"
+      ],
+      "organization": "loom-4",
+      "running": true,
+      "tiles": [
+        {
+          "count": 3,
+          "key": "needs_you",
+          "words": "判断待ち"
+        },
+        {
+          "count": 0,
+          "key": "failed",
+          "words": "失敗"
+        },
+        {
+          "count": 9,
+          "key": "in_progress",
+          "words": "作業中"
+        },
+        {
+          "count": 10,
+          "key": "merged",
+          "words": "マージ済み"
+        }
+      ],
+      "unattended": 0,
+      "updated_words": null,
+      "words": {
+        "failed": "失敗 0",
+        "needs_you": "判断待ち 3",
+        "running": "稼働中・14 秒前に更新"
+      }
+    },
+    "views": {
+      "failures": {
+        "count": 0,
+        "mark": null,
+        "mark_words": null,
+        "words": "失敗"
+      },
+      "issues": {
+        "count": 76,
+        "mark": null,
+        "mark_words": null,
+        "not_ready": 21,
+        "not_ready_words": "まだ着手できない 21 件",
+        "unchecked": 3,
+        "unchecked_words": "未確認のプロジェクト 3 件",
+        "words": "着手できる Issue"
+      },
+      "one_off": {
+        "count": 0,
+        "mark": null,
+        "mark_words": null,
+        "words": "単発の作業"
+      },
+      "pull_requests": {
+        "count": 16,
+        "mark": null,
+        "mark_words": null,
+        "words": "プルリクエスト"
+      }
+    },
+    "views_words": {
+      "heading": "その他",
+      "history": "作業の経過"
+    }
+  }
+}

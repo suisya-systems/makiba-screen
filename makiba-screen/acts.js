@@ -18,19 +18,26 @@
 // time, never retried; nothing runs on render, refresh, timer or focus.
 // After it ends, the outcome is shown and the model is read once (after a
 // read already out, if there is one).
+//
+// Issue #243 adds a third constant answer, `explain` (makiba#2173): "Explain
+// more" on the card, then "Ask for more" in its confirmation, runs `makiba
+// answer <id> explain` (with the note when there is one), offered only where
+// the entry's lines.explain is exactly that command. The entry stays open.
 import { planVerb } from "./answer.js";
-import { fillWord, readConfirmWords } from "./answer-words.js";
+import { fillWord, readConfirmWords, readExplainWords } from "./answer-words.js";
+import { readExplainState } from "./explain.js";
 import { readResumes, resumeOffer } from "./resume.js";
 import { exitDetail, rejectionDetail } from "./send.js";
 
-/** The two answers, in the order their buttons are drawn. */
-export const ANSWERS = Object.freeze(["yes", "no"]);
+/** The answers, in the order their buttons are drawn. */
+export const ANSWERS = Object.freeze(["yes", "no", "explain"]);
 
 /** The run's cap in ms. */
 export const ACT_TIMEOUT_MS = 60000;
 
 // The screen's English, drawn when the model sends no words (answer-words.js).
 const ENGLISH = readConfirmWords(null).words;
+const EXPLAIN_ENGLISH = readExplainWords(null).words;
 
 /** The English words before a failure's detail. */
 export const ACT_WORDS = Object.freeze({
@@ -43,8 +50,14 @@ function isEntryId(v) {
   return Number.isInteger(v) && v > 0 && ID.test(String(v));
 }
 
+// yes or no: the answers the secretary can recommend (#99).
 function isAnswer(v) {
   return v === "yes" || v === "no";
+}
+
+// An answer the screen sends: yes, no or explain (#243).
+function isActAnswer(v) {
+  return isAnswer(v) || v === "explain";
 }
 
 function isPlainObject(v) {
@@ -62,8 +75,10 @@ export function answerLine(id, answer) {
  * exactly `makiba answer <id> <answer>`. An unreadable entry offers nothing.
  * With it, the answer the secretary recommends (recommended_answer), null
  * when it is neither "yes" nor "no" (#99): it marks a button, and never
- * decides what is offered or sent.
- * @returns {{id: number, yes: boolean, no: boolean, recommended: "yes"|"no"|null}[]}
+ * decides what is offered or sent. explain (#243): whether "Explain more"
+ * is offered; waiting: whether the entry waits for that explanation
+ * (explain.js readExplainState).
+ * @returns {{id: number, yes: boolean, no: boolean, explain: boolean, waiting: boolean, recommended: "yes"|"no"|null}[]}
  */
 export function readAnswerActs(model) {
   const a = isPlainObject(model) ? model.answers : undefined;
@@ -74,12 +89,20 @@ export function readAnswerActs(model) {
     if (!isPlainObject(e) || !isEntryId(e.id)) continue;
     if (out.some((x) => x.id === e.id)) continue;
     const lines = isPlainObject(e.lines) ? e.lines : {};
+    const waiting = readExplainState(e).waiting;
     // Issue #183: an entry that offers resume offers no yes or no.
     if (resumeOffer(resumes, e.id) !== null) {
-      out.push({ id: e.id, yes: false, no: false, recommended: null });
+      out.push({ id: e.id, yes: false, no: false, explain: false, waiting, recommended: null });
       continue;
     }
-    out.push({ id: e.id, yes: lines.yes === answerLine(e.id, "yes"), no: lines.no === answerLine(e.id, "no"), recommended: isAnswer(e.recommended_answer) ? e.recommended_answer : null });
+    out.push({
+      id: e.id,
+      yes: lines.yes === answerLine(e.id, "yes"),
+      no: lines.no === answerLine(e.id, "no"),
+      explain: Object.hasOwn(lines, "explain") && lines.explain === answerLine(e.id, "explain"),
+      waiting,
+      recommended: isAnswer(e.recommended_answer) ? e.recommended_answer : null,
+    });
   }
   return out;
 }
@@ -96,11 +119,11 @@ export function readAnswerList(model) {
   return readAnswerActs(model);
 }
 
-/** The offer of one entry ({yes, no}), or null when the model lists no such entry. */
+/** The offer of one entry ({yes, no, explain}), or null when the model lists no such entry. */
 export function answerOffer(acts, id) {
   if (!Array.isArray(acts)) return null;
   const o = acts.find((x) => isPlainObject(x) && x.id === id);
-  return o ? { yes: o.yes === true, no: o.no === true } : null;
+  return o ? { yes: o.yes === true, no: o.no === true, explain: o.explain === true } : null;
 }
 
 /** The answer the model recommends for one entry, or null (#99). */
@@ -121,9 +144,9 @@ export function answerCardLook(id, acts) {
   return a !== null && a.type === "press" && answerRecommended(acts, a.id) === a.answer ? "solid" : null;
 }
 
-/** Whether args is exactly ["answer", "<id>", "yes"|"no"]: the only vector the screen runs here. */
+/** Whether args is exactly ["answer", "<id>", "yes"|"no"|"explain"]: the only vector the screen runs here. */
 export function isAnswerVector(args) {
-  return Array.isArray(args) && args.length === 3 && args[0] === "answer" && typeof args[1] === "string" && ID.test(args[1]) && isAnswer(args[2]);
+  return Array.isArray(args) && args.length === 3 && args[0] === "answer" && typeof args[1] === "string" && ID.test(args[1]) && isActAnswer(args[2]);
 }
 
 /**
@@ -132,7 +155,7 @@ export function isAnswerVector(args) {
  * @returns {string[]|null}
  */
 export function answerVector(acts, id, answer) {
-  if (!isEntryId(id) || !isAnswer(answer)) return null;
+  if (!isEntryId(id) || !isActAnswer(answer)) return null;
   const offer = answerOffer(acts, id);
   if (offer === null || offer[answer] !== true) return null;
   const args = ["answer", String(id), answer];
@@ -175,7 +198,7 @@ export function createActor({ exec, settings, timeout = ACT_TIMEOUT_MS, plan: pl
   };
 }
 
-const PRESS = /^answer-(yes|no):([1-9][0-9]{0,9})$/;
+const PRESS = /^answer-(yes|no|explain):([1-9][0-9]{0,9})$/;
 
 /** The reducer event of a drawn act control's id, or null. */
 export function actAction(id) {
@@ -238,7 +261,7 @@ export function actReduce(state, event) {
   if (!event || typeof event !== "object") return none;
   switch (event.type) {
     case "press":
-      if (s.phase === "running" || !isEntryId(event.id) || !isAnswer(event.answer) || !isAnswerVector(event.args)) return none;
+      if (s.phase === "running" || !isEntryId(event.id) || !isActAnswer(event.answer) || !isAnswerVector(event.args)) return none;
       if (event.args[1] !== String(event.id) || event.args[2] !== event.answer) return none;
       return { state: { ...s, phase: "confirming", id: event.id, answer: event.answer, args: [...event.args], ...NO_SHOWN }, commands: [] };
     case "cancel":
@@ -275,7 +298,10 @@ export function actReduce(state, event) {
     case "seen": {
       const sh = s.shown;
       if (!sh || sh.ok !== true || s.shownLater !== true || !Array.isArray(event.acts)) return none;
-      if (event.acts.some((x) => isPlainObject(x) && x.id === sh.id)) return none;
+      // #243: an entry that waits for the explanation asked for says so on
+      // its own card, so the outcome ends while it is still listed.
+      const listed = event.acts.find((x) => isPlainObject(x) && x.id === sh.id);
+      if (listed !== undefined && !(sh.answer === "explain" && listed.waiting === true)) return none;
       return { state: { ...s, ...NO_SHOWN }, commands: [] };
     }
     case "read":
@@ -310,25 +336,28 @@ export function actReduce(state, event) {
  * @param {{yes: boolean, no: boolean}|null} offer answerOffer's
  * @param {"yes"|"no"|null} recommended answerRecommended's (#99): the
  *   confirmation says it
+ * @param {object} explainWords answer-words.js readExplainWords's words (#243)
  * @returns {{text: string|null, recommended?: string|null, controls: {id: string, words: string}[]}}
  */
-export function actControls(state, id, offer, recommended = null, words = ENGLISH) {
+export function actControls(state, id, offer, recommended = null, words = ENGLISH, explainWords = EXPLAIN_ENGLISH) {
   const s = state && typeof state === "object" ? state : ACT_START;
+  const explain = s.answer === "explain";
   if (s.phase === "confirming" && s.id === id) {
     return {
-      text: words[`line_${s.answer}`].split("{id}").join(String(id)),
-      recommended: isAnswer(recommended) ? words[`recommended_${recommended}`] : null,
+      text: explain ? fillWord(explainWords.confirm, { id }) : words[`line_${s.answer}`].split("{id}").join(String(id)),
+      // #243: a recommendation is of yes or no; asking for more is not one.
+      recommended: !explain && isAnswer(recommended) ? words[`recommended_${recommended}`] : null,
       controls: [
         { id: "act-cancel", words: words.cancel },
-        { id: "act-yes", words: words[`send_${s.answer}`] },
+        { id: "act-yes", words: explain ? explainWords.send : words[`send_${s.answer}`] },
       ],
     };
   }
-  if (s.phase === "running" && s.id === id) return { text: fillWord(words.running, { id }), controls: [] };
+  if (s.phase === "running" && s.id === id) return { text: fillWord(explain ? explainWords.running : words.running, { id }), controls: [] };
   if (s.phase === "running" || !offer || !isEntryId(id)) return { text: null, controls: [] };
   return {
     text: null,
-    controls: ANSWERS.filter((a) => offer[a] === true).map((a) => ({ id: `answer-${a}:${id}`, words: words[`card_${a}`] })),
+    controls: ANSWERS.filter((a) => offer[a] === true).map((a) => ({ id: `answer-${a}:${id}`, words: a === "explain" ? explainWords.control : words[`card_${a}`] })),
   };
 }
 
@@ -346,8 +375,14 @@ export function actShownPlace(shown, drawnIds) {
   return Array.isArray(drawnIds) && drawnIds.includes(shown.id) ? "card" : "top";
 }
 
-/** The key of the word that says how a run ended. */
+/** Whether the word that says how a run ended is of the explain words (#243): a success of "explain". */
+export function actShownExplained(shown) {
+  return shown.ok === true && shown.answer === "explain";
+}
+
+/** The key of the word that says how a run ended (in the explain words when actShownExplained). */
 export function actShownKey(shown) {
+  if (actShownExplained(shown)) return "ok";
   return shown.ok === true ? `ok_${shown.answer}` : "failed";
 }
 
@@ -355,7 +390,8 @@ export function actShownKey(shown) {
  * The outcome line of the last run, or null: a success in words from what the
  * screen sent, never makiba's stdout (#118), a failure with its detail.
  */
-export function actShownText(shown, words = ENGLISH) {
+export function actShownText(shown, words = ENGLISH, explainWords = EXPLAIN_ENGLISH) {
   if (!shown || typeof shown !== "object") return null;
-  return fillWord(words[actShownKey(shown)], { id: shown.id, text: typeof shown.detail === "string" ? shown.detail : "" });
+  const from = actShownExplained(shown) ? explainWords : words;
+  return fillWord(from[actShownKey(shown)], { id: shown.id, text: typeof shown.detail === "string" ? shown.detail : "" });
 }

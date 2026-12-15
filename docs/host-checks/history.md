@@ -42,5 +42,6 @@ and sends nothing.
 8. Keyboard (see conversation.md for moving onto the screen): Tab reaches
    the task buttons after the left column's entries, and Enter on one
    reads it as a press does.
-9. Below 1024 px the screen is as before this change: Task history is
-   plain text at the bottom of the one column and no history is read.
+9. Below 1024 px there is no Task history view: Task history is plain text
+   at the bottom of the one column, and a history is read only by a press
+   of a row's "Show its history" (one-off.md), which shows it under the row.

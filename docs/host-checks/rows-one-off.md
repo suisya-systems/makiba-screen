@@ -15,4 +15,4 @@ each part's own file).
    a small monospace detail line, readable in both themes; at the right end
    a round state tag with its mark and the model's words, and the age in
    small monospace ("Failed" red, "Needs you" filled, "In progress" black
-   or near-white), the history label under it.
+   or near-white), the history button under it.

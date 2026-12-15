@@ -10,8 +10,10 @@
 // not read, in the blocked colour; the reason, muted; then the row's
 // controls at the right (Issue #126). A control that presses (act.ask_look, failures.js) is the
 // screen's own control (screen.control), so the keys reach it and its press
-// goes through pressControl, the screen's one send path. The others are
-// labels with no click and no place in the keys' list. Under the rows, the
+// goes through pressControl, the screen's one send path. act.history is the
+// screen's history control where the screen has one (Issue #207), with what
+// stands under the row. The others are labels with no click and no place in
+// the keys' list. Under the rows, the
 // fold lines (failures.js fold: "N more" muted, "N stuck (...)" and any mark
 // blocked). A null heading draws no heading.
 
@@ -41,6 +43,10 @@ export function renderFailures(screen, failures, ui) {
   // Issue #167: the fold at the end of the row's first line, when the screen
   // draws folds (the stand-ins of the tests do not).
   const under = (i, el) => (typeof screen.failureLines === "function" ? screen.failureLines(i, el) : el === null ? [] : [el]);
+  // Issue #207: the history control, when the screen makes one (the
+  // stand-ins of the tests do not).
+  const past = (c) => (c.task !== undefined && typeof screen.historyButton === "function" ? screen.historyButton("fail", c.task, c.label) : null);
+  const under_row = (r) => (typeof screen.historyUnder === "function" ? r.controls.flatMap((c) => (c.task !== undefined ? screen.historyUnder("fail", c.task) : [])) : []);
   const row = (r, i) => {
     const color = r.blocked ? t.blocked : t.foreground;
     return v_flex()
@@ -49,7 +55,8 @@ export function renderFailures(screen, failures, ui) {
       .when(r.text !== null, (el) => el.child(screen.line(r.text, color)))
       .children(r.marks.map((m) => screen.line(m, t.blocked)))
       .when(r.reason !== null, (el) => el.child(screen.line(r.reason, t.muted)))
-      .children(actionRow(h_flex, r.controls.map((c) => (c.press !== null ? screen.control(c.press, c.label, false) : label(c.label)))));
+      .children(actionRow(h_flex, r.controls.map((c) => (c.press !== null ? screen.control(c.press, c.label, false) : (past(c) ?? label(c.label))))))
+      .children(under_row(r));
   };
   return card(v_flex(), t)
     .gap(SPACE.rows)

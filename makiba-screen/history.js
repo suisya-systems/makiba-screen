@@ -122,6 +122,21 @@ export function historyAction(id) {
 }
 
 /**
+ * The id of a row's "Show its history" control (Issue #207):
+ * `history:<place>:<task id>`. The place keeps the ids apart where one task
+ * stands in two parts.
+ */
+export function historyOpenId(place, task) {
+  return `history:${place}:${task}`;
+}
+
+/** A row's "Show its history" id read back; null for any other id. */
+export function historyOpen(id) {
+  const m = typeof id === "string" ? /^history:[a-z]+:(.*)$/.exec(id) : null;
+  return m !== null && isTaskId(m[1]) ? { task: m[1] } : null;
+}
+
+/**
  * Plan the run of `makiba screen history --task <id>` from the settings,
  * through the same program, prefix and machine as `makiba screen model`.
  * @returns {{ok: true, run: {program: string, args: string[], on: string|null}} | {ok: false, error: string}}

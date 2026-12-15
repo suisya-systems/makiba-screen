@@ -86,8 +86,9 @@ function unreadableMark(i, field, v) {
 }
 
 // The history control's label: the control's words ({key: "act.history",
-// words, line: null, confirm: null}, makiba screen.rs control()). It is a
-// label only: its line is never read, nothing is pressed or sent.
+// words, line: null, confirm: null}, makiba screen.rs control()). Its line is
+// never read and nothing is sent; a press reads the row's task's history
+// (Issue #207).
 function historyLabel(h) {
   return isPlainObject(h) && isText(h.words) ? h.words : null;
 }
@@ -160,6 +161,7 @@ function readRow(r, i) {
     tone,
     kind,
     history,
+    task: isText(r.task_id) ? r.task_id : null,
     marks,
   };
 }

@@ -188,7 +188,7 @@ import { screenTheme, groundColor, lookOf, markColor, topLook, secretaryLook, ra
 import { INDENT, SPACE, barCell, card, chosenBar, pressable, roundLabel } from "./parts.js";
 import { actionRow, labelRow } from "./card-actions.js";
 import { CONFIRM_SPACE, confirmGroups, confirmUnderRule } from "./confirm-space.js";
-import { HISTORY_START, historyReduce, historyAction, historyTasks, historyView, createHistoryReader } from "./history.js";
+import { HISTORY_START, historyReduce, historyAction, historyOpen, historyOpenId, historyTasks, historyView, createHistoryReader } from "./history.js";
 import {
   FILTER_START,
   filterReduce,
@@ -561,6 +561,11 @@ export default class MakibaScreen extends View {
     // only from historyEvent, and the view's own state (history.js).
     this.historyReader = createHistoryReader({ exec, settings: () => this.runSettings });
     this.history = HISTORY_START;
+    // A row's "Show its history" (Issue #207): in one column the id of the
+    // pressed control, whose history is drawn under its row; in columns a
+    // press asks the next render to bring the history part into view.
+    this.historyAt = null;
+    this.revealHistory = false;
     this.state = { phase: "idle" };
     // The panel's whole state (conversation.js panelReduce): closed until the
     // person opens it; what the open made, how far Whole moved the border,
@@ -903,6 +908,7 @@ export default class MakibaScreen extends View {
     this.answerFolds = [];
     this.readyAll = false;
     this.history = historyReduce(this.history, { type: "settings_changed" }).state;
+    this.historyAt = null;
     this.filter = filterReduce(this.filter, { type: "settings_changed" });
     this.menuOpen = false;
     this.dispatch({ type: "settings_changed" }, cx);
@@ -935,10 +941,15 @@ export default class MakibaScreen extends View {
     this.state = { phase: "loading" };
     // A task's history shown now is read once more beside the model (#70).
     // this.layout is the last render's: "one" while no model was shown (a
-    // failed read) or on a narrow screen, where no history view is drawn.
-    // Then the task is dropped, not read: no history is read unseen, and
-    // none read before is shown again as current after the next read.
-    if (this.centre.kind === "history") this.historyEvent({ type: this.layout !== "one" ? "refresh" : "leave" }, cx);
+    // failed read) or on a narrow screen, where no history view is drawn,
+    // only a history under its row (historyAt, #207). With neither the task
+    // is dropped, not read, also one kept from a row before the screen was
+    // widened: no history is read unseen, and none read before is shown
+    // again as current after the next read.
+    const under = this.layout === "one" && this.historyAt !== null;
+    const view = this.layout !== "one" && this.centre.kind === "history";
+    if (!under) this.historyAt = null;
+    this.historyEvent({ type: view || under ? "refresh" : "leave" }, cx);
     cx.notify();
     const revision = this.revision;
     if (!actsBusy(this.rereadSnapshot())) this.readHeld = false;
@@ -2056,6 +2067,12 @@ export default class MakibaScreen extends View {
       cx.notify();
       return;
     }
+    // "Show its history" on a row (Issue #207): the same read, sends nothing.
+    const past = historyOpen(id);
+    if (past !== null) {
+      this.pressHistory(id, past.task, cx);
+      return;
+    }
     // Restart, Cancel or Restart now beside the binary_replaced row (Issue
     // #75): only Restart now, after Restart, runs `makiba restart`.
     const restart = restartAction(id);
@@ -2252,6 +2269,7 @@ export default class MakibaScreen extends View {
     const s = this.state;
     // Leaving the Task history view drops its task and answer (#70).
     if (side.kind !== "history") this.history = historyReduce(this.history, { type: "leave" }).state;
+    this.historyAt = null;
     if (side.kind === "range" && side.id === null) {
       // The marked line of a range list that cannot be read: the range band (its error) again.
       this.centre = centreReduce(this.centre, { type: "range" });
@@ -2270,6 +2288,44 @@ export default class MakibaScreen extends View {
       this.cursorAim = { id: `side-view:${side.key}`, inList: false };
     }
     cx.notify();
+  }
+
+  // A press of a row's "Show its history" (Issue #207). In columns the centre
+  // shows the Task history view with that task chosen and the keys' cursor on
+  // it. One column has no such view: the history stands under the row, and a
+  // second press folds it.
+  pressHistory(id, task, cx) {
+    if (this.layout !== "one") {
+      this.historyAt = null;
+      this.centre = centreReduce(this.centre, { type: "history" });
+      this.cursorAim = { id: `hist:${task}`, inList: false };
+      this.revealHistory = true;
+      this.historyEvent({ type: "press", task }, cx);
+    } else if (this.historyAt === id && this.history.task === task) {
+      this.historyAt = null;
+      this.historyEvent({ type: "leave" }, cx);
+    } else {
+      this.historyAt = id;
+      this.historyEvent({ type: "press", task }, cx);
+    }
+    cx.notify();
+  }
+
+  // The control a row's history words are drawn as (Issue #207); the words as
+  // a quiet label where the row names no task the verb can be asked for.
+  historyButton(place, task, words) {
+    const id = historyOpenId(place, task);
+    // A row with no task id gives null, which would read as the id "null".
+    if (typeof task !== "string" || historyOpen(id) === null) return div().flex_none().text_color(theme().muted).child(String(words));
+    const open = this.layout === "one" ? this.historyAt === id && this.history.task === task : this.centre.kind === "history" && this.history.task === task;
+    return this.control(id, words, open);
+  }
+
+  // What stands under a row for its history control: in one column the
+  // pressed task's history, else nothing.
+  historyUnder(place, task) {
+    if (this.layout !== "one" || this.historyAt !== historyOpenId(place, task) || this.history.task !== task) return [];
+    return this.historyLines(historyView(this.history, [task], theme()));
   }
 
   // A press of a project entry (Issue #69, project-filter.js): All, or one
@@ -2603,7 +2659,7 @@ export default class MakibaScreen extends View {
     // the methods renderSecretaryLine, renderAnswers and renderRanges do.
     // The rows form labels a part that could not be cut itself (structuredPart).
     const renderFailures = (screen, failures, ui) => this.drawn("failures", () => this.wholeOrg("failures", drawFailures(screen, failures, ui)));
-    const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff, (i, el) => this.oneOffLines(i, el)));
+    const renderOneOff = (oneOff) => this.drawn("one_off", () => drawOneOff(oneOff, (i, el) => this.oneOffLines(i, el), (r) => this.oneOffPast(r)));
     const renderPullRequests = (screen, prs, ui) => this.drawn("pull_requests", () => drawPullRequests(screen, prs, ui));
     // Under a filter the views' counts are still the whole organization's.
     const viewsElement = (views, colours) => {
@@ -2743,7 +2799,7 @@ export default class MakibaScreen extends View {
       case "ready":
         return this.renderReady(s.ready);
       case "one_off":
-        return renderOneOff(s.oneOff, (i, el) => this.oneOffLines(i, el));
+        return renderOneOff(s.oneOff, (i, el) => this.oneOffLines(i, el), (r) => this.oneOffPast(r));
       case "pull_requests":
         return renderPullRequests(this, s.prs, ui);
       case "history":
@@ -2814,6 +2870,13 @@ export default class MakibaScreen extends View {
     }
     // Where the ready rows are, for the keys' cursor (revealCursor).
     this.readyPlace = { mode, shown, ready };
+    // Issue #207: after a row's "Show its history" press, the history part,
+    // which stands under the answer cards, is brought into view.
+    if (this.revealHistory) {
+      this.revealHistory = false;
+      const at = columnChildren(shown.centre, ready).findIndex((c) => c.name === "history");
+      if (at >= 0) this.bodyScroll.scroll_to_item(at);
+    }
     // Issue #229: whether the centre holds more below, from its handle's
     // last layout; followCentreEnd compares the handle with this.
     this.centreMoreDrawn = moreBelow(this.bodyScroll);
@@ -3092,16 +3155,24 @@ export default class MakibaScreen extends View {
           .flex_wrap()
           .children(v.controls.map((c) => this.control(c.id, c.label, c.selected))),
       )
-      .when(v.heading !== null, (el) => el.child(div().font_semibold().text_color(v.heading.color).child(String(v.heading.text))))
-      .children(
-        v.lines.map((l) =>
-          h_flex()
-            .justify_between()
-            .gap(SPACE.pieces)
-            .child(h_flex().min_w(0).gap(SPACE.pieces).flex_wrap().children(l.left.map(piece)))
-            .when(l.right !== null, (el) => el.child(div().flex_none().text_color(l.right.color).child(String(l.right.text)))),
-        ),
-      );
+      .children(this.historyLines(v));
+  }
+
+  // A history's lines (history.js historyView): the chosen task's id in bold,
+  // then each line, its pieces on the left and one on the right.
+  historyLines(v) {
+    const piece = (p) => div().min_w(0).text_color(p.color).child(String(p.text));
+    const head = v.heading === null ? [] : [div().font_semibold().text_color(v.heading.color).child(String(v.heading.text))];
+    return [
+      ...head,
+      ...v.lines.map((l) =>
+        h_flex()
+          .justify_between()
+          .gap(SPACE.pieces)
+          .child(h_flex().min_w(0).gap(SPACE.pieces).flex_wrap().children(l.left.map(piece)))
+          .when(l.right !== null, (el) => el.child(div().flex_none().text_color(l.right.color).child(String(l.right.text)))),
+      ),
+    ];
   }
 
   // The top line (Issue #26, read in top.js): the model's words, one
@@ -4484,6 +4555,11 @@ export default class MakibaScreen extends View {
     return this.detailLines(el, this.oneOffSummary(i));
   }
 
+  // A one-off row's history control and what stands under it (Issue #207).
+  oneOffPast(r) {
+    return { control: h_flex().child(this.historyButton("one", r.task, r.history)), lines: this.historyUnder("one", r.task) };
+  }
+
   failureLines(i, el) {
     return this.detailLines(el, this.failureSummary(i));
   }
@@ -4676,7 +4752,7 @@ export default class MakibaScreen extends View {
               return this.row3(row, null, [
                 ...this.keptWords(row, "one_off", m.one_off[i], diagnostics(r.text, r.words)),
                 ...diagnostics(r.text, r.words).map((x) => this.line(x, t.blocked)),
-                ...(r.history !== null ? [this.line(r.history, t.muted)] : []),
+                ...(r.history !== null ? [h_flex().child(this.historyButton("one", r.task, r.history)), ...this.historyUnder("one", r.task)] : []),
                 ...r.marks.map((x) => this.line(x, t.muted)),
               ], fold);
             }),
@@ -4697,7 +4773,9 @@ export default class MakibaScreen extends View {
           const controls = r.controls.map((c) =>
             c.press !== null
               ? this.control(c.press, c.label, false)
-              : div().flex_none().text_xs().text_color(t.muted).child(String(c.label)),
+              : c.task !== undefined
+                ? this.historyButton("fail", c.task, c.label)
+                : div().flex_none().text_xs().text_color(t.muted).child(String(c.label)),
           );
           const fold = first ?? this.failureSummary(i);
           const extra = [
@@ -4706,7 +4784,8 @@ export default class MakibaScreen extends View {
             ...(r.reason !== null ? [this.line(r.reason, t.muted)] : []),
             ...r.marks.map((x) => this.line(x, t.blocked)),
           ];
-          return this.cardRow(got.rows[i], controls.length === 1 ? { one: controls[0], fold, extra } : { foot: controls, fold, extra });
+          const after = r.controls.flatMap((c) => (c.task !== undefined ? this.historyUnder("fail", c.task) : []));
+          return this.cardRow(got.rows[i], controls.length === 1 ? { one: controls[0], fold, extra, after } : { foot: controls, fold, extra, after });
         });
         const heading = f.heading !== null ? this.marked("failed", this.line(String(f.heading), t.blocked)) : null;
         // The part's own card, as today's drawer gives it its box

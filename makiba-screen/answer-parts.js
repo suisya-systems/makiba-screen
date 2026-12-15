@@ -26,7 +26,14 @@ const WORDS = Object.freeze({
   background: ["Background: {text}", "{text}"],
   why: ["Why: {text}", "{text}"],
   more: ["Background and why", ""],
+  // A shell step's copy button and its "after" line (Issue #246).
+  copy: ["Copy", ""],
+  after_entry: ["After entry {n}", "{n}"],
 });
+
+// The words a model may not send yet (makiba #2183): an absent one is drawn
+// in the screen's English with no mark; one sent unreadably is still marked.
+const QUIET = Object.freeze(["copy", "after_entry"]);
 
 const ID = /^[1-9][0-9]{0,9}$/;
 // A fold of the screen's own, as a range card's group is ("fold:"), but named
@@ -52,7 +59,9 @@ export function readCardWords(model) {
   for (const [key, [english, needs]] of Object.entries(WORDS)) {
     words[key] = english;
     if (!isPlainObject(sent)) continue;
-    if (!Object.hasOwn(sent, key)) marks[key] = `not in the model: answers.card_words.${key}`;
+    if (!Object.hasOwn(sent, key)) {
+      if (!QUIET.includes(key)) marks[key] = `not in the model: answers.card_words.${key}`;
+    }
     else if (typeof sent[key] !== "string" || sent[key] === "" || !sent[key].includes(needs)) marks[key] = `not readable: answers.card_words.${key}`;
     else words[key] = sent[key];
   }
@@ -128,6 +137,46 @@ export function answerFoldId(id) {
 /** A pressed control's fold, or null when the id is not an answer card's fold. */
 export function answerFoldAction(id) {
   return typeof id === "string" && FOLD.test(id) ? { id } : null;
+}
+
+// A shell step's copy button (Issue #246): the screen's own, named by
+// "copy:answer" and the entry's id.
+const COPY = /^copy:answer:([1-9][0-9]{0,9})$/;
+
+/**
+ * The step in the person's own shell of the entry with this id (Issue #246,
+ * makiba #2176): null when the entry is not listed or its `shell` is null or
+ * not an object; else its command (null unless text, so no line and no copy
+ * button are drawn) and the entry it comes after (null unless a positive
+ * whole number). The command is drawn as makiba sends it, never rebuilt.
+ * @returns {{command: string|null, after: number|null}|null}
+ */
+export function readShell(model, id) {
+  const a = isPlainObject(model) ? model.answers : undefined;
+  const entries = isPlainObject(a) && Array.isArray(a.entries) ? a.entries : [];
+  const e = entries.find((x) => isPlainObject(x) && x.id === id);
+  if (e === undefined || !isPlainObject(e.shell)) return null;
+  const { command, after } = e.shell;
+  return {
+    command: typeof command === "string" && command !== "" ? command : null,
+    after: Number.isInteger(after) && after > 0 ? after : null,
+  };
+}
+
+/** The copy button's control id for an entry, or null when the id cannot name one. */
+export function copyId(id) {
+  return Number.isInteger(id) && ID.test(String(id)) ? `copy:answer:${id}` : null;
+}
+
+/** A pressed control's entry when it is a copy button, or null. */
+export function copyAction(id) {
+  const m = typeof id === "string" ? COPY.exec(id) : null;
+  return m === null ? null : { entry: Number(m[1]) };
+}
+
+/** The after line's words: the word with its {n} filled, in one pass. */
+export function afterLine(word, n) {
+  return word.split("{n}").join(String(n));
 }
 
 /** The marks of the words drawn: the object's own mark, else each key's. */

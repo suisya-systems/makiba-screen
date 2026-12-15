@@ -138,7 +138,7 @@ import { RESUME_START, createResumeRunner, readResumes, resumeAction, resumeBusy
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote } from "./answer-note.js";
 import { ACT_START, actAction, actControls, actReduce, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import { readConfirmWords, wordMarks } from "./answer-words.js";
-import { FACE, FOLDED, answerFoldAction, answerFoldId, cardWordMarks, outcomeKey, partLine, readAnswerParts, readCardWords, sentKeys } from "./answer-parts.js";
+import { FACE, FOLDED, afterLine, answerFoldAction, answerFoldId, cardWordMarks, copyAction, copyId, outcomeKey, partLine, readAnswerParts, readCardWords, readShell, sentKeys } from "./answer-parts.js";
 import { issueLine } from "./issue.js";
 import { SETTINGS_START, SETTINGS_WORDS, createSettingRunner, createWaker, dropScreen, readSettings, screenToken, settingsBusy, settingsHold, settingsReduce, settingsTakes } from "./settings.js";
 import { SettingsDialog } from "./settings-view.js";
@@ -1992,6 +1992,14 @@ export default class MakibaScreen extends View {
       cx.notify();
       return;
     }
+    // A shell step's Copy (Issue #246): the command the shown model sends
+    // goes on the clipboard; nothing is run or sent.
+    const copy = copyAction(id);
+    if (copy !== null) {
+      const shell = readShell(this.state.shownModel, copy.entry);
+      if (shell !== null && shell.command !== null) cx.write_to_clipboard(shell.command);
+      return;
+    }
     // The project dropdown (Issue #108): the screen's own state only.
     if (id === MENU_ID) {
       this.menuEvent(!this.menuOpen);
@@ -3694,11 +3702,16 @@ export default class MakibaScreen extends View {
   // recommendation, what yes and what no lead to, then the "Background and
   // why" fold, whose press only opens or closes it, and what it holds while
   // it is open; a part that cannot be read is a mark.
+  // A step in the person's own shell (Issue #246) first draws its command as
+  // one monospace line with Copy beside it, and the entry it comes after; its
+  // why stands on the face, not behind the fold.
   answerPartLines(id) {
     const t = theme();
     const { parts, marks } = this.answerParts(id);
-    const out = [...this.partLines(id, sentKeys(parts, FACE), "part", t.foreground), ...marks.map((x) => this.line(x, t.blocked))];
-    const folded = sentKeys(parts, FOLDED);
+    const shell = readShell(this.state.shownModel, id);
+    const face = shell === null ? FACE : [...FACE, "why"];
+    const out = [...this.shellLines(id, shell), ...this.partLines(id, sentKeys(parts, face), "part", t.foreground), ...marks.map((x) => this.line(x, t.blocked))];
+    const folded = sentKeys(parts, FOLDED.filter((key) => !face.includes(key)));
     const foldId = answerFoldId(id);
     if (folded.length === 0 || foldId === null) return out;
     const read = readCardWords(this.state.shownModel);
@@ -3706,6 +3719,33 @@ export default class MakibaScreen extends View {
     out.push(h_flex().child(this.control(foldId, `${read.words.more} ▾`, open)), ...this.markLines(cardWordMarks(read, ["more"])));
     if (open) out.push(...this.partLines(id, folded, "part", t.muted));
     return out;
+  }
+
+  // A shell step's command line with its Copy button, then "after entry N";
+  // the words are the model's (answers.card_words), else the screen's English.
+  shellLines(id, shell) {
+    if (shell === null) return [];
+    const t = theme();
+    const read = readCardWords(this.state.shownModel);
+    const out = [];
+    const copy = copyId(id);
+    const keys = [];
+    if (shell.command !== null && copy !== null) {
+      keys.push("copy");
+      out.push(
+        h_flex()
+          .w_full()
+          .items_center()
+          .gap(SPACE.rows)
+          .child(div().flex_1().min_w(0).font_family(MONO).text_size(13).text_color(t.foreground).child(shell.command))
+          .child(div().flex_none().child(this.control(copy, read.words.copy, false))),
+      );
+    }
+    if (shell.after !== null) {
+      keys.push("after_entry");
+      out.push(this.line(afterLine(read.words.after_entry, shell.after), t.foreground));
+    }
+    return keys.length === 0 ? out : [...out, ...this.markLines(cardWordMarks(read, keys))];
   }
 
   // The optional note in an answer's confirmation (Issue #100): its label,

@@ -163,9 +163,21 @@ for (const fixture of ["model-interface-2-rows-en", "model-interface-2-answers-r
       const { texts, click, clipboard } = await open(model(fixture, { command: EARLIER }), width);
       const drawn = texts();
       assert.equal(joined(drawn, EARLIER), 1);
-      assert.ok(drawn.includes(" ") && drawn.includes("--project"), "the space is its own element");
+      assert.ok(drawn.includes(" ") && drawn.includes("project"), "the space is its own element");
+      assert.ok(!drawn.some((x) => x.includes("--")), "no element holds two hyphens: the font would draw them as one ligature");
       click(`control-${COPY}`);
       assert.deepEqual(clipboard, [EARLIER]);
+    });
+
+    test(`${at}: the drawn text of "a --b" keeps the hyphens apart and Copy sends the raw command`, async () => {
+      const raw = "a --b";
+      const { texts, click, clipboard } = await open(model(fixture, { command: raw }), width);
+      const drawn = texts();
+      assert.equal(joined(drawn, raw), 1);
+      assert.ok(!drawn.some((x) => x.includes("--")), JSON.stringify(drawn));
+      assert.equal(drawn.filter((x) => x === "-").length, 2, "each hyphen is its own element");
+      click(`control-${COPY}`);
+      assert.deepEqual(clipboard, [raw]);
     });
 
     test(`${at}: the model's words for Copy and after are drawn when sent, with no mark`, async () => {

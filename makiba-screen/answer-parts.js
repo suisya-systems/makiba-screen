@@ -169,7 +169,9 @@ export function readShell(model, id) {
  * the elements' joined text is the command with U+00A0 for each space.
  */
 export function commandElements(command) {
-  return command.split(/( +)/).filter((x) => x !== "").map((x) => (x[0] === " " ? " ".repeat(x.length) : x));
+  // Each hyphen is its own element too: the monospace font joins "--" into one
+  // ligature that swallows a cell, and shaping stops at an element's end.
+  return command.split(/( +|-)/).filter((x) => x !== "").map((x) => (x[0] === " " ? " ".repeat(x.length) : x));
 }
 
 /**

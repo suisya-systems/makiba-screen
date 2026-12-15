@@ -34,6 +34,13 @@ export const MODEL_PARTS = Object.freeze([
 /** How long one run may take before exec rejects, in milliseconds. */
 export const RUN_TIMEOUT_MS = 20000;
 
+/**
+ * How long one read of the model may take, in milliseconds (Issue #252): a
+ * read on a loaded machine took over 20 s and 1.3 s a minute later. A tick
+ * never doubles a read that is out (createRefresher).
+ */
+export const MODEL_READ_TIMEOUT_MS = 60000;
+
 const STDERR_CAP = 400;
 
 function isPlainObject(v) {
@@ -177,7 +184,7 @@ export function summarize(model) {
  * returns that run's promise and starts nothing.
  * @param {{exec: Function, settings: () => object, timeout?: number}} deps
  */
-export function createRefresher({ exec, settings, timeout = RUN_TIMEOUT_MS }) {
+export function createRefresher({ exec, settings, timeout = MODEL_READ_TIMEOUT_MS }) {
   let inFlight = null;
   async function once() {
     const plan = planRun(settings());

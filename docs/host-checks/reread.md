@@ -57,3 +57,11 @@ use the real makiba.
    ago" is read again at once, not up to 15 seconds later.
 9. Minimize the herdr-app window for a minute and restore it: the top line
    is read again at once.
+10. A read may take up to 60 seconds (Issue #252). With the screen open on
+   the real makiba, stop makiba's base (or make the machine unreachable) for
+   about 20 seconds and start it again. The screen keeps the last model
+   under a muted line "Could not refresh since HH:MM:SS · showing the last
+   read · failed reads: 1 of 3, then the error page · …", and the line goes
+   with the next read that completes. Leave the base stopped for more than
+   a minute: after 3 failed reads in a row the error page "Could not read
+   makiba screen model" shows.

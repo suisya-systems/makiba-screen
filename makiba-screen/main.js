@@ -111,6 +111,7 @@ import { renderFailures } from "./failures-view.js";
 import { PROJECT_PARTS, readProjects } from "./projects.js";
 import { SEEN_START, UNSEEN_FIRST, allAction, allId, createMarker, openAction, openId, openTarget, readPhase, readUnseen, seenAction, seenButton, seenId, seenReduce } from "./phase.js";
 import { span as projectSpan } from "./projects-view.js";
+import { STALE_START, staleRead, staleWords } from "./stale.js";
 import { TALK_START, talkAction, talkDraw, talkReduce } from "./talk.js";
 import { pressMessage, createSender, sendReduce, sendShownText, sendDetailText, SEND_START } from "./send.js";
 import { toneColor, BODY_SCROLL_INDEX } from "./top.js";
@@ -568,6 +569,10 @@ export default class MakibaScreen extends View {
     this.historyAt = null;
     this.revealHistory = false;
     this.state = { phase: "idle" };
+    // Issue #252 (stale.js): the failed reads in a row, and the last state
+    // read with a model, kept and drawn as stale while reads fail.
+    this.stale = STALE_START;
+    this.lastShown = null;
     // The panel's whole state (conversation.js panelReduce): closed until the
     // person opens it; what the open made, how far Whole moved the border,
     // the last failure, the open being followed and the commands still out.
@@ -879,6 +884,9 @@ export default class MakibaScreen extends View {
     this.revision += 1;
     this.state = { phase: "changed" };
     this.shownKey = null;
+    // A model read with the old settings is never kept as stale (#252).
+    this.stale = STALE_START;
+    this.lastShown = null;
     // The memories belong to what the old settings read.
     this.sendState = sendReduce(this.sendState, { type: "settings_changed" }).state;
     this.restartState = restartReduce(this.restartState, { type: "settings_changed" }).state;
@@ -1147,7 +1155,13 @@ export default class MakibaScreen extends View {
   // state, the pick and filter, the panel's refresh event, the memories, and
   // the restart and act confirmations' read events.
   applyRead(out, cx) {
-    this.shownKey = readKey(out);
+    // Issue #252 (stale.js): a failed read that may pass when tried again
+    // keeps the last model, drawn as stale, until STALE_TRIES in a row. While
+    // stale no key is kept, so the next in-place read is always applied: a
+    // success ends the line even with the same model, a failure is counted.
+    const kept = staleRead(this.stale, out, Date.now(), this.lastShown !== null);
+    this.stale = kept.memory;
+    this.shownKey = kept.show === "stale" ? null : readKey(out);
     if (out.answer.ok) this.dismissWords = dismissWord(out.answer.model);
     this.state = out.answer.ok
       ? {
@@ -1182,7 +1196,9 @@ export default class MakibaScreen extends View {
           model: out.answer.model,
           ran: out.ran,
         }
-      : { phase: "error", message: out.answer.message, ran: out.ran };
+      : kept.show === "stale"
+        ? { ...this.lastShown, stale: kept.stale }
+        : { phase: "error", message: out.answer.message, ran: out.ran };
     // The person's pick (Issue #57) holds while its range is in the model,
     // the filter (Issue #69) while its project is; then the parts are read
     // for both (derive): the cards, the range band (Issue #28) from the
@@ -1194,7 +1210,9 @@ export default class MakibaScreen extends View {
       this.pick = pickReduce(this.pick, { type: "read", model: out.answer.model });
       this.filter = filterReduce(this.filter, { type: "read", model: out.answer.model });
       this.derive();
-    } else this.endState = rangeEndReduce(this.endState, { type: "waiting", ids: [] }).state;
+      this.lastShown = this.state;
+    } else if (kept.show === "stale") this.derive();
+    else this.endState = rangeEndReduce(this.endState, { type: "waiting", ids: [] }).state;
     // On a new read, an open under way whose secretary is no longer the
     // one it opens stops, and an open panel whose pane is no longer listed
     // (closed or moved with herdr-app's own controls) is closed.
@@ -5145,6 +5163,8 @@ export default class MakibaScreen extends View {
               this.button("refresh", this.state.phase === "loading" ? "Refreshing…" : "Refresh", (cx) => this.refresh(cx), false),
             ),
         )
+        // Issue #252: a kept model is marked as stale under the header, in every layout.
+        .when(s.phase === "ok" && Boolean(s.stale), (el) => el.child(this.line(staleWords(s.stale), t.muted)))
         .when(s.phase === "ok", (el) => el.child(this.renderTop(s.view.top)))
         .when(mode !== "one", (el) => el.child(this.renderColumns(mode)))
         // Issue #33: the panel's line, the header and the top line stay in

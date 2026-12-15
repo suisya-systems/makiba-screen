@@ -140,7 +140,7 @@ import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, r
 import { ACT_START, actAction, actControls, actReduce, actShownExplained, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import { fillWord, readConfirmWords, readExplainWords, wordMarks } from "./answer-words.js";
 import { readExplainWaiting } from "./explain.js";
-import { FACE, FOLDED, afterLine, answerFoldAction, answerFoldId, cardWordMarks, copyAction, copyId, outcomeKey, partLine, readAnswerParts, readCardWords, readShell, sentKeys } from "./answer-parts.js";
+import { FACE, FOLDED, afterLine, commandElements, readAfterStep, answerFoldAction, answerFoldId, cardWordMarks, copyAction, copyId, outcomeKey, partLine, readAnswerParts, readCardWords, readShell, sentKeys } from "./answer-parts.js";
 import { issueLine } from "./issue.js";
 import { SETTINGS_START, SETTINGS_WORDS, createSettingRunner, createWaker, dropScreen, readSettings, screenToken, settingsBusy, settingsHold, settingsReduce, settingsTakes } from "./settings.js";
 import { SettingsDialog } from "./settings-view.js";
@@ -3772,7 +3772,8 @@ export default class MakibaScreen extends View {
     const t = theme();
     const { parts, marks } = this.answerParts(id);
     const shell = readShell(this.state.shownModel, id);
-    const face = shell === null ? FACE : [...FACE, "why"];
+    // Nobody answers a shell step yes or no: no if_yes / if_no rows.
+    const face = shell === null ? FACE : [...FACE.filter((key) => key !== "if_yes" && key !== "if_no"), "why"];
     const out = [...this.shellLines(id, shell), ...this.partLines(id, sentKeys(parts, face), "part", t.foreground), ...marks.map((x) => this.line(x, t.blocked))];
     const folded = sentKeys(parts, FOLDED.filter((key) => !face.includes(key)));
     const foldId = answerFoldId(id);
@@ -3800,13 +3801,15 @@ export default class MakibaScreen extends View {
           .w_full()
           .items_center()
           .gap(SPACE.rows)
-          .child(div().flex_1().min_w(0).font_family(MONO).text_size(13).text_color(t.foreground).child(shell.command))
+          .child(h_flex().flex_1().min_w(0).flex_wrap().font_family(MONO).text_size(13).text_color(t.foreground).children(commandElements(shell.command).map((x) => div().flex_none().child(x))))
           .child(div().flex_none().child(this.control(copy, read.words.copy, false))),
       );
     }
-    if (shell.after !== null) {
+    // The earlier step by what it does; one no longer listed is done: no line.
+    const earlier = shell.after === null ? null : readAfterStep(this.state.shownModel, shell.after);
+    if (earlier !== null) {
       keys.push("after_entry");
-      out.push(this.line(afterLine(read.words.after_entry, shell.after), t.foreground));
+      out.push(this.line(afterLine(read.words.after_entry, earlier), t.foreground));
     }
     return keys.length === 0 ? out : [...out, ...this.markLines(cardWordMarks(read, keys))];
   }

@@ -42,6 +42,14 @@ const SIZES = ["quarter", "half", "whole"];
  */
 export const BESIDE = "beside";
 
+/**
+ * The press of a card's open (Issue #244: "Discuss it first" and "Ask to
+ * change it" after their send). It is Open, except that a secretary's pane
+ * already in the screen's tab, which the panel does not hold, is only
+ * focused: the placement the person chose is kept.
+ */
+export const CARD_OPEN = "card_open";
+
 /** The screen's own words for Open beside (the model sends none for it). */
 export const BESIDE_WORDS = Object.freeze({ en: "Open beside", ja: "横に開く" });
 
@@ -499,6 +507,17 @@ export function screenTab(entries) {
   return own[0].tab;
 }
 
+// The screen's tab for a card's open (Issue #244): the one screen pane's
+// tab, else, with several copies of the screen listed, the tab of the
+// focused pane when that pane is a screen (a card's Send is pressed in it);
+// null when it cannot be told.
+function cardScreenTab(entries, focusedPane) {
+  const one = screenTab(entries);
+  if (one !== null || !Array.isArray(entries) || !isId(focusedPane)) return one;
+  const e = entries.find((p) => isPlainObject(p) && p.pane === focusedPane);
+  return e && e.mod === SCREEN_MOD && isName(e.tab) ? e.tab : null;
+}
+
 function tabOf(entries, pane) {
   if (!Array.isArray(entries)) return null;
   const e = entries.find((p) => isPlainObject(p) && p.pane === pane);
@@ -626,8 +645,10 @@ function press(state, event) {
   if (state.busy) return none;
   const before = state.panel;
   const id = event.id;
+  // A card's open (Issue #244): an open that keeps the placement the person chose.
+  const card = id === CARD_OPEN;
   const step =
-    id === "open" ? { type: "open" } : id === "open_beside" ? { type: "open", place: "right" } : id === "close" ? { type: "close" } : { type: "size", size: id };
+    id === "open" || card ? { type: "open" } : id === "open_beside" ? { type: "open", place: "right" } : id === "close" ? { type: "close" } : { type: "size", size: id };
   // Beside has no sizes (Issue #205).
   if (step.type === "size" && before.size === BESIDE) return none;
   const after = panelStep(before, step);
@@ -649,6 +670,19 @@ function press(state, event) {
     const own = findPane(event.panes, address);
     if (!own.ok) return { state: failure(state, own.error, "open_failed"), commands: [] };
     pane = own.pane;
+    // A card's open with the secretary's pane already in the screen's tab
+    // (Issue #244): herdr-app gives no way to read which side it is on, so
+    // it is not parked and kept again, only focused: it stays where the
+    // person put it, beside or below. When the screen's tab cannot be told
+    // (several copies of the screen, none focused), the pane is left alone.
+    if (card && pane !== null) {
+      const screen = cardScreenTab(event.panes, event.focusedPane);
+      if (screen === null) return { state: { ...state, error: null }, commands: [] };
+      if (tabOf(event.panes, pane) === screen) {
+        const out = issue({ ...state, error: null }, focusPlan(pane), state.revision, { kind: "card_focus" });
+        return { state: settle(out.state), commands: [out.command] };
+      }
+    }
     // A keep beside at once only while the screen is focused (Issue #205).
     if (step.place === "right" && pane === null && !besideFocused(event.focusedPane, event.panes)) {
       return { state: failure(state, NOT_FOCUSED, "open_failed"), commands: [] };

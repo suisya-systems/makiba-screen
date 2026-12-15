@@ -233,7 +233,7 @@ test("main.js draws the cards and rows and routes every press through controlAct
   assert.match(src, /if \(got\.press !== null\) this\.pressControl\(got\.press, cx\)/, "keys press any drawn control");
   assert.match(src, /controlAction\(id\)/);
   assert.match(src, /questionBoxed\(/, "a long question scrolls in its box (#74)");
-  assert.match(src, /this\.pressPanel\("open", cx\)/, "discuss and change use the panel's open event");
+  assert.match(src, /this\.pressPanel\("card_open", cx\)/, "discuss and change use the card's open event");
   assert.match(src, /markDiscussing\(this\.discussing, action\.n, panelHeld\(this\.panelState\)\)/);
   assert.match(src, /sentAfterRead\(this\.sent, cards\.conv\)/);
   const changed = src.slice(src.indexOf("settingsChanged(cx) {"));

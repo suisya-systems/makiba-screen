@@ -20,11 +20,13 @@
 // heading mark "not in the model: fail.title" and the band's own fold line
 // (frame.js moreWords).
 //
-// Only act.ask_look presses anything: its press sends the fixed message of
+// Only act.ask_look sends anything: its press sends the fixed message of
 // Issue #17 ("Please look at <task id>.", built by cards.js askLookMessage,
-// passed in as askMessage). The other controls are drawn with their words and
-// press nothing. A control's `line` and `confirm` are never read into the
-// view, so act.abandon's line, which needs a typed confirmation, is never shown.
+// passed in as askMessage). act.history carries the row's task id, so the
+// screen can show that task's history, which sends nothing (Issue #207). The
+// other controls are drawn with their words and press nothing. A control's
+// `line` and `confirm` are never read into the view, so act.abandon's line,
+// which needs a typed confirmation, is never shown.
 import { ageText, moreWords } from "./frame.js";
 
 /** The model part this module draws. */
@@ -36,8 +38,11 @@ export const FAILURES_HEADING_KEY = "fail.title";
 /** The words of the heading and fold lines (model.failures.words). */
 export const FAILURES_WORDS = "failures.words";
 
-/** The one control that presses something. */
+/** The one control that sends something. */
 export const ASK_LOOK_KEY = "act.ask_look";
+
+/** The control that shows the row's task's history (Issue #207). */
+export const HISTORY_KEY = "act.history";
 
 function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -118,7 +123,9 @@ function readControls(r, i, message) {
       press = `fail:${i}`;
       pressed = true;
     }
-    controls.push({ key: c.key, label, press });
+    // The screen checks the id before it makes a control or a run of it.
+    const past = c.key === HISTORY_KEY && isText(c.words) && isText(r.task_id);
+    controls.push({ key: c.key, label, press, ...(past ? { task: r.task_id } : {}) });
   });
   return { controls, marks };
 }

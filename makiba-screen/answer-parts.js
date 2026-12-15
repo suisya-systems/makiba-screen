@@ -163,6 +163,31 @@ export function readShell(model, id) {
   };
 }
 
+/**
+ * A command as the elements it is drawn in: each word, and each run of spaces
+ * as the same number of no-break spaces, so a wrap never swallows a space and
+ * the elements' joined text is the command with U+00A0 for each space.
+ */
+export function commandElements(command) {
+  return command.split(/( +)/).filter((x) => x !== "").map((x) => (x[0] === " " ? " ".repeat(x.length) : x));
+}
+
+/**
+ * The words that name the step an entry comes after: that entry's own
+ * command when it is a listed shell step with one, else its question; null
+ * when the entry is not listed (that step is done) or has neither.
+ */
+export function readAfterStep(model, id) {
+  const a = isPlainObject(model) ? model.answers : undefined;
+  const entries = isPlainObject(a) && Array.isArray(a.entries) ? a.entries : [];
+  const e = entries.find((x) => isPlainObject(x) && x.id === id);
+  if (e === undefined) return null;
+  const shell = readShell(model, id);
+  if (shell !== null && shell.command !== null) return shell.command;
+  const q = entryQuestion(e);
+  return typeof q === "string" && q !== "" ? q : null;
+}
+
 /** The copy button's control id for an entry, or null when the id cannot name one. */
 export function copyId(id) {
   return Number.isInteger(id) && ID.test(String(id)) ? `copy:answer:${id}` : null;

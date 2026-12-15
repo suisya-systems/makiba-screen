@@ -136,8 +136,9 @@ import {
 import { UPDATE_START, behindWords, buildWords, createUpdateRunner, readUpdate, updateAction, updateBusy, updateDraw, updateReduce, updateStatus, updateTypedWords } from "./update.js";
 import { RESUME_START, createResumeRunner, readResumes, resumeAction, resumeBusy, resumeDraw, resumeMark, resumeOffer, resumeReduce, resumeShownPlace, resumeShownText, resumeTypedWords } from "./resume.js";
 import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote } from "./answer-note.js";
-import { ACT_START, actAction, actControls, actReduce, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
-import { readConfirmWords, wordMarks } from "./answer-words.js";
+import { ACT_START, actAction, actControls, actReduce, actShownExplained, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
+import { fillWord, readConfirmWords, readExplainWords, wordMarks } from "./answer-words.js";
+import { readExplainWaiting } from "./explain.js";
 import { FACE, FOLDED, afterLine, answerFoldAction, answerFoldId, cardWordMarks, copyAction, copyId, outcomeKey, partLine, readAnswerParts, readCardWords, readShell, sentKeys } from "./answer-parts.js";
 import { issueLine } from "./issue.js";
 import { SETTINGS_START, SETTINGS_WORDS, createSettingRunner, createWaker, dropScreen, readSettings, screenToken, settingsBusy, settingsHold, settingsReduce, settingsTakes } from "./settings.js";
@@ -633,6 +634,8 @@ export default class MakibaScreen extends View {
     // The answer's words of the last model read (Issue #184), kept for an
     // outcome line drawn while no model is shown.
     this.answerWords = readConfirmWords(null);
+    // Likewise the words of "Explain more" (Issue #243).
+    this.explainWords = readExplainWords(null);
     // The range approval's memory (range-approve.js rangeApproveReduce, Issue #96).
     this.rangeState = RANGE_APPROVE_START;
     // The turn-down's memory (range-end.js rangeEndReduce, Issue #213).
@@ -882,6 +885,7 @@ export default class MakibaScreen extends View {
     this.actState = actReduce(this.actState, { type: "settings_changed" }).state;
     this.noteKept = null;
     this.answerWords = readConfirmWords(null);
+    this.explainWords = readExplainWords(null);
     this.noteKeysBack();
     const rangeChanged = rangeApproveReduce(this.rangeState, { type: "settings_changed" });
     this.rangeState = rangeChanged.state;
@@ -1156,6 +1160,8 @@ export default class MakibaScreen extends View {
           acts: readAnswerActs(out.answer.model),
           // The words of an answer's confirmation (Issue #182).
           confirm: readConfirmWords(out.answer.model),
+          // The words of "Explain more" (Issue #243).
+          explain: readExplainWords(out.answer.model),
           // Which ranges offer Approve, and the marks (Issue #96, range-approve.js).
           rangeApprovals: readRangeApprovals(out.answer.model),
           // The proposed ranges and the read each was proposed at (Issue #213).
@@ -1184,6 +1190,7 @@ export default class MakibaScreen extends View {
     // pull requests.
     if (out.answer.ok) {
       this.answerWords = this.state.confirm;
+      this.explainWords = this.state.explain;
       this.pick = pickReduce(this.pick, { type: "read", model: out.answer.model });
       this.filter = filterReduce(this.filter, { type: "read", model: out.answer.model });
       this.derive();
@@ -3587,7 +3594,31 @@ export default class MakibaScreen extends View {
     // Issue #103: nor while a merge check or approval is out.
     // Issue #180: nor while Restart runs.
     const offered = s.phase === "ok" && !rangeApproveBusy(this.rangeState) && !rangeEndBusy(this.endState) &&!mergeApproveBusy(this.mergeState) && !setupBusy(this.setupState) && !updateBusy(this.updateState) && !resumeBusy(this.resumeState) && this.restartState.phase !== "running" ? answerOffer(s.acts, id) : null;
-    return actControls(this.actState, id, offered, answerRecommended(s.acts, id), s.confirm?.words);
+    return actControls(this.actState, id, offered, answerRecommended(s.acts, id), s.confirm?.words, s.explain?.words);
+  }
+
+  // Issue #243: on a card whose entry waits for the explanation the person
+  // asked for, the waiting line and what they asked; or the mark of an
+  // `explain` that cannot be read.
+  explainLines(id) {
+    const t = theme();
+    const s = this.state;
+    if (s.phase !== "ok") return [];
+    const x = readExplainWaiting(s.shownModel, id);
+    if (x.mark !== null) return [this.line(x.mark, t.blocked)];
+    if (!x.waiting) return [];
+    const read = s.explain;
+    const keys = x.note === null ? ["waiting"] : ["waiting", "asked"];
+    return [
+      this.line(read.words.waiting, t.foreground),
+      ...(x.note === null ? [] : [this.line(fillWord(read.words.asked, { text: x.note }), t.muted)]),
+      ...this.markLines(wordMarks(read, keys)),
+    ];
+  }
+
+  // The marks of the explain words a drawn act shows (Issue #243).
+  explainMarks(keys) {
+    return this.markLines(wordMarks(this.state.explain, keys));
   }
 
   // An answer card's footer row (Issue #126): "Discuss it first", then
@@ -3656,17 +3687,30 @@ export default class MakibaScreen extends View {
   // recommended answer, the question, the note, Cancel first, then Send) or the line while the run is out;
   // then the last answer's outcome when it was this entry's. A word the model
   // does not give readably is marked under what draws it (Issue #184).
+  // Issue #243: first, the line of an explanation the entry waits for; both
+  // card renderers draw this, so it stands on the card in every layout.
   actLines(id, question) {
+    return [...this.explainLines(id), ...this.actOwnLines(id, question)];
+  }
+
+  actOwnLines(id, question) {
     const t = theme();
     const drawn = this.actDrawn(id);
     const outcome = this.actState.shown !== null && this.actState.shown.id === id ? [this.renderActLine()] : [];
+    const explaining = this.actState.answer === "explain";
     if (drawn.text === null) {
       // The buttons' marks; the outcome under them marks an unreadable object once.
-      const keys = drawn.controls.map((c) => `card_${actAction(c.id).answer}`);
-      if (keys.length === 0 || (outcome.length > 0 && this.state.confirm.whole !== null)) return outcome;
-      return [...this.markLines(wordMarks(this.state.confirm, keys)), ...outcome];
+      const answers = drawn.controls.map((c) => actAction(c.id).answer);
+      const keys = answers.filter((a) => a !== "explain").map((a) => `card_${a}`);
+      const explainMarks = answers.includes("explain") ? this.explainMarks(["control"]) : [];
+      if (keys.length === 0 && explainMarks.length === 0) return outcome;
+      if (outcome.length > 0 && this.state.confirm.whole !== null) return [...explainMarks, ...outcome];
+      return [...(keys.length === 0 ? [] : this.markLines(wordMarks(this.state.confirm, keys))), ...explainMarks, ...outcome];
     }
-    if (this.actState.phase !== "confirming") return [this.line(drawn.text, t.muted), ...this.markLines(wordMarks(this.state.confirm, ["running"])), ...outcome];
+    if (this.actState.phase !== "confirming") {
+      const marks = explaining ? this.explainMarks(["running"]) : this.markLines(wordMarks(this.state.confirm, ["running"]));
+      return [this.line(drawn.text, t.muted), ...marks, ...outcome];
+    }
     const q =
       typeof question === "string"
         ? [questionBoxed(question) ? div().id(`act-question-${id}`).h(96).overflow_y_scrollbar().child(this.line(question, t.muted)) : this.line(question, t.muted)]
@@ -3677,7 +3721,8 @@ export default class MakibaScreen extends View {
     const follows = this.partLines(id, sentKeys(this.answerParts(id).parts, [outcomeKey(this.actState.answer)]), "act-part", t.muted);
     const controls = drawn.controls.map((c) => this.control(c.id, c.words, false));
     // Both cards that draw this leave 4 px between their lines.
-    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...this.markLines(this.state.confirm.marks), ...rec, ...q, ...follows], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
+    const marks = [...this.markLines(this.state.confirm.marks), ...(explaining ? this.explainMarks(["confirm", "send"]) : [])];
+    return [confirmUnderRule(v_flex, t.border, SPACE.rows, [[this.line(drawn.text, t.foreground), ...marks, ...rec, ...q, ...follows], this.noteLines(), this.confirmButtons(controls)]), ...outcome];
   }
 
   // The parts of the entry drawn on its card (answer-parts.js).
@@ -4032,8 +4077,9 @@ export default class MakibaScreen extends View {
   // success, in the blocked colour on failure; with its word's mark (#184).
   renderActLine() {
     const shown = this.actState.shown;
-    const read = this.answerWords;
-    const line = this.line(actShownText(shown, read.words), shown.ok === true ? theme().muted : theme().blocked);
+    // Issue #243: a success of "Explain more" is said in its own words.
+    const read = actShownExplained(shown) ? this.explainWords : this.answerWords;
+    const line = this.line(actShownText(shown, this.answerWords.words, this.explainWords.words), shown.ok === true ? theme().muted : theme().blocked);
     const marks = wordMarks(read, [actShownKey(shown)]);
     return marks.length === 0 ? line : v_flex().gap(SPACE.rows).child(line).children(this.markLines(marks));
   }

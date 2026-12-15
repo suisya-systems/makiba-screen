@@ -16,7 +16,8 @@ The picture shows made-up data
   and their tasks, one-off tasks, pull requests, pull requests to merge by
   hand, Issues ready to start, and a task's history. Show one repository or
   all of them.
-- **Decide**: answer yes or no (with a note), approve a range or a merge,
+- **Decide**: answer yes or no (with a note), ask for more explanation
+  of a question (with a note), approve a range or a merge,
   register a new repository, resume a paused range, mark landings seen.
 - **Run**: update or restart makiba, change its settings.
 - **Talk**: send the secretary a fixed line ("Ask to start", "Discuss it

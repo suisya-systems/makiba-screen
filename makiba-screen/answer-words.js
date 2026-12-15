@@ -78,3 +78,37 @@ export function readConfirmWords(model) {
   }
   return { words, marks, outside, whole };
 }
+
+// The words of "Explain more" (Issue #243): makiba's answers.explain_words
+// (makiba#2173, #2174), each marked where it is drawn.
+const EXPLAIN = Object.freeze({
+  control: ["Explain more", ""],
+  confirm: ["Ask for more explanation of entry {id}", "{id}"],
+  send: ["Ask for more", ""],
+  running: ["Asking for more explanation of entry {id}…", "{id}"],
+  ok: ["Asked for more explanation of entry {id}. It stays open until you answer.", "{id}"],
+  waiting: ["Waiting for more explanation", ""],
+  asked: ["You asked: {text}", "{text}"],
+});
+
+/**
+ * The words of an answer's "Explain more", as readConfirmWords reads its own:
+ * a model without answers.explain_words gives the screen's English words and
+ * no mark; outside holds a mark for each word not given readably, by key.
+ * @returns {{words: object, marks: string[], outside: object, whole: string|null}}
+ */
+export function readExplainWords(model) {
+  const a = isPlainObject(model) ? model.answers : undefined;
+  const sent = isPlainObject(a) && Object.hasOwn(a, "explain_words") ? a.explain_words : undefined;
+  const words = {};
+  const outside = {};
+  const whole = sent !== undefined && !isPlainObject(sent) ? "not readable: answers.explain_words" : null;
+  for (const [key, [english, needs]] of Object.entries(EXPLAIN)) {
+    words[key] = english;
+    if (!isPlainObject(sent)) continue;
+    if (!Object.hasOwn(sent, key)) outside[key] = `not in the model: answers.explain_words.${key}`;
+    else if (typeof sent[key] !== "string" || sent[key] === "" || !sent[key].includes(needs)) outside[key] = `not readable: answers.explain_words.${key}`;
+    else words[key] = sent[key];
+  }
+  return { words, marks: whole === null ? [] : [whole], outside, whole };
+}

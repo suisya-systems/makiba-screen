@@ -58,6 +58,14 @@ line in the answered card under its buttons (at the top of the answers part
 once the card is no longer drawn) and in the foot (unless the settings
 changed while it ran: then nothing is shown or read).
 
+Likewise (Issue #243), on an answer card whose model line `lines.explain` is
+exactly `makiba answer <id> explain`, an "Explain more" control opens a
+confirmation with the same optional note; only the person's press of its
+"Ask for more" runs `makiba answer <id> explain`, with `--note` and the text
+only when a note was typed, the same way. The entry stays open: the card
+then shows, while the model says the entry waits for the explanation, that
+it is awaited and what the person asked, and still offers yes and no.
+
 ## Approving a range
 
 On a proposed range whose model `approve` control is readable (Issue #96),

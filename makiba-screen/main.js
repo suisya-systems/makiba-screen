@@ -1965,6 +1965,9 @@ export default class MakibaScreen extends View {
         panes: listPanes(),
         screenHeight: this.screenHeight,
         focusedPane: focusedPane(),
+        // A card's open tells the screen's tab by the pane focused at its
+        // Send press, not at the send's end (Issue #244, sendPressed).
+        ...(id === "card_open" && this.sendFocus !== undefined ? { focusedPane: this.sendFocus } : {}),
       },
       cx,
     );
@@ -2428,9 +2431,11 @@ export default class MakibaScreen extends View {
   }
 
   // The message the person wrote went out (Issue #137): the panel opens, as
-  // Open does, and a card is marked Discussing while the panel is held.
+  // Open does, and a card is marked Discussing while the panel is held. A
+  // secretary's pane already beside or below the screen keeps its place and
+  // is only focused (Issue #244, conversation.js CARD_OPEN).
   talkSent(action, cx) {
-    this.pressPanel("open", cx);
+    this.pressPanel("card_open", cx);
     if (action.kind === "discuss") this.discussing = markDiscussing(this.discussing, action.n, panelHeld(this.panelState));
   }
 
@@ -2467,6 +2472,8 @@ export default class MakibaScreen extends View {
     const out = sendReduce(this.sendState, { type: "press", message, conv });
     this.sendState = out.state;
     const talk = typeof message === "string" ? null : this.talkState.n;
+    // The pane focused at the press: the screen the Send was pressed in.
+    const at = focusedPane();
     for (const command of out.commands) {
       cx.spawn(async (cx) => {
         const result = await this.sender.send(command.message);
@@ -2474,7 +2481,14 @@ export default class MakibaScreen extends View {
         this.sendState = done.state;
         if (done.sent !== undefined) this.sent = sentStart(done.sent);
         const wrote = talk === null ? null : this.talkEvent({ type: "done", n: talk, ok: result.ok === true }).sent;
-        if (wrote !== null) this.talkSent(wrote, cx);
+        if (wrote !== null) {
+          this.sendFocus = at;
+          try {
+            this.talkSent(wrote, cx);
+          } finally {
+            this.sendFocus = undefined;
+          }
+        }
         cx.notify();
       });
     }

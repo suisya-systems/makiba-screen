@@ -66,3 +66,24 @@ the **wsl** machine and press **Refresh**. Below, "the log" is what `cat
    its **Discuss it first**: **Answer yes** is outlined and only **Send** is
    filled in that card; the second card's **Answer no** stays filled. Click
    **Cancel**: **Answer yes** is filled again.
+9. The conversation's place after a send (Issue #244), with the real
+   `makiba` as in check 7. With the conversation closed, press **Open
+   beside** on the secretary's line: the conversation stands right of the
+   screen. Click **Discuss it first** on a card, write a question and click
+   **Send**: the conversation stays right of the screen, at the same width,
+   and the message shows in it; nothing closes and nothing opens below.
+10. Close the conversation. Give the secretary's terminal a pane right of
+    the screen with herdr-app's own controls (its terminal menu's keep, or
+    the pane's grip dropped on the screen's right edge), so the screen's
+    line still shows **Open** and **Open beside**. Click **Discuss it
+    first** on a card, write a question and click **Send**: that pane stays
+    right of the screen, with the conversation in it and the keyboard
+    there; it is not closed and opened again below.
+11. Close the conversation. Press **Open** on the secretary's line: it
+    opens below the screen at a quarter. Click **Discuss it first**, write
+    a question and click **Send**: it stays below at the same size. Close
+    it, and with the conversation closed and no pane of the secretary's
+    beside the screen, send from **Discuss it first** again: it opens below
+    the screen at a quarter, as before, and the card is marked as being
+    discussed.
+12. Do 9 and 11 again with **Ask to change it** on a range row: the same.

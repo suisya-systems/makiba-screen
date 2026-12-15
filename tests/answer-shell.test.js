@@ -25,6 +25,11 @@ const read = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`
 const ID = 2176;
 const COMMAND = "makiba settings set loom merge_approval_mode acceptance";
 const COPY = `copy:answer:${ID}`;
+// The command is drawn as word and no-break-space elements, so a wrap cannot
+// swallow a space: its elements' joined text, spaces as U+00A0.
+const NB = (text) => text.replaceAll(" ", " ");
+const EARLIER = "makiba config set network_hosts index.crates.io,static.crates.io --project machiakari";
+const EARLIER_ID = 2170;
 const PLAIN = {
   question: `Type this in your own shell, not in the secretary's conversation: ${COMMAND}`,
   recommend: "Text 21",
@@ -50,6 +55,10 @@ function model(fixture, shell = {}, words) {
     shell: { ...SHELL, ...shell },
   });
   if (words !== undefined) d.model.answers.card_words = words;
+  if (shell.after === EARLIER_ID && !shell.unlisted) {
+    d.model.answers.entries.push({ ...structuredClone(e), id: EARLIER_ID, shell: { ...SHELL, command: EARLIER, after: null } });
+  }
+  delete e.shell.unlisted;
   return d;
 }
 
@@ -105,6 +114,8 @@ async function open(d, width) {
 }
 
 const count = (drawn, text) => drawn.filter((x) => x === text).length;
+// How many times the command is drawn as its elements, in a row.
+const joined = (drawn, command) => drawn.join("").split(NB(command)).length - 1;
 const acts = () => host.calls.filter((c) => c.args[0] !== "screen");
 const MARK = /^not (in the model|readable): answers\.card_words/;
 
@@ -115,12 +126,14 @@ for (const fixture of ["model-interface-2-rows-en", "model-interface-2-answers-r
     test(`${at}: the command is one line with Copy beside it, the why is on the face, and there is no yes or no`, async () => {
       const { texts } = await open(model(fixture), width);
       const drawn = texts();
-      assert.equal(count(drawn, COMMAND), 1, `the command is drawn once as its own line: ${JSON.stringify(drawn)}`);
+      assert.equal(joined(drawn, COMMAND), 1, `the command is drawn once as its own line: ${JSON.stringify(drawn)}`);
+      assert.equal(count(drawn, COMMAND), 0, "never as one text a wrap can eat a space from");
       assert.ok(host.drawn.byId.has(`control-${COPY}`), "the copy button is drawn");
       assert.equal(count(drawn, "Copy"), 1, "the copy button reads Copy");
       assert.equal(count(drawn, `Why: ${PLAIN.why}`), 1, "the entry's why stands on the card's face");
       assert.ok(!drawn.some((x) => x.includes(PLAIN.background)), "the background stays behind the fold");
       for (const a of ["yes", "no"]) assert.ok(!host.drawn.byId.has(`control-answer-${a}:${ID}`), `no ${a} button`);
+      assert.ok(!drawn.includes(`If yes: ${PLAIN.if_yes}`) && !drawn.includes(`If no: ${PLAIN.if_no}`), `no yes/no rows: ${JSON.stringify(drawn)}`);
       assert.ok(!drawn.some((x) => x.startsWith("After entry")), "no after line without `after`");
       assert.ok(!drawn.some((x) => MARK.test(x)), "no mark of the card's words");
     });
@@ -131,28 +144,44 @@ for (const fixture of ["model-interface-2-rows-en", "model-interface-2-answers-r
       click(`control-${COPY}`);
       assert.deepEqual(clipboard, [COMMAND]);
       assert.deepEqual(acts(), [], "no program is run");
-      assert.equal(count(texts(), COMMAND), 1, "the card stays as it was");
+      assert.equal(joined(texts(), COMMAND), 1, "the card stays as it was");
     });
 
-    test(`${at}: a step with after says it comes after that entry`, async () => {
-      const { texts } = await open(model(fixture, { after: 2170 }), width);
-      assert.equal(count(texts(), "After entry 2170"), 1);
+    test(`${at}: a step with after names the earlier step by its command, not its number`, async () => {
+      const { texts } = await open(model(fixture, { after: EARLIER_ID }), width);
+      const drawn = texts();
+      assert.equal(count(drawn, `After entry ${EARLIER}`), 1, JSON.stringify(drawn));
+      assert.ok(!drawn.some((x) => x.includes(String(EARLIER_ID))), "no id is drawn");
+    });
+
+    test(`${at}: an after entry no longer listed draws no after line`, async () => {
+      const { texts } = await open(model(fixture, { after: EARLIER_ID, unlisted: true }), width);
+      assert.ok(!texts().some((x) => x.startsWith("After entry")));
+    });
+
+    test(`${at}: a command holding " --project" is drawn with its space and copied exactly`, async () => {
+      const { texts, click, clipboard } = await open(model(fixture, { command: EARLIER }), width);
+      const drawn = texts();
+      assert.equal(joined(drawn, EARLIER), 1);
+      assert.ok(drawn.includes(" ") && drawn.includes("--project"), "the space is its own element");
+      click(`control-${COPY}`);
+      assert.deepEqual(clipboard, [EARLIER]);
     });
 
     test(`${at}: the model's words for Copy and after are drawn when sent, with no mark`, async () => {
       const words = { copy: "コピー", after_entry: "エントリ {n} の後" };
-      const { texts } = await open(model(fixture, { after: 2170 }, words), width);
+      const { texts } = await open(model(fixture, { after: EARLIER_ID }, words), width);
       const drawn = texts();
-      assert.equal(count(drawn, "コピー"), 1, JSON.stringify(drawn));
-      assert.equal(count(drawn, "エントリ 2170 の後"), 1);
-      assert.ok(!drawn.includes("Copy") && !drawn.includes("After entry 2170"));
+      assert.equal(count(drawn, "コピー"), 2, JSON.stringify(drawn));
+      assert.equal(count(drawn, `エントリ ${EARLIER} の後`), 1);
+      assert.ok(!drawn.includes("Copy") && !drawn.some((x) => x.startsWith("After entry")));
     });
 
     test(`${at}: card words sent without copy and after_entry draw the English with no mark`, async () => {
-      const { texts } = await open(model(fixture, { after: 2170 }, { why: "Why: {text}" }), width);
+      const { texts } = await open(model(fixture, { after: EARLIER_ID }, { why: "Why: {text}" }), width);
       const drawn = texts();
-      assert.equal(count(drawn, "Copy"), 1);
-      assert.equal(count(drawn, "After entry 2170"), 1);
+      assert.equal(count(drawn, "Copy"), 2);
+      assert.equal(count(drawn, `After entry ${EARLIER}`), 1);
       assert.ok(!drawn.some((x) => /card_words\.(copy|after_entry)/.test(x)), JSON.stringify(drawn));
     });
 
@@ -160,19 +189,19 @@ for (const fixture of ["model-interface-2-rows-en", "model-interface-2-answers-r
       const { texts } = await open(model(fixture, { command: null }), width);
       const drawn = texts();
       assert.ok(!host.drawn.byId.has(`control-${COPY}`));
-      assert.equal(count(drawn, COMMAND), 0);
+      assert.equal(joined(drawn, COMMAND), 0);
       assert.equal(count(drawn, "Copy"), 0);
     });
 
     test(`${at}: the step leaves the card when the entry leaves the model`, async () => {
       const d = model(fixture);
       const { texts, reread } = await open(d, width);
-      assert.equal(count(texts(), COMMAND), 1);
+      assert.equal(joined(texts(), COMMAND), 1);
       const gone = structuredClone(d);
       gone.model.answers.entries = [];
       await reread(gone);
       const drawn = texts();
-      assert.equal(count(drawn, COMMAND), 0);
+      assert.equal(joined(drawn, COMMAND), 0);
       assert.ok(!host.drawn.byId.has(`control-${COPY}`));
     });
   }

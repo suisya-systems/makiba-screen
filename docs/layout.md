@@ -126,7 +126,9 @@
     tested under node.
   - `views.js` — the views band (`model.views`): each view's count and its
     failed or needs-you mark (failed in the theme's blocked colour,
-    needs-you in its accent), its heading, names, issues lines and Task
+    needs-you in its accent; a failed mark followed by the pull requests
+    it counts, `mark_names`, when makiba sends them, Issue #257), its
+    heading, names, issues lines and Task
     history entry in the model's words, with a visible mark for each word
     an older makiba does not send, and the rows the view draws with their
     colours, plain

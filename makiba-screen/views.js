@@ -113,6 +113,17 @@ function readEntry(key, v, newer, model) {
     mark = gap(`views.${key}.mark_words`);
   }
   const extras = [];
+  // Issue #257: the pull requests a failed mark counts (mark_names,
+  // makiba#2369) follow its words on the same line; an older makiba sends
+  // none and the mark is drawn as before.
+  if (mark !== null && v.mark === "failed" && has(v, "mark_names")) {
+    const names = v.mark_names;
+    if (Array.isArray(names) && names.every((n) => typeof n === "string" && n !== "")) {
+      if (names.length > 0) mark = { ...mark, text: [mark.text, ...names].join(" · ") };
+    } else {
+      extras.push(notReadable(`views.${key}.mark_names`, names));
+    }
+  }
   for (const x of EXTRAS) {
     if (!has(v, x.field) && key !== "issues") continue;
     const value = v[x.field];

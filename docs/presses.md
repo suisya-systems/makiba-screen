@@ -98,14 +98,16 @@ press of its "Turn down now" runs, through the same prefix and machine with
 the settings copied at the first press, first the read-only
 `makiba screen model`, then, only when the range is still proposed there with
 the read the card was drawn from,
-`makiba range end <id> --reason turned-down-by-the-person-on-the-screen`,
+`makiba range end <id> --reason turned-down-by-the-person-on-the-screen --if-proposed`,
 once, one run at a time and never retried; when it ends, the screen reads
 `makiba screen model` once and shows "Turned down range <id>.", makiba's
 first error line, or that nothing was run and why, in the card while the
 range still waits, else at the top of the ranges part, and in the foot.
 
-`range end` also ends an active range and takes no guard: a range approved
-between that read and the run is still ended.
+`--if-proposed` (Issue #216) makes makiba end the range only while it is still
+proposed: a range approved between that read and the run is not ended, and
+makiba's refusal is shown as the failure line. A makiba older than the one
+that has the flag rejects it and ends nothing.
 
 ## Approving a merge
 

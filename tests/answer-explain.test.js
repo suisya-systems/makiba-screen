@@ -104,7 +104,7 @@ async function open(width, doc) {
   texts();
   const press = async (id) => {
     texts();
-    screen.pressControl(id, cx);
+    screen.pressBy(id, "button", cx);
     await settle();
   };
   const type = (v) => {
@@ -116,6 +116,8 @@ async function open(width, doc) {
 }
 
 const ran = () => host.calls.filter((c) => c.args[0] === "answer").map((c) => c.args);
+// Issue #259: an answer line names the screen and the control pressed.
+const VIA = ["--via", "screen", "--control", "button:act-yes"];
 const count = (texts, w) => texts.filter((x) => x === w).length;
 const fill = (word, id) => word.split("{id}").join(String(id));
 
@@ -145,7 +147,7 @@ for (const width of [null, 1440]) {
         assert.equal(count(drawn, "Note (optional)"), 1, "the note's field");
         s.type(note);
         await s.press("act-yes");
-        const want = note === "" ? ["answer", String(id), "explain"] : ["answer", String(id), "explain", "--note", note];
+        const want = note === "" ? ["answer", String(id), "explain", ...VIA] : ["answer", String(id), "explain", "--note", note, ...VIA];
         assert.deepEqual(ran(), [want], JSON.stringify(note));
       }
     });
@@ -167,7 +169,7 @@ for (const width of [null, 1440]) {
       assert.equal(count(drawn, "Answer yes"), 1, "and with Answer yes");
       await s.press(`answer-yes:${id}`);
       await s.press("act-yes");
-      assert.deepEqual(ran().at(-1), ["answer", String(id), "yes"], "yes still works on it");
+      assert.deepEqual(ran().at(-1), ["answer", String(id), "yes", ...VIA], "yes still works on it");
       drawn = s.texts();
       assert.equal(count(drawn, W.waiting), 1, "the waiting line holds while the model says so");
     });

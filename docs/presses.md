@@ -52,7 +52,13 @@ opens a confirmation in the card; only the person's press of its "Send yes"
 the same prefix and machine, then `answer`, the entry's checked id and the
 constant answer, then, only when the person typed a note in the
 confirmation's field (Issue #100), `--note` and that one-line text as one
-argument, nothing else) once, one run at a time and never retried; when it
+argument), then always `--via screen --control <C>` (Issue #259), nothing
+else, once, one run at a time and never retried. C names the control that was
+actually pressed: `button:act-yes` for a click on "Send yes|no", or
+`key:enter:act-yes` or `key:space:act-yes` for that key on the keys' cursor;
+there is no default, so a press that came by neither runs nothing, and Enter
+on the opened confirmation (the cursor is on Cancel) sends nothing. The
+model's own line stays plain `makiba answer <id> yes|no`; when it
 ends, the screen reads `makiba screen model` once and shows makiba's first
 line in the answered card under its buttons (at the top of the answers part
 once the card is no longer drawn) and in the foot (unless the settings

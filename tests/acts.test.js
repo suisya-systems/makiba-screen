@@ -202,6 +202,8 @@ async function readScreen(answer, theme) {
 }
 
 const verbs = () => host.calls.map((c) => c.args.join(" "));
+// Issue #259: the line an answer runs names the screen and the control pressed.
+const VIA = "--via screen --control button:act-yes";
 const drawnTexts = (screen, cx) => {
   host.counts.texts.length = 0;
   screen.render(cx);
@@ -260,9 +262,9 @@ for (const c of CASES) {
         host.setAnswer(({ args }) => ({ code: 0, stdout: `answered ${args[1]} ${args[2]}\n`, stderr: "" }));
         screen.pressControl(`answer-${answer}:${c.id}`, cx);
         drawnTexts(screen, cx);
-        screen.pressControl("act-yes", cx);
+        screen.pressBy("act-yes", "button", cx);
         await settle();
-        assert.deepEqual(verbs(), ["screen model", `answer ${c.id} ${answer}`, "screen model"], "one answer, then one read");
+        assert.deepEqual(verbs(), ["screen model", `answer ${c.id} ${answer} ${VIA}`, "screen model"], "one answer, then one read");
         screen.screenWidth = width;
         texts = drawnTexts(screen, cx);
         assert.ok(texts.includes(`Answered entry ${c.id}: ${answer}.`), `width ${width}: the outcome in the foot`);
@@ -276,14 +278,14 @@ test("a failed answer is shown and never run again; a held answer is not doubled
   host.setAnswer(() => ({ code: 1, stdout: "", stderr: "denied: no valid key\n" }));
   drawnTexts(screen, cx);
   screen.pressControl("answer-yes:307", cx);
-  screen.pressControl("act-yes", cx);
+  screen.pressBy("act-yes", "button", cx);
   await settle();
   let texts = drawnTexts(screen, cx);
   assert.ok(texts.includes("Answer failed: denied: no valid key"));
   screen.refresh(cx);
   await settle();
   texts = drawnTexts(screen, cx);
-  assert.deepEqual(verbs(), ["screen model", "answer 307 yes", "screen model", "screen model"], "Refresh reads; the answer is not run again");
+  assert.deepEqual(verbs(), ["screen model", `answer 307 yes ${VIA}`, "screen model", "screen model"], "Refresh reads; the answer is not run again");
   assert.ok(texts.includes("Answer failed: denied: no valid key"), "the outcome stays through a Refresh");
   // Held: a second Send and a Refresh while it is out add no answer.
   let release;
@@ -291,8 +293,8 @@ test("a failed answer is shown and never run again; a held answer is not doubled
   host.calls.length = 0;
   screen.pressControl("answer-no:307", cx);
   drawnTexts(screen, cx);
-  screen.pressControl("act-yes", cx);
-  screen.pressControl("act-yes", cx);
+  screen.pressBy("act-yes", "button", cx);
+  screen.pressBy("act-yes", "button", cx);
   screen.pressControl("answer-yes:307", cx);
   texts = drawnTexts(screen, cx);
   assert.ok(texts.includes("Answering entry 307…"));

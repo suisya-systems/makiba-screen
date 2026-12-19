@@ -271,7 +271,7 @@ export function actReduce(state, event) {
       const runId = s.nextId;
       return {
         state: { ...s, phase: "running", nextId: runId + 1, runId, runRevision: s.revision },
-        commands: [{ type: "run", id: runId, args: [...s.args], ...(typeof event.note === "string" ? { note: event.note } : {}) }],
+        commands: [{ type: "run", id: runId, args: [...s.args], ...(typeof event.note === "string" ? { note: event.note } : {}), ...(typeof event.control === "string" ? { control: event.control } : {}) }],
       };
     }
     case "done": {

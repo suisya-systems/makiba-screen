@@ -136,7 +136,7 @@ import {
 } from "./restart.js";
 import { UPDATE_START, behindWords, buildWords, createUpdateRunner, readUpdate, updateAction, updateBusy, updateDraw, updateReduce, updateStatus, updateTypedWords } from "./update.js";
 import { RESUME_START, createResumeRunner, readResumes, resumeAction, resumeBusy, resumeDraw, resumeMark, resumeOffer, resumeReduce, resumeShownPlace, resumeShownText, resumeTypedWords } from "./resume.js";
-import { keptAfter, keptFor, keptSeen, noteLine, notedVector, planNotedAnswer, readNote } from "./answer-note.js";
+import { isAnswerControl, keptAfter, keptFor, keptSeen, keyControlName, noteLine, notedVector, planNotedAnswer, readNote, viaVector } from "./answer-note.js";
 import { ACT_START, actAction, actControls, actReduce, actShownExplained, actShownKey, actShownPlace, actShownText, answerCardLook, answerOffer, answerRecommended, answerVector, createActor, readAnswerActs, readAnswerList } from "./acts.js";
 import { fillWord, readConfirmWords, readExplainWords, wordMarks } from "./answer-words.js";
 import { readExplainWaiting } from "./explain.js";
@@ -499,6 +499,8 @@ export default class MakibaScreen extends View {
     this.noteText = "";
     this.noteHasKeys = false;
     this.noteKept = null;
+    // Issue #259: how the press now handled came ("button" or "key:..."), or null.
+    this.pressHow = null;
     this.noteInput.on("change", (_e, cx) => {
       this.noteText = String(this.noteInput.value() ?? "");
       cx.notify();
@@ -1500,7 +1502,9 @@ export default class MakibaScreen extends View {
       else if (command.type === "run") {
         cx.spawn(async (cx) => {
           const revision = this.revision;
-          const result = await this.actor.run(notedVector(command.args, command.note));
+          // Issue #259: the line names the screen and the control pressed;
+          // with no such control (null) the planner refuses and nothing runs.
+          const result = await this.actor.run(viaVector(notedVector(command.args, command.note), command.control));
           // Issue #100: the note of a failed answer is kept, unless the settings changed meanwhile.
           if (revision === this.revision) {
             const { id, answer } = this.actState;
@@ -1999,12 +2003,25 @@ export default class MakibaScreen extends View {
     cx.notify();
   }
 
+  // A press and the way it came (Issue #259): "button" for a click, or
+  // "key:<enter|space>" for a key on the cursor. The run of an answer names
+  // it; a press by any other call (pressHow null) runs no answer.
+  // pressControl takes pressHow at once and clears it.
+  pressBy(id, how, cx) {
+    this.pressHow = how;
+    this.pressControl(id, cx);
+    this.pressHow = null;
+  }
+
   // Any drawn control's press, by mouse or key (cards.js controlAction).
   // Discuss and change open the panel through its open event (it opens at
   // a quarter; an open panel keeps its size); a card is marked Discussing only
   // when the panel is open or opening after the press. Then ask, start,
   // discuss and change send their fixed message (send.js pressMessage) once.
   pressControl(id, cx) {
+    // Issue #259: how this press came, for the one that runs an answer.
+    const how = this.pressHow;
+    this.pressHow = null;
     // A summary's fold (Issue #167): the screen's own state; nothing is sent.
     if (summaryAction(id) !== null) {
       this.summaryFolds = foldToggle(this.summaryFolds, id);
@@ -2126,12 +2143,16 @@ export default class MakibaScreen extends View {
         if (args === null) return;
         this.actEvent({ ...act, args }, cx);
       } else if (act.type === "yes") {
+        // Issue #259: the run needs a press of its own, by the button or a
+        // key, and names it; a call that came by neither runs nothing.
+        const control = how === null ? null : `${how}:act-yes`;
+        if (!isAnswerControl(control)) return;
         // Issue #100: the note as the field holds it now; one that cannot be
         // sent runs nothing (the confirmation says why).
         this.noteText = String(this.noteInput.value() ?? "");
         const note = readNote(this.noteText);
         if (note.kind === "refused") cx.notify();
-        else this.actEvent(note.kind === "note" ? { ...act, note: note.text } : act, cx);
+        else this.actEvent(note.kind === "note" ? { ...act, control, note: note.text } : { ...act, control }, cx);
       } else this.actEvent(act, cx);
       return;
     }
@@ -2552,7 +2573,7 @@ export default class MakibaScreen extends View {
     const talking = open !== null && open.kind === "discuss" && actAction(id)?.id === open.n;
     const own = talking ? null : answerCardLook(id, this.state.acts);
     const small = summaryAction(id) !== null ? "small" : null;
-    return this.button(`control-${id}`, label, (cx) => this.pressControl(id, cx), selected, cursor, wrap, small ?? own ?? controlLook(id), chosenSize(id, this.panelState.panel.size));
+    return this.button(`control-${id}`, label, (cx) => this.pressBy(id, "button", cx), selected, cursor, wrap, small ?? own ?? controlLook(id), chosenSize(id, this.panelState.panel.size));
   }
 
   // One tick of the timer (Issue #229): scrolling the centre does not render
@@ -5072,7 +5093,9 @@ export default class MakibaScreen extends View {
     cx.stop_propagation();
     this.keyCursor = got.cursor;
     this.revealCursor();
+    this.pressHow = `key:${keyControlName(keyName(e))}`;
     if (got.press !== null) this.pressControl(got.press, cx);
+    this.pressHow = null;
     if (got.press === READY_ALL_ID) this.revealReadyAll();
     cx.notify();
   }
@@ -5086,7 +5109,7 @@ export default class MakibaScreen extends View {
     this.keyCursor = got.cursor;
     this.menuShow(this.lineControls[got.cursor]?.id);
     if (got.close) this.menuEvent(false);
-    if (got.press !== null) this.pressControl(got.press, cx);
+    if (got.press !== null) this.pressBy(got.press, `key:${keyControlName(key)}`, cx);
     cx.notify();
     return true;
   }

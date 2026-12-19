@@ -173,6 +173,8 @@ async function openScreen(first = stdout()) {
 }
 
 const verbs = () => host.calls.map((c) => c.args.join(" "));
+// Issue #259: the line an answer runs names the screen and the control pressed.
+const VIA = "--via screen --control button:act-yes";
 
 // A model read the test releases: each call waits for the next release(stdout).
 function heldReads() {
@@ -285,13 +287,13 @@ test("no tick reads while a confirmation is open, an answer runs, a Refresh is o
   let release;
   host.setAnswer(() => new Promise((r) => (release = r)));
   screen.render(cx);
-  screen.pressControl("act-yes", cx);
+  screen.pressBy("act-yes", "button", cx);
   await new Promise((r) => setImmediate(r));
   tick();
-  assert.deepEqual(verbs(), ["answer 307 yes"], "an answer runs");
+  assert.deepEqual(verbs(), [`answer 307 yes ${VIA}`], "an answer runs");
   release({ code: 0, stdout: "answered 307 yes\n", stderr: "" });
   await settle();
-  assert.deepEqual(verbs(), ["answer 307 yes", "screen model"], "the answer's one read");
+  assert.deepEqual(verbs(), [`answer 307 yes ${VIA}`, "screen model"], "the answer's one read");
   reset();
   const held = heldReads();
   screen.refresh(cx);
@@ -316,7 +318,7 @@ test("an answer that ends while a tick's read is out: that read is not drawn, th
   screen.render(cx);
   let release;
   host.setAnswer(() => new Promise((r) => (release = r)));
-  screen.pressControl("act-yes", cx);
+  screen.pressBy("act-yes", "button", cx);
   await new Promise((r) => setImmediate(r));
   release({ code: 0, stdout: "answered 307 yes\n", stderr: "" });
   await new Promise((r) => setImmediate(r));
@@ -335,7 +337,7 @@ test("an answer that ends while a tick's read is out: that read is not drawn, th
   assert.equal(held.waiting, 1, "the read the answer owes is out");
   held.release(stdout((m) => (aged(97)(m), without307(m))));
   await settle();
-  assert.deepEqual(verbs(), ["screen model", "answer 307 yes", "screen model"]);
+  assert.deepEqual(verbs(), ["screen model", `answer 307 yes ${VIA}`, "screen model"]);
   assert.equal(screen.state.model.answers.entries.length, 0, "the owed read is drawn");
   assert.ok(!seen.phases.includes("loading"), "never Loading");
   cx.notify = notify;
@@ -352,9 +354,9 @@ test("the read after an answer (#104) shows no Loading and keeps the layout", as
     host.setModel(stdout(without307));
     screen.pressControl("answer-no:307", cx);
     screen.render(cx);
-    screen.pressControl("act-yes", cx);
+    screen.pressBy("act-yes", "button", cx);
     await settle();
-    assert.deepEqual(verbs(), ["answer 307 no", "screen model"], "one answer, one read");
+    assert.deepEqual(verbs(), [`answer 307 no ${VIA}`, "screen model"], "one answer, one read");
     assert.ok(!seen.phases.includes("loading"), `width ${width}: no Loading at any notify`);
     assert.equal(screen.state.phase, "ok");
     assert.equal(screen.state.model.answers.entries.length, 0);

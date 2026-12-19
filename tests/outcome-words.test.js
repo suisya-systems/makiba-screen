@@ -125,7 +125,7 @@ for (const [place, after] of [
         screen.pressControl(`answer-${answer}:307`, cx);
         drawnTexts(screen, cx);
         host.setModel(after());
-        screen.pressControl("act-yes", cx);
+        screen.pressBy("act-yes", "button", cx);
         await settle();
         const texts = drawnTexts(screen, cx);
         assert.ok(texts.includes(`Answered entry 307: ${answer}.`), `width ${width}: the outcome in words`);

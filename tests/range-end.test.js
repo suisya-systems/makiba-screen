@@ -1,7 +1,9 @@
 // Issue #213: a proposed range can be turned down. Its waiting card has
 // "Turn it down"; the press opens a confirmation and runs nothing; "Turn down
 // now" reads the model once more and, only if the range is still proposed
-// with the same read, runs `makiba range end <id> --reason <constant>` once.
+// with the same read, runs `makiba range end <id> --reason <constant>
+// --if-proposed` once (Issue #216: makiba refuses it for a range no longer
+// proposed, and the refusal is shown).
 // Then the card is gone from what waits for the person. Drawn by main.js
 // through the stand-in, at one column and at 1440 px.
 import { test } from "node:test";
@@ -18,7 +20,7 @@ const THEME = { foreground: "#000000", muted: "#666666", blocked: "#aa0000", bor
 const PROGRAM = "/abs/stand-in-makiba";
 const ID = 118;
 const REASON = "turned-down-by-the-person-on-the-screen";
-const END = [PROGRAM, "range", "end", String(ID), "--reason", REASON];
+const END = [PROGRAM, "range", "end", String(ID), "--reason", REASON, "--if-proposed"];
 const READ = [PROGRAM, "screen", "model"];
 const WIDTHS = [null, 1440];
 const WORDS = {
@@ -140,7 +142,7 @@ for (const lang of ["en", "ja"]) {
       root = s.render();
       assert.deepEqual(runs(), [], "the first press runs nothing");
       for (const line of [W.title, W.says, W.cancel, W.send]) assert.equal(count(root, line), 1, `${line} drawn once`);
-      assert.ok(drawnText(root).includes(`makibarangeend${ID}--reason${REASON}`), "the command is shown");
+      assert.ok(drawnText(root).includes(`makibarangeend${ID}--reason${REASON}--if-proposed`), "the command is shown");
 
       s.click("range-end-send");
       root = s.render();

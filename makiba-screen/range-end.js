@@ -11,10 +11,12 @@
 // first press:
 //   1. `screen model`, read-only;
 //   2. only when (1) still has the range proposed with the read the card was
-//      drawn from: `range end <id> --reason <END_REASON>`.
-// `range end` ends an active range too and takes no guard, so a range approved
-// between (1) and (2) is still ended. One run at a time, never retried;
-// nothing runs on render, refresh, timer or focus.
+//      drawn from: `range end <id> --reason <END_REASON> --if-proposed`.
+// `--if-proposed` makes makiba end the range only while it is still proposed,
+// so a range approved between (1) and (2) is not ended; makiba's refusal is
+// shown (Issue #216). An older makiba rejects the flag and ends nothing.
+// One run at a time, never retried; nothing runs on render, refresh, timer or
+// focus.
 import { MODEL_ARGS, RUN_TIMEOUT_MS, planVerb, readAnswer } from "./answer.js";
 import { isRangeId } from "./range-approve.js";
 import { exitDetail, rejectionDetail } from "./send.js";
@@ -75,7 +77,7 @@ export function readDrafts(model) {
 
 /** The words of the command that ends a range, after the makiba program. */
 export function endVector(id) {
-  return ["range", "end", String(id), "--reason", END_REASON];
+  return ["range", "end", String(id), "--reason", END_REASON, "--if-proposed"];
 }
 
 /** The line shown in the confirmation. Display only: what runs is endVector's. */

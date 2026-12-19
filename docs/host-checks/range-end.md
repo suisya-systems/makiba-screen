@@ -29,7 +29,7 @@ check.
    of **Approve exactly this**. Press it: under a thin line, "Turn down range
    118", "The proposal ends and stops waiting for you.", the command in
    monospace (`makiba range end 118 --reason
-   turned-down-by-the-person-on-the-screen`), then **Cancel** and **Turn down
+   turned-down-by-the-person-on-the-screen --if-proposed`), then **Cancel** and **Turn down
    now**. `/abs/path/end-runs` does not exist. Press **Cancel**: the
    confirmation closes and nothing ran.
 2. In the confirmation, with the window wide (three columns) and narrowed to
@@ -38,7 +38,8 @@ check.
 3. Press **Turn it down**, then **Turn down now**. The card is gone, "Turned
    down range 118." stands at the top of the ranges part and in the foot, and
    `/abs/path/end-runs` holds one line,
-   `range end 118 --reason turned-down-by-the-person-on-the-screen`.
+   `range end 118 --reason turned-down-by-the-person-on-the-screen
+   --if-proposed`.
 4. With the keys only: **Tab** to **Turn it down**, **Enter**, then **Enter**
    again: the confirmation closes (the cursor was on **Cancel**) and nothing
    ran.
@@ -46,5 +47,7 @@ check.
    you do not want (this ends it): press **Turn it down**, then **Turn down
    now**. Within a few seconds its card is gone and "Turned down range N."
    stands in the foot.
+   This needs a makiba whose `range end` has `--if-proposed`; an older one
+   rejects the flag and ends nothing.
    If a line "Could not turn it down: " stands instead, nothing ended: report
    it, and end the range in your login shell if you still mean to.

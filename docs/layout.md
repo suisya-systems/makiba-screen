@@ -12,7 +12,7 @@
   - `answer.js` — reading and checking the verb's answer, plain JavaScript with
     no herdr-app import (tested under node);
   - `frame.js` — reading the band of the whole organization (`model.band`)
-    and the secretary's line (`model.conv`) at interface 2, also plain
+    and the secretary's line (`model.conv`) at interface 2 and 3, also plain
     JavaScript tested under node;
   - `conversation.js` — the conversation panel: the secretary's terminal from
     `model.conv`, its herdr-app terminal and pane, the panel's states, the

@@ -60,7 +60,7 @@ import * as gpuiBase from "gpui-base";
 import * as herdr from "herdr";
 import { exec, machines, theme as hostTheme, checking, run, terminals, panes, settings, nextCommand } from "herdr";
 import {
-  EXPECTED_INTERFACE,
+  INTERFACE_WORDS,
   parsePrefix,
   createRefresher,
   loadSettings,
@@ -2703,7 +2703,7 @@ export default class MakibaScreen extends View {
         .gap(SPACE.rows)
         .child(div().text_color(t.blocked).font_semibold().child("Could not read makiba screen model"))
         .child(this.text("error-message", plain(s.message)))
-        .when(s.ran !== null, (el) => el.child(this.text("error-ran", `interface ${EXPECTED_INTERFACE} · ran: ${plain(s.ran)}`)))
+        .when(s.ran !== null, (el) => el.child(this.text("error-ran", `interface ${INTERFACE_WORDS} · ran: ${plain(s.ran)}`)))
         .when(restartShown, (el) => el.child(this.dismissable(this.renderRestartLine(), this.restartState.shown, "restart-dismiss")))
         .when(updateShown, (el) => el.child(this.renderUpdateLine()))
         .when(actShown, (el) => el.child(this.dismissable(this.renderActLine(), this.actState.shown, "act-dismiss")))

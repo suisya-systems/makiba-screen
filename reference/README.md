@@ -32,6 +32,15 @@ its manifest does not pin, or a file's sha256 is not its manifest's, so a
 partial replacement is caught; it also checks that the recordings hold
 placeholders only.
 
+## Interfaces of the model the screen reads
+
+The pinned makiba read surface is the interface number of `makiba screen
+model`. The recordings here are at interface 2. The screen reads interface 2
+and interface 3 (Issue #261): interface 3 adds `blocked_by` to the rows of
+`ready.not_ready[]`, `ready.unranked[]` and `ready.held[]`, renames and
+removes nothing, and is not drawn. Any other number is refused. Interface 2
+is dropped in a later step, after the makiba that sends 3 is installed.
+
 ## Which is the reference
 
 `reference/makiba/` is the reference for the model's whole shape and words

@@ -211,7 +211,8 @@ test("readCheck reads makiba's answer: a line, null, or why it could not be read
   assert.deepEqual(readCheck({ code: 0, stdout: '{"interface":2,"line":null}', stderr: "" }), { ok: true, line: null });
   assert.deepEqual(readCheck({ code: 2, stdout: "", stderr: "makiba screen: usage: x\n" }), { ok: false, detail: "makiba screen: usage: x" });
   assert.equal(readCheck({ code: 0, stdout: "nope", stderr: "" }).ok, false);
-  assert.equal(readCheck({ code: 0, stdout: '{"interface":3,"line":null}', stderr: "" }).ok, false);
+  assert.deepEqual(readCheck({ code: 0, stdout: '{"interface":3,"line":null}', stderr: "" }), { ok: true, line: null });
+  assert.equal(readCheck({ code: 0, stdout: '{"interface":4,"line":null}', stderr: "" }).ok, false);
 });
 
 test("the approver runs each vector once with the settings passed, and shows stderr, never stdout, on failure", async () => {

@@ -100,7 +100,7 @@ test("an empty history, a failed run and answers the screen cannot take", () => 
   assert.deepEqual(historyView(state, ["loom-7"], T).lines, [{ left: [{ text: HISTORY_WORDS.empty, color: "mu" }], right: null }]);
   assert.match(readHistory({ code: 2, stdout: "", stderr: "history names a task with --task" }, "loom-7").message, /^exit 2: history names a task/);
   assert.equal(readHistory(ok("not json"), "loom-7").ok, false);
-  assert.match(readHistory(ok('{"interface": 3, "task": "loom-7", "history": []}'), "loom-7").message, /interface 3, this screen reads 2/);
+  assert.match(readHistory(ok('{"interface": 4, "task": "loom-7", "history": []}'), "loom-7").message, /interface 4, this screen reads 2 or 3/);
   assert.match(readHistory(ok('{"interface": 2, "task": "loom-8", "history": []}'), "loom-7").message, /"loom-8", not loom-7/);
   assert.equal(readHistory(ok('{"interface": 2, "history": []}'), "loom-7").ok, false, "no task");
   assert.equal(readHistory(ok('{"interface": 2, "task": "loom-7", "history": {}}'), "loom-7").ok, false, "no list");

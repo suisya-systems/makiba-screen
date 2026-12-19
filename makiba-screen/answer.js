@@ -11,6 +11,16 @@
 /** The version of the model's shape this screen reads (makiba screen::INTERFACE). */
 export const EXPECTED_INTERFACE = 2;
 
+/**
+ * The versions of `makiba screen model` the frame reads (Issue #261). Interface 3
+ * only adds `blocked_by` to the ready rows; nothing is renamed or removed.
+ * Dropping 2 is a later step, after the makiba that sends 3 is installed.
+ */
+export const ACCEPTED_INTERFACES = Object.freeze([2, 3]);
+
+/** The accepted numbers as the screen words them. */
+export const INTERFACE_WORDS = "2 or 3";
+
 /** The verb's argument vector, after the makiba program. */
 export const MODEL_ARGS = Object.freeze(["screen", "model"]);
 
@@ -147,11 +157,11 @@ export function readAnswer(result) {
   if (!isPlainObject(value) || typeof value.interface !== "number") {
     return { ok: false, kind: "shape", message: "the answer has no interface number" };
   }
-  if (value.interface !== EXPECTED_INTERFACE) {
+  if (!ACCEPTED_INTERFACES.includes(value.interface)) {
     return {
       ok: false,
       kind: "interface",
-      message: `interface ${value.interface}, this screen reads ${EXPECTED_INTERFACE}`,
+      message: `interface ${value.interface}, this screen reads ${INTERFACE_WORDS}`,
     };
   }
   if (!isPlainObject(value.model)) {

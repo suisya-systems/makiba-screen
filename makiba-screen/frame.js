@@ -1,5 +1,5 @@
 // Reading the organization band and the secretary's line of
-// `makiba screen model` at interface 2 (Issue #2).
+// `makiba screen model` at interface 2 and 3 (Issues #2, #261).
 //
 // Plain JavaScript with no herdr-app import, so it runs under node (see
 // tests/frame.test.js). The view (main.js) draws what frameView() returns.

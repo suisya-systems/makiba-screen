@@ -20,7 +20,7 @@
 // time, never retried; nothing runs on render, refresh, timer or focus.
 // After the run the outcome is shown under the range's row and the model is
 // read once.
-import { planVerb } from "./answer.js";
+import { planVerb, ACCEPTED_INTERFACES, INTERFACE_WORDS } from "./answer.js";
 import { exitDetail, rejectionDetail } from "./send.js";
 
 /** Each run's cap in ms (as acts.js ACT_TIMEOUT_MS). */
@@ -343,7 +343,7 @@ export function readCheck(result) {
   } catch {
     return { ok: false, detail: "the answer is not JSON" };
   }
-  if (!isPlainObject(v) || v.interface !== 2) return { ok: false, detail: `interface ${isPlainObject(v) ? JSON.stringify(v.interface) : "none"}, this screen reads 2` };
+  if (!isPlainObject(v) || !ACCEPTED_INTERFACES.includes(v.interface)) return { ok: false, detail: `interface ${isPlainObject(v) ? JSON.stringify(v.interface) : "none"}, this screen reads ${INTERFACE_WORDS}` };
   if (!own(v, "line") || !(v.line === null || typeof v.line === "string")) return { ok: false, detail: "the answer has no line" };
   return { ok: true, line: v.line };
 }

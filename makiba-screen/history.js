@@ -18,7 +18,7 @@
 // key the screen does not draw is a mark too. The words are makiba's; the
 // screen's own words are the guide lines below and the marks.
 
-import { planVerb, describeRun, readRejection, EXPECTED_INTERFACE, RUN_TIMEOUT_MS } from "./answer.js";
+import { planVerb, describeRun, readRejection, ACCEPTED_INTERFACES, INTERFACE_WORDS, RUN_TIMEOUT_MS } from "./answer.js";
 import { isTaskId } from "./cards.js";
 
 /** The verb's arguments before the task id, after the makiba program. */
@@ -198,8 +198,8 @@ export function readHistory(result, task) {
   if (!isPlainObject(v) || !has(v, "interface") || typeof v.interface !== "number") {
     return { ok: false, kind: "shape", message: "the answer has no interface number" };
   }
-  if (v.interface !== EXPECTED_INTERFACE) {
-    return { ok: false, kind: "interface", message: `interface ${v.interface}, this screen reads ${EXPECTED_INTERFACE}` };
+  if (!ACCEPTED_INTERFACES.includes(v.interface)) {
+    return { ok: false, kind: "interface", message: `interface ${v.interface}, this screen reads ${INTERFACE_WORDS}` };
   }
   if (!has(v, "task")) return { ok: false, kind: "shape", message: `the answer names no task (asked for ${task})` };
   if (v.task !== task) {

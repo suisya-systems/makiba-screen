@@ -56,9 +56,34 @@ export function isNotedVector(args) {
   return Array.isArray(args) && args.length === 5 && isAnswerVector(args.slice(0, 3)) && args[3] === "--note" && isNoteText(args[4]);
 }
 
-/** acts.js planAnswer, for an answer with or without a note. */
+// The controls that run an answer (Issue #259): the Send button of the
+// confirmation, clicked, or Enter or Space pressed on it. Never a default.
+const ANSWER_CONTROL = /^(button|key:(enter|space)):act-yes$/;
+
+/** Whether control names one press that can run an answer. */
+export function isAnswerControl(control) {
+  return typeof control === "string" && ANSWER_CONTROL.test(control);
+}
+
+/** The name of the key a press came by: `space` for both of its spellings. */
+export function keyControlName(key) {
+  return key === " " ? "space" : key;
+}
+
+/** The line's `--via screen --control <C>` after #95's vector (and its note), or null when C is not a press that runs an answer. */
+export function viaVector(args, control) {
+  return isAnswerControl(control) ? [...args, "--via", "screen", "--control", control] : null;
+}
+
+/** Whether args is a noted vector (#100) followed by exactly `--via screen --control <C>`. */
+export function isViaVector(args) {
+  const n = Array.isArray(args) ? args.length : 0;
+  return n >= 7 && args[n - 4] === "--via" && args[n - 3] === "screen" && args[n - 2] === "--control" && isAnswerControl(args[n - 1]) && isNotedVector(args.slice(0, n - 4));
+}
+
+/** acts.js planAnswer, for an answer with or without a note, always with its via and control (#259). */
 export function planNotedAnswer(settings, args) {
-  if (!isNotedVector(args)) return { ok: false, error: "not an answer the screen runs" };
+  if (!isViaVector(args)) return { ok: false, error: "not an answer the screen runs" };
   return planVerb(settings, [...args]);
 }
 

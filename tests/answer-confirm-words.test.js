@@ -91,7 +91,7 @@ async function open(width, model) {
   };
   const press = async (id) => {
     text();
-    screen.pressControl(id, cx);
+    screen.pressBy(id, "button", cx);
     await flush();
   };
   const type = (v) => {
@@ -109,6 +109,8 @@ async function open(width, model) {
 }
 
 const ran = () => host.calls.filter((c) => c.args[0] === "answer").map((c) => c.args);
+// Issue #259: an answer line names the screen and the control pressed.
+const VIA = ["--via", "screen", "--control", "button:act-yes"];
 const fill = (words, key, value) => words[key].replace(/\{(id|text)\}/, () => value);
 
 function reads(all, expected) {
@@ -146,7 +148,7 @@ for (const width of [null, 1440]) {
       lacks(opened, ENGLISH);
       lacks(noted, [...ENGLISH, "confirm_words"]);
       await s.press("act-yes");
-      assert.deepEqual(ran(), [["answer", "307", pressed, "--note", note]]);
+      assert.deepEqual(ran(), [["answer", "307", pressed, "--note", note, ...VIA]]);
     });
 
     test(`width ${width}, ${pressed} with ${recommended} recommended: the words drawn are the model's, not the screen's own`, async () => {
@@ -159,7 +161,7 @@ for (const width of [null, 1440]) {
       assert.doesNotMatch(noted, MARK);
       s.type("");
       await s.press("act-yes");
-      assert.deepEqual(ran(), [["answer", "307", pressed]]);
+      assert.deepEqual(ran(), [["answer", "307", pressed, ...VIA]]);
     });
   }
 
@@ -179,7 +181,7 @@ for (const width of [null, 1440]) {
       reads(all, [mark, fill(EN, key, "307")]);
       for (const other of ["line_yes", "recommended_yes", "note", "cancel", "send_yes"]) if (other !== key) reads(all, [fill(JA, other, "307")]);
       await s.press("act-yes");
-      assert.deepEqual(ran(), [["answer", "307", "yes"]]);
+      assert.deepEqual(ran(), [["answer", "307", "yes", ...VIA]]);
     }
     // The sent-note line without {text} would hide the note: English instead.
     const s = await open(width, answer({ ...JA, note_sent: "メモを送ります" }));
@@ -208,7 +210,7 @@ for (const width of [null, 1440]) {
     lacks(all, [fill(JA, "line_yes", "307"), JA.send_yes]);
     assert.deepEqual(ran(), [], "a Refresh runs nothing");
     await s.press("act-yes");
-    assert.deepEqual(ran(), [["answer", "307", "yes", "--note", "first"]]);
+    assert.deepEqual(ran(), [["answer", "307", "yes", "--note", "first", ...VIA]]);
   });
 }
 

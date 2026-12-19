@@ -167,7 +167,7 @@ for (const [form, path] of Object.entries(FIXTURES)) {
         await sc.settle();
         assert.deepEqual(
           host.calls.filter((c) => c.args[0] === "answer").map((c) => c.args),
-          [["answer", String(id), pressed]],
+          [["answer", String(id), pressed, "--via", "screen", "--control", "button:act-yes"]],
         );
       });
     }

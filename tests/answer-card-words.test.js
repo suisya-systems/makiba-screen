@@ -107,7 +107,7 @@ async function open(width, shown) {
   };
   const press = async (id) => {
     text();
-    screen.pressControl(id, cx);
+    screen.pressBy(id, "button", cx);
     await flush();
   };
   const send = async (answer) => {
@@ -129,6 +129,8 @@ async function open(width, shown) {
 }
 
 const ran = () => host.calls.filter((c) => c.args[0] === "answer").map((c) => c.args);
+// Issue #259: an answer line names the screen and the control pressed.
+const VIA = ["--via", "screen", "--control", "button:act-yes"];
 const fill = (words, key, value) => words[key].replace(/\{(id|text)\}/, () => value);
 const count = (all, words) => all.split(words).length - 1;
 
@@ -157,7 +159,7 @@ async function answered(width, words, drawnIn, pressed, result) {
   const outcome = result.code === 0 ? fill(drawnIn, `ok_${pressed}`, "307") : fill(drawnIn, "failed", STDERR);
   reads(after, [outcome]);
   lacks(after, [fill(drawnIn, "running", "307")]);
-  assert.deepEqual(ran(), [["answer", "307", pressed]]);
+  assert.deepEqual(ran(), [["answer", "307", pressed, ...VIA]]);
   return { s, before, running, after };
 }
 
@@ -261,6 +263,6 @@ for (const width of [null, 1440]) {
     const all = s.text();
     reads(all, ["Could not read makiba screen model", fill(ZQ, "failed", STDERR)]);
     lacks(all, ["Answer failed"]);
-    assert.deepEqual(ran(), [["answer", "307", "yes"]], "a Refresh runs nothing");
+    assert.deepEqual(ran(), [["answer", "307", "yes", ...VIA]], "a Refresh runs nothing");
   });
 }

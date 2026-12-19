@@ -129,7 +129,7 @@ for (const lang of ["en", "ja"]) {
         click("control-act-yes");
         await settle();
         texts();
-        assert.deepEqual(answers(), [["/abs/stand-in-makiba", "answer", String(ID), answer]]);
+        assert.deepEqual(answers(), [["/abs/stand-in-makiba", "answer", String(ID), answer, "--via", "screen", "--control", "button:act-yes"]]);
       });
     }
   }

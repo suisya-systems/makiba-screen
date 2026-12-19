@@ -14,6 +14,8 @@ const { isNotedVector, planNotedAnswer, readNote, NOTE_WORDS } = await import(".
 const { createActor } = await import("../makiba-screen/acts.js");
 
 const ANSWERS = readFileSync(new URL("./fixtures/model-interface-2-answers-ranges.json", import.meta.url), "utf8");
+// Issue #259: an answer line names the screen and the control pressed.
+const VIA = ["--via", "screen", "--control", "button:act-yes"];
 const THEMES = {
   light: { foreground: "#000000", muted: "#666666", blocked: "#aa0000", border: "#cccccc", background: "#ffffff", hover: "#eeeeee" },
   dark: { foreground: "#ffffff", muted: "#999999", blocked: "#ff6666", border: "#444444", background: "#1e1e1e", hover: "#333333" },
@@ -59,7 +61,7 @@ async function open(width, theme = THEMES.light, model = ANSWERS) {
   texts();
   const press = async (id) => {
     texts();
-    screen.pressControl(id, cx);
+    screen.pressBy(id, "button", cx);
     await settle();
   };
   // The note's field.
@@ -100,7 +102,7 @@ for (const width of [null, 1440]) {
       assert.equal(s.field.value(), "", "a new confirmation opens with no note");
       assert.ok(!drawn.some((x) => x.startsWith(NOTE_WORDS.sent)));
       await s.press("act-yes");
-      assert.deepEqual(ran(), [["answer", "307", "no"]]);
+      assert.deepEqual(ran(), [["answer", "307", "no", ...VIA]]);
     });
   }
 
@@ -111,7 +113,7 @@ for (const width of [null, 1440]) {
         await s.press(`answer-${answer}:307`);
         if (empty !== "") s.type(empty);
         await s.press("act-yes");
-        assert.deepEqual(ran(), [["answer", "307", answer]]);
+        assert.deepEqual(ran(), [["answer", "307", answer, ...VIA]]);
       }
       for (const note of ["use the smaller one", NASTY]) {
         const s = await open(width);
@@ -119,7 +121,7 @@ for (const width of [null, 1440]) {
         s.type(note);
         await s.press("act-yes");
         await s.press("act-yes");
-        assert.deepEqual(ran(), [["answer", "307", answer, "--note", note]], "one run, the note as one argument");
+        assert.deepEqual(ran(), [["answer", "307", answer, "--note", note, ...VIA]], "one run, the note as one argument");
         assert.equal(host.calls.find((c) => c.args[0] === "answer").program, PROGRAM);
       }
     }
@@ -137,7 +139,7 @@ for (const width of [null, 1440]) {
       s.type("fixed");
       assert.equal(count(s.texts(), REFUSED), 0);
       await s.press("act-yes");
-      assert.deepEqual(ran(), [["answer", "307", "yes", "--note", "fixed"]]);
+      assert.deepEqual(ran(), [["answer", "307", "yes", "--note", "fixed", ...VIA]]);
     }
   });
 }
@@ -166,13 +168,13 @@ for (const width of [null, 1440]) {
     assert.deepEqual([s.field.value(), sentLine(s)], ["first", ["Sent with the note: first"]], "kept, and seen before Send");
     assert.equal(ran().length, 1, "opening runs nothing");
     await s.press("act-yes");
-    assert.deepEqual(ran(), Array(2).fill(["answer", "307", "yes", "--note", "first"]));
+    assert.deepEqual(ran(), Array(2).fill(["answer", "307", "yes", "--note", "first", ...VIA]));
     // Emptied, then failed again: nothing is kept.
     await s.press("answer-yes:307");
     assert.equal(s.field.value(), "first");
     s.type("");
     await s.press("act-yes");
-    assert.deepEqual(ran().at(-1), ["answer", "307", "yes"]);
+    assert.deepEqual(ran().at(-1), ["answer", "307", "yes", ...VIA]);
     await s.press("answer-yes:307");
     assert.deepEqual([s.field.value(), sentLine(s)], ["", []]);
   });
@@ -218,7 +220,7 @@ test("a kept note goes with a settings change, and one of a run the settings cha
   host.setAnswer(() => new Promise((r) => (release = r)));
   s.type("second");
   s.texts();
-  s.screen.pressControl("act-yes", s.cx);
+  s.screen.pressBy("act-yes", "button", s.cx);
   await new Promise((r) => setImmediate(r));
   s.screen.settingsChanged(s.cx);
   release(failing());
@@ -298,7 +300,10 @@ test("the gate allows #95's arguments and exactly --note with one text, and noth
     assert.equal((await actor.run(args)).ok, false);
   }
   assert.deepEqual(seen, [], "nothing refused was run");
-  await actor.run([...base, "--note", NASTY]);
-  assert.deepEqual(seen, [["-e", PROGRAM, ...base, "--note", NASTY]]);
+  // Issue #259: the planner runs only a line that ends in the via and the control.
+  assert.equal((await actor.run([...base, "--note", NASTY])).ok, false, "a line without its control is not run");
+  assert.deepEqual(seen, []);
+  await actor.run([...base, "--note", NASTY, ...VIA]);
+  assert.deepEqual(seen, [["-e", PROGRAM, ...base, "--note", NASTY, ...VIA]]);
   assert.deepEqual(readNote(" 　a b "), { kind: "note", text: "a b" });
 });

@@ -308,7 +308,7 @@ for (const width of [null, 1440]) {
       assert.equal(reads(), before + 1, "one more read");
       assert.ok(sc.notified.n > notified, "a redraw is asked");
       assert.equal(count(sc.render(), ANSWERED), 0, "gone");
-      assert.deepEqual(verbs(), ["answer 307 yes"], "nothing ran again");
+      assert.deepEqual(verbs(), ["answer 307 yes --via screen --control button:act-yes"], "nothing ran again");
     });
 
     test(`width ${width}: a merge approval's success line stands after the owed read and is gone after ${how}`, async () => {
@@ -339,7 +339,7 @@ for (const width of [null, 1440]) {
       await later(sc);
       await later(sc);
       assert.equal(count(sc.render(), "Answer failed: denied: no valid key"), 2, "an answer's failure is kept");
-      assert.deepEqual(verbs(), ["answer 307 yes"], "not run again");
+      assert.deepEqual(verbs(), ["answer 307 yes --via screen --control button:act-yes"], "not run again");
       sc = await approveMerge(width, { code: 5, stdout: "", stderr: "makiba: no pending entry 512\n" }, (d) => withoutMerge(d, 512));
       await later(sc);
       await later(sc);

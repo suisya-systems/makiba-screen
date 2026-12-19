@@ -118,7 +118,7 @@ async function answerOnce({ doc, id }, theme, width, result, after = null) {
   sc.render();
   assert.deepEqual(
     host.calls.filter((c) => c.args[0] === "answer").map((c) => c.args),
-    [["answer", String(id), "yes"]],
+    [["answer", String(id), "yes", "--via", "screen", "--control", "button:act-yes"]],
     "one answer",
   );
   return sc;

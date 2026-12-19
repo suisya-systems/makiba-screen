@@ -70,7 +70,7 @@ async function openScreen(win = { visible: true }) {
   const tick = () => timers.get(REREAD_MS)(cx);
   const look = () => timers.get(SETTLE_MS)(cx);
   const press = (id) => {
-    screen.pressControl(id, cx);
+    screen.pressBy(id, "button", cx);
     screen.render(cx);
   };
   return { screen, cx, settle, seen, tick, look, press };
@@ -134,10 +134,12 @@ test("the read an act does is the make-up: no second read follows it, and its li
   s.look();
   s.press("act-yes");
   await s.settle();
-  assert.deepEqual(verbs(), ["answer 307 yes", "screen model"]);
+  // Issue #259: the line names the screen and the control pressed.
+  const via = "--via screen --control button:act-yes";
+  assert.deepEqual(verbs(), [`answer 307 yes ${via}`, "screen model"]);
   s.look();
   await s.settle();
-  assert.deepEqual(verbs(), ["answer 307 yes", "screen model"]);
+  assert.deepEqual(verbs(), [`answer 307 yes ${via}`, "screen model"]);
   assert.ok(s.screen.actState.shown, "the outcome line is still shown");
 });
 

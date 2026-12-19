@@ -76,7 +76,7 @@ for (const width of [null, 1440]) {
       click("control-act-yes");
       await settle();
       render();
-      assert.deepEqual(answers(), [["/abs/stand-in-answer", "answer", "307", answer]]);
+      assert.deepEqual(answers(), [["/abs/stand-in-answer", "answer", "307", answer, "--via", "screen", "--control", "button:act-yes"]]);
       assert.equal(screen.actState.shown?.detail, "");
     });
   }
@@ -97,5 +97,5 @@ test("Enter on Answer yes, then Tab to Send yes and Enter, runs makiba answer on
   key("enter");
   await settle();
   render();
-  assert.deepEqual(answers(), [["/abs/stand-in-answer", "answer", "307", "yes"]]);
+  assert.deepEqual(answers(), [["/abs/stand-in-answer", "answer", "307", "yes", "--via", "screen", "--control", "key:enter:act-yes"]]);
 });

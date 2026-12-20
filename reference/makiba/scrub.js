@@ -275,11 +275,15 @@ export function scrub(answer) {
   // Issue #176: a title is not searched for inside a word: a short title
   // ("Question") also occurs inside the model's own fixed words and would
   // damage them. A word that is exactly a title is that title (a range's
-  // words), and goes to its placeholder whole.
+  // words), and goes to its placeholder whole. A title of several words, or
+  // of 12 characters or more, cannot be one of the model's own words by
+  // chance: it is searched for inside kept words and checked for survivors
+  // like a name.
   for (const kind of ["name", "task", "person", "owner", "host"]) {
     for (const [raw, ph] of maps[kind][0]) if (!swap.has(raw)) swap.set(raw, ph);
   }
   const titles = maps.title[0];
+  for (const [raw, ph] of titles) if ((raw.length >= 12 || /\s/.test(raw)) && !swap.has(raw)) swap.set(raw, ph);
   // The text of each word that the pass left as recorded (the word less
   // the spans it replaced), for the survivor check below.
   const untouched = new Map();

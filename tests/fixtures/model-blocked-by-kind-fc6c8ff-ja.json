@@ -1,0 +1,42 @@
+{
+  "interface": 3,
+  "model": {
+    "top": {"words":{"needs_you":"判断待ち 2"}},
+    "views": {"issues":{"count":8,"mark":null,"mark_words":null,"not_ready":25,"not_ready_words":"まだ着手できない 25 件","unchecked":3,"unchecked_words":"未確認のプロジェクト 3 件","words":"着手できる Issue"}},
+    "views_words": {"heading":"その他","history":"作業の経過"},
+    "ready": {
+      "not_ready": [
+        {"ref":"loom-2#81","title":"Title 291","words":"他の Issue 待ち","reason":"Text 447","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":true,"issue":105,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#93","title":"Title 5","words":"他の Issue 待ち","reason":"Text 448","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":false,"issue":86,"open":false,"repo":"example-org/loom-2"},{"alone":true,"issue":123,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#94","title":"Title 303","words":"他の Issue 待ち","reason":"Text 449","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":false,"issue":86,"open":false,"repo":"example-org/loom-2"},{"alone":true,"issue":90,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#100","title":"Title 297","words":"他の Issue 待ち","reason":"Text 450","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":true,"issue":93,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#101","title":"Title 287","words":"他の Issue 待ち","reason":"Text 450","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":true,"issue":93,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#102","title":"Title 307","words":"他の Issue 待ち","reason":"Text 451","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":true,"issue":94,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#103","title":"Title 289","words":"他の Issue 待ち","reason":"Text 450","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":true,"issue":93,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#104","title":"Title 274","words":"他の Issue 待ち","reason":"Text 452","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":false,"issue":90,"open":true,"repo":"example-org/loom-2"},{"alone":false,"issue":100,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#105","title":"Title 299","words":"他の Issue 待ち","reason":"Text 453","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":false,"issue":88,"open":false,"repo":"example-org/loom-2"},{"alone":false,"issue":97,"open":true,"repo":"example-org/loom-2"},{"alone":false,"issue":104,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#106","title":"Title 309","words":"他の Issue 待ち","reason":"Text 454","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":true,"issue":104,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#107","title":"Title 278","words":"他の Issue 待ち","reason":"Text 447","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":true,"issue":105,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#108","title":"Title 311","words":"他の Issue 待ち","reason":"Text 455","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":true,"issue":106,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#109","title":"Title 313","words":"他の Issue 待ち","reason":"Text 456","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":false,"issue":90,"open":true,"repo":"example-org/loom-2"},{"alone":false,"issue":106,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#110","title":"Title 315","words":"他の Issue 待ち","reason":"Text 457","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":true,"issue":108,"open":true,"repo":"example-org/loom-2"}]},
+        {"ref":"loom-2#125","title":"Title 324","words":"他の Issue 待ち","reason":"Text 450","kind":"blocked","repo":"example-org/loom-2","blocked_by":[{"alone":true,"issue":93,"open":true,"repo":"example-org/loom-2"},{"alone":false,"issue":98,"open":false,"repo":"example-org/loom-2"}]},
+        {"ref":"loom#2292","title":"Title 169","words":"他の Issue 待ち","reason":"Text 458","kind":"blocked","repo":"example-org/loom","blocked_by":[{"alone":true,"issue":2161,"open":true,"repo":"example-org/loom"}]},
+        {"ref":"loom#2309","title":"Title 226","words":"他の Issue 待ち","reason":"Text 459","kind":"blocked","repo":"example-org/loom","blocked_by":[{"alone":false,"issue":2291,"open":false,"repo":"example-org/loom"},{"alone":true,"issue":2292,"open":true,"repo":"example-org/loom"}]},
+        {"ref":"loom#2333","title":"Title 244","words":"他の Issue 待ち","reason":"Text 460","kind":"blocked","repo":"example-org/loom","blocked_by":[{"alone":false,"issue":2327,"open":false,"repo":"example-org/loom"},{"alone":false,"issue":2328,"open":false,"repo":"example-org/loom"},{"alone":false,"issue":2329,"open":false,"repo":"example-org/loom"},{"alone":false,"issue":2330,"open":false,"repo":"example-org/loom"},{"alone":false,"issue":2331,"open":true,"repo":"example-org/loom"},{"alone":false,"issue":2354,"open":true,"repo":"example-org/loom"},{"alone":false,"issue":2394,"open":true,"repo":"example-org/loom"},{"alone":false,"issue":2395,"open":true,"repo":"example-org/loom"},{"alone":false,"issue":2396,"open":true,"repo":"example-org/loom"}]},
+        {"ref":"loom#2352","title":"Title 228","words":"他の Issue 待ち","reason":"Text 461","kind":"blocked","repo":"example-org/loom","blocked_by":[{"alone":true,"issue":2308,"open":true,"repo":"example-org/loom"}]},
+        {"ref":"loom#2353","title":"Title 230","words":"他の Issue 待ち","reason":"Text 461","kind":"blocked","repo":"example-org/loom","blocked_by":[{"alone":true,"issue":2308,"open":true,"repo":"example-org/loom"}]},
+        {"ref":"loom-8#264","title":"Title 327","words":"他の Issue 待ち","reason":"Text 462","kind":"blocked","repo":"example-org/loom-8","blocked_by":[{"alone":true,"issue":176,"open":true,"repo":"example-org/loom-8"}]},
+        {"ref":"loom-8#265","title":"Title 329","words":"他の Issue 待ち","reason":"Text 463","kind":"blocked","repo":"example-org/loom-8","blocked_by":[{"alone":true,"issue":264,"open":true,"repo":"example-org/loom-8"}]},
+        {"ref":"loom-8#266","title":"Title 333","words":"他の Issue 待ち","reason":"Text 462","kind":"blocked","repo":"example-org/loom-8","blocked_by":[{"alone":true,"issue":176,"open":true,"repo":"example-org/loom-8"}]},
+        {"ref":"loom#940","title":"Title 129","words":"待ち先の書き方が間違っている","reason":"Text 464","kind":"dependency_unreadable","repo":"example-org/loom","blocked_by":null},
+        {"ref":"loom-8#204","title":"Title 83","words":"ゴールの書き方が間違っている","reason":"Text 465","kind":"goal_clause_unreadable","repo":"example-org/loom-8","blocked_by":[]}
+      ],
+      "unranked": [
+        {"projects":["loom-4"],"words":"このプロジェクトにゴールが未記入","reason":"Text 493","blocked_by":null},
+        {"projects":["loom-7"],"words":"このプロジェクトにゴールが未記入","reason":"Text 494","blocked_by":null},
+        {"projects":["loom-3"],"words":"リポジトリが未登録","reason":"Text 495","blocked_by":null}
+      ]
+    }
+  }
+}

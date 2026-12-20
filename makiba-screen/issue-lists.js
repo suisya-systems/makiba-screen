@@ -68,8 +68,23 @@ function badField(b) {
   return null;
 }
 
+// The owner and name of a repo written "OWNER/NAME", or null.
+function ownerName(repo) {
+  if (!isText(repo)) return null;
+  const parts = repo.split("/");
+  return parts.length === 2 && parts[0] !== "" && parts[1] !== "" ? { owner: parts[0], name: parts[1] } : null;
+}
+
+// Issue #270: a blocker of the entry's own organization `home` (the owner of
+// the entry's repo) is named NAME#N, the form of the entry's own line;
+// another owner, or no home, keeps OWNER/NAME#N.
+function blockerName(b, home) {
+  const at = ownerName(b.repo);
+  return home !== null && at !== null && at.owner === home ? `${at.name}#${b.issue}` : `${b.repo}#${b.issue}`;
+}
+
 // One line per element of a blocked_by list, in the model's order, uncut.
-function blockerLines(list, words) {
+function blockerLines(list, words, home) {
   if (list === null) return [{ text: words.notRead, unreadable: false }];
   if (!Array.isArray(list)) return [{ text: `blocked_by · unreadable: ${asJson(list)}`, unreadable: true }];
   if (list.length === 0) return [{ text: words.none, unreadable: false }];
@@ -78,7 +93,7 @@ function blockerLines(list, words) {
     if (!isPlainObject(b)) return { text: `${at} ${asJson(b)}`, unreadable: true };
     const f = badField(b);
     if (f !== null) return { text: `${at} ${f} ${asJson(b[f])}`, unreadable: true };
-    const line = words.waits(`${b.repo}#${b.issue}`, b.open);
+    const line = words.waits(blockerName(b, home), b.open);
     return { text: b.alone ? `${line} · ${words.alone}` : line, unreadable: false };
   });
 }
@@ -90,12 +105,32 @@ function blockerLines(list, words) {
  * the row's blocked_by in `words` (BLOCKER_WORDS), with absent true and no
  * line when the row lacks the key (the caller marks it); at any other value
  * (2 included, Issue #266) no blocker line and one mark naming `name`.
+ * `home` is the owner whose blockers are named NAME#N (Issue #270); null,
+ * the default, names every blocker OWNER/NAME#N.
  * @returns {{lines: {text: string, unreadable: boolean}[], absent: boolean}}
  */
-export function readBlockedBy(row, iface, words, name) {
+export function readBlockedBy(row, iface, words, name, home = null) {
   if (iface !== 3) return { lines: [{ text: `${name} · unreadable: interface ${asJson(iface)}, blocked_by not read`, unreadable: true }], absent: false };
   if (!(isPlainObject(row) && has(row, "blocked_by"))) return { lines: [], absent: true };
-  return { lines: blockerLines(row.blocked_by, words), absent: false };
+  return { lines: blockerLines(row.blocked_by, words, home), absent: false };
+}
+
+// Issue #270: whether a not-ready row's blocker lines say what its reason
+// says. makiba writes the reason of kind "blocked" as "held by <open refs>
+// still open" and nothing else (makiba fc6c8ff: src/daemon/triage.rs, and
+// src/work_discovery/mod.rs excluded_note), so the lines say it when they
+// are read whole (a non-empty list, no element marked) and name an open
+// Issue. Known limit: this rests on the kind alone; a makiba that put more
+// into that reason would need this changed.
+function blockersSayReason(row, read) {
+  return (
+    has(row, "kind") &&
+    row.kind === "blocked" &&
+    Array.isArray(row.blocked_by) &&
+    row.blocked_by.length > 0 &&
+    read.lines.every((l) => !l.unreadable) &&
+    row.blocked_by.some((b) => b.open === true)
+  );
 }
 
 /**
@@ -124,7 +159,10 @@ export function blockerWords(model) {
 // lacks only its reason keeps its line, with the mark in the reason's place.
 // A not-ready entry read at interface 3 also has its blockers (Issue #264):
 // one line each under the reason; a row lacking blocked_by is marked, by the
-// mark above where it already draws one, else by a line of its own.
+// mark above where it already draws one, else by a line of its own. Its
+// blockers are named in the short form when they share the owner of the
+// entry's repo, and they replace a read reason that says the same (Issue
+// #270, blockersSayReason).
 function readEntry(entry, k, spec, iface, words) {
   const parts = spec.fields.map((f) => fieldText(entry, f));
   const reason = fieldText(entry, "reason");
@@ -132,14 +170,16 @@ function readEntry(entry, k, spec, iface, words) {
   const lineGone = missing.length > 0;
   if (reason === null) missing.push("reason");
   const name = fieldText(entry, spec.name) ?? `item ${k + 1}`;
-  const read = spec.blockers ? readBlockedBy(entry, iface, words, name) : { lines: [], absent: false };
+  const home = isPlainObject(entry) && has(entry, "repo") ? (ownerName(entry.repo)?.owner ?? null) : null;
+  const read = spec.blockers ? readBlockedBy(entry, iface, words, name, home) : { lines: [], absent: false };
   const noBlockers = read.absent;
   if (noBlockers) missing.push("blocked_by");
   const mark = `${name} · unreadable: no ${missing.join(", ")}`;
   let blockers = read.lines;
-  const why = reason === null ? null : { text: reason, unreadable: false };
+  const said = spec.blockers && iface === 3 && !noBlockers && blockersSayReason(entry, read);
+  const why = reason === null || said ? null : { text: reason, unreadable: false };
   if (lineGone) return { text: mark, unreadable: true, why, blockers };
-  if (why === null) return { text: parts.join(" · "), unreadable: false, why: { text: mark, unreadable: true }, blockers };
+  if (reason === null) return { text: parts.join(" · "), unreadable: false, why: { text: mark, unreadable: true }, blockers };
   if (noBlockers) blockers = [{ text: mark, unreadable: true }];
   return { text: parts.join(" · "), unreadable: false, why, blockers };
 }

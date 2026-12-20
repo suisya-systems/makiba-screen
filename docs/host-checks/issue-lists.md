@@ -35,17 +35,23 @@ check 6). Make the screen about 1440 px wide first, as layout.md says.
    by these presses: the secretary's line and the line under it do not
    change.
 8. Issue #264, with the stand-in printing `reference/makiba/model-en.json`
-   (interface 3): press "not ready 25". Under the reason of
+   (interface 3): press "not ready 25". Right under
    "loom-2#81 · Title 164 · Waits for another Issue" one grey line reads
-   "Waits for example-org/loom-2#105 · open · only this holds it"; under
-   "loom-2#93" two lines, "Waits for example-org/loom-2#86 · closed" then
-   "Waits for example-org/loom-2#123 · open · only this holds it";
-   "loom#2333" has nine such lines, all shown; "loom#940" has
-   "Blocking Issues: not read" and "loom-8#204" "Blocking Issues: none".
-   Long lines wrap inside the column. "projects not checked: 3" opens with
-   no such line. No line is red.
+   "Waits for loom-2#105 · open · only this holds it", with no grey
+   reason line between them (Issue #270: the model's reason, "held by …
+   still open", says the same); under "loom-2#93" two lines,
+   "Waits for loom-2#86 · closed" then
+   "Waits for loom-2#123 · open · only this holds it";
+   "loom#2333" has nine such lines, all shown. No blocker line names
+   "example-org/": a blocker of the entry's own organization is written
+   as the entry's own line writes it. "loom#940" keeps its grey reason,
+   then "Blocking Issues: not read"; "loom-8#204" keeps its reason, then
+   "Blocking Issues: none". Long lines wrap inside the column, at about
+   1440 px and narrower than 1024 px alike. "projects not checked: 3"
+   opens with no such line and every reason. No line is red.
 9. The same with `reference/makiba/model-ja.json`: the lines read
-   "example-org/loom-2#105 待ち · 未完了 · 止めているのはこれだけ",
-   "example-org/loom-2#86 待ち · 完了", "待ち先の Issue: 未読" and
-   "待ち先の Issue: なし". A file at interface 2 is refused: the screen
+   "loom-2#105 待ち · 未完了 · 止めているのはこれだけ",
+   "loom-2#86 待ち · 完了", "待ち先の Issue: 未読" and
+   "待ち先の Issue: なし", and only "loom#940" and "loom-8#204" have a
+   grey reason line. A file at interface 2 is refused: the screen
    shows its read error ("interface 2, this screen reads 3") and no list.

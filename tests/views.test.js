@@ -126,6 +126,6 @@ test("views leaves the not-drawn-yet list and main.js draws it", () => {
   assert.deepEqual([...VIEWS_PARTS], ["views"]);
   const main = readFileSync(join(here, "..", "makiba-screen", "main.js"), "utf8");
   assert.match(main, /\.filter\(\(p\) => [^\n]*!VIEWS_PARTS\.includes\(p\.name\)/);
-  assert.match(main, /views: readViews\(out\.answer\.model\)/);
+  assert.match(main, /views: readViews\(out\.answer\.model, out\.answer\.interface\)/);
   assert.match(main, /\.child\(viewsElement\(s\.views, t\)\)/);
 });

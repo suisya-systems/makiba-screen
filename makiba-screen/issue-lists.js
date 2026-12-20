@@ -9,6 +9,8 @@
 // and runs no verb. Both lists are the whole organization's, as the counts
 // beside them are.
 
+import { modelLanguage } from "./hand-merges.js";
+
 function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
@@ -22,10 +24,11 @@ function isText(v) {
 }
 
 // Each line's field of views.issues, its list in model.ready, the fields an
-// entry's first line is made of, and what names the entry.
+// entry's first line is made of, what names the entry, and whether its
+// entries have blocker lines (Issue #264).
 const LISTS = new Map([
-  ["not_ready", { from: "not_ready", fields: ["ref", "title", "words"], name: "ref" }],
-  ["unchecked", { from: "unranked", fields: ["projects", "words"], name: "projects" }],
+  ["not_ready", { from: "not_ready", fields: ["ref", "title", "words"], name: "ref", blockers: true }],
+  ["unchecked", { from: "unranked", fields: ["projects", "words"], name: "projects", blockers: false }],
 ]);
 
 // A field as text: the projects joined, or null when it cannot be read.
@@ -36,33 +39,94 @@ function fieldText(entry, field) {
   return isText(v) ? v : null;
 }
 
+// Issue #264: the screen's own words of a not-ready entry's blockers
+// (ready.not_ready[].blocked_by, interface 3, makiba#2386), in the model's
+// language (hand-merges.js modelLanguage).
+export const BLOCKER_WORDS = Object.freeze({
+  en: Object.freeze({
+    waits: (ref, open) => `Waits for ${ref} · ${open ? "open" : "closed"}`,
+    alone: "only this holds it",
+    notRead: "Blocking Issues: not read",
+    none: "Blocking Issues: none",
+  }),
+  ja: Object.freeze({
+    waits: (ref, open) => `${ref} 待ち · ${open ? "未完了" : "完了"}`,
+    alone: "止めているのはこれだけ",
+    notRead: "待ち先の Issue: 未読",
+    none: "待ち先の Issue: なし",
+  }),
+});
+
+const asJson = (v) => (v === undefined ? "absent" : JSON.stringify(v));
+
+// The first field of a blocked_by element that cannot be read, or null.
+function badField(b) {
+  if (!isText(b.repo)) return "repo";
+  if (!Number.isInteger(b.issue) || b.issue <= 0) return "issue";
+  if (typeof b.open !== "boolean") return "open";
+  if (typeof b.alone !== "boolean") return "alone";
+  return null;
+}
+
+// One line per element of a blocked_by list, in the model's order, uncut.
+function blockerLines(list, words) {
+  if (list === null) return [{ text: words.notRead, unreadable: false }];
+  if (!Array.isArray(list)) return [{ text: `blocked_by · unreadable: ${asJson(list)}`, unreadable: true }];
+  if (list.length === 0) return [{ text: words.none, unreadable: false }];
+  return list.map((b, i) => {
+    const at = `item ${i + 1} of blocked_by · unreadable:`;
+    if (!isPlainObject(b)) return { text: `${at} ${asJson(b)}`, unreadable: true };
+    const f = badField(b);
+    if (f !== null) return { text: `${at} ${f} ${asJson(b[f])}`, unreadable: true };
+    const line = words.waits(`${b.repo}#${b.issue}`, b.open);
+    return { text: b.alone ? `${line} · ${words.alone}` : line, unreadable: false };
+  });
+}
+
 // One entry: its line and the model's reason, or a mark naming what cannot
 // be read, in the range card's form (range-card.js readItem). An entry that
 // lacks only its reason keeps its line, with the mark in the reason's place.
-function readEntry(entry, k, spec) {
+// A not-ready entry read at interface 3 also has its blockers (Issue #264):
+// one line each under the reason; a row lacking blocked_by is marked, by the
+// mark above where it already draws one, else by a line of its own.
+function readEntry(entry, k, spec, iface, words) {
   const parts = spec.fields.map((f) => fieldText(entry, f));
   const reason = fieldText(entry, "reason");
   const missing = spec.fields.filter((_f, i) => parts[i] === null);
   const lineGone = missing.length > 0;
   if (reason === null) missing.push("reason");
-  const mark = `${fieldText(entry, spec.name) ?? `item ${k + 1}`} · unreadable: no ${missing.join(", ")}`;
+  const blocks = spec.blockers && iface === 3;
+  const noBlockers = blocks && !(isPlainObject(entry) && has(entry, "blocked_by"));
+  if (noBlockers) missing.push("blocked_by");
+  const name = fieldText(entry, spec.name) ?? `item ${k + 1}`;
+  const mark = `${name} · unreadable: no ${missing.join(", ")}`;
+  let blockers = [];
+  if (spec.blockers && iface !== 2 && iface !== 3) blockers = [{ text: `${name} · unreadable: interface ${asJson(iface)}, blocked_by not read`, unreadable: true }];
+  else if (blocks && !noBlockers) blockers = blockerLines(entry.blocked_by, words);
   const why = reason === null ? null : { text: reason, unreadable: false };
-  if (lineGone) return { text: mark, unreadable: true, why };
-  return { text: parts.join(" · "), unreadable: false, why: why ?? { text: mark, unreadable: true } };
+  if (lineGone) return { text: mark, unreadable: true, why, blockers };
+  if (why === null) return { text: parts.join(" · "), unreadable: false, why: { text: mark, unreadable: true }, blockers };
+  if (noBlockers) blockers = [{ text: mark, unreadable: true }];
+  return { text: parts.join(" · "), unreadable: false, why, blockers };
 }
 
 /**
  * The list behind the issues entry's line `field` ("not_ready" or
  * "unchecked"), in the model's order, one entry per entry of the model's
  * list; null when the model sends no list (the line is then plain text).
+ * `iface` is the answer's interface (answer.js readAnswer): at 3 a not-ready
+ * entry has its blocker lines, at 2 none; any other value draws none and
+ * marks each not-ready entry.
  * @returns {{id: string, entries: {text: string, unreadable: boolean,
- *   why: {text: string, unreadable: boolean}|null}[]} | null}
+ *   why: {text: string, unreadable: boolean}|null,
+ *   blockers: {text: string, unreadable: boolean}[]}[]} | null}
  */
-export function readIssueList(model, field) {
+export function readIssueList(model, field, iface) {
   const spec = LISTS.get(field);
   const ready = isPlainObject(model) ? model.ready : undefined;
   if (spec === undefined || !isPlainObject(ready) || !has(ready, spec.from) || !Array.isArray(ready[spec.from])) return null;
-  return { id: `side-list:${field}`, entries: ready[spec.from].map((e, k) => readEntry(e, k, spec)) };
+  const words = BLOCKER_WORDS[modelLanguage(model)];
+  return { id: `side-list:${field}`, entries: ready[spec.from].map((e, k) => readEntry(e, k, spec, iface, words)) };
 }
 
 /** The mark of a count that is not its list's length, or null when they agree. */

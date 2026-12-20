@@ -91,7 +91,7 @@ function wordOr(w, path, mark) {
   }
 }
 
-function readEntry(key, v, newer, model) {
+function readEntry(key, v, newer, model, iface) {
   const nameMark = gap(has(NAME_KEYS, key) ? NAME_KEYS[key] : `name of views.${key}`);
   if (!isPlainObject(v)) {
     return { key, name: nameMark, count: { text: `absent from the model: views.${key}`, tone: "unreadable" }, mark: null, extras: [] };
@@ -128,7 +128,7 @@ function readEntry(key, v, newer, model) {
     if (!has(v, x.field) && key !== "issues") continue;
     const value = v[x.field];
     const notCount = { text: `not a count: views.${key}.${x.field}`, tone: "unreadable" };
-    const list = key === "issues" ? readIssueList(model, x.field) : null;
+    const list = key === "issues" ? readIssueList(model, x.field, iface) : null;
     const wrong = isCount(value) ? issueListMark(x.field, value, list) : null;
     const w = word(v, `${x.field}_words`);
     if (w.state === "absent") {
@@ -154,11 +154,12 @@ function readEntry(key, v, newer, model) {
  * (the issues entry's not-ready and unchecked words); the heading (null when
  * the model's heading is null) and the tail (the Task history entry, with no
  * count) come from model.views_words. A word an older makiba does not send is
- * a mark.
+ * a mark. `iface` is the answer's interface, handed on to the issues
+ * entry's lists (issue-lists.js readIssueList, Issue #264).
  * @returns {{ok: true, heading: {text: string, tone: string}|null, entries: object[], tail: {text: string, tone: string}[]}
  *   | {ok: false, error: string}}
  */
-export function readViews(model) {
+export function readViews(model, iface) {
   const v = isPlainObject(model) ? model.views : undefined;
   if (v === undefined) return { ok: false, error: "the views part is absent from the answer" };
   if (!isPlainObject(v)) return { ok: false, error: "the views part is not an object keyed by view" };
@@ -181,7 +182,7 @@ export function readViews(model) {
   return {
     ok: true,
     heading,
-    entries: keys.map((k) => readEntry(k, v[k], has(model, "views_words"), model)),
+    entries: keys.map((k) => readEntry(k, v[k], has(model, "views_words"), model, iface)),
     tail: history === null ? [] : [history],
   };
 }

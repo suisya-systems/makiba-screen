@@ -37,8 +37,11 @@ placeholders only.
 The pinned makiba read surface is the interface number of `makiba screen
 model`. The recordings here are at interface 3 (Issue #176). The screen reads
 interface 2 and interface 3 (Issue #261): interface 3 adds `blocked_by` to the
-rows of `ready.not_ready[]`, `ready.unranked[]` and `ready.held[]`, renames and
-removes nothing, and is not drawn. The recordings hold a `blocked_by` that is
+rows of `ready.not_ready[]` and `ready.held[]` (a list of `{repo, issue, open,
+alone}`, or null when the scan did not read the row's blockers), and renames
+and removes nothing. In the recordings the rows of `ready.unranked[]` carry
+the key too, always null. The screen draws it on the not-ready list only
+(Issue #264), and only at interface 3. The recordings hold a `blocked_by` that is
 a list, an empty list and null. Any other number is refused. Interface 2
 is dropped in a later step, after the makiba that sends 3 is installed.
 

@@ -250,7 +250,9 @@ export function filterModel(model, slug) {
     r = filterList(r, "rows", keepMany(slug, "projects"));
     r = filterList(r, "not_ready", keepMany(slug, "projects"));
     r = filterList(r, "unranked", keepMany(slug, "projects"));
-    r = filterList(r, "held", one);
+    // Issue #265: the held rows go with the ranges, whose cards draw them:
+    // filtered only when the ranges are.
+    if (!unfiltered.includes("ranges")) r = filterList(r, "held", one);
     m.ready = r;
   }
   if (Array.isArray(model.pull_requests)) m.pull_requests = model.pull_requests.filter(keepMany(slug, "projects"));

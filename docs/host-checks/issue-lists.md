@@ -47,5 +47,5 @@ check 6). Make the screen about 1440 px wide first, as layout.md says.
 9. The same with `reference/makiba/model-ja.json`: the lines read
    "example-org/loom-2#105 待ち · 未完了 · 止めているのはこれだけ",
    "example-org/loom-2#86 待ち · 完了", "待ち先の Issue: 未読" and
-   "待ち先の Issue: なし". With an interface-2 file (check 2's), no such
-   line is drawn.
+   "待ち先の Issue: なし". A file at interface 2 is refused: the screen
+   shows its read error ("interface 2, this screen reads 3") and no list.

@@ -34,8 +34,8 @@ dir=$(dirname "$0")
 case "$1 $2" in
   "screen model") cat "$dir/model.json" ;;
   "screen confirm")
-    if [ "$6" = 68 ]; then echo '{"interface":2,"line":"makiba range resume 68"}'
-    else echo '{"interface":2,"line":null}'; fi ;;
+    if [ "$6" = 68 ]; then echo '{"interface":3,"line":"makiba range resume 68"}'
+    else echo '{"interface":3,"line":null}'; fi ;;
   "range resume")
     echo "$*" >> "$dir/runs"
     sleep 20

@@ -32,9 +32,9 @@ case "$1 $2" in
   "screen confirm")
     if [ -f "$dir/slow-check" ]; then sleep 20; fi
     case "$6" in
-      118) echo '{"interface":2,"line":"makiba range approve 118 --read 100629 --mode acceptance"}' ;;
-      512) echo '{"interface":2,"line":"makiba merge approve 512"}' ;;
-      *) echo '{"interface":2,"line":null}' ;;
+      118) echo '{"interface":3,"line":"makiba range approve 118 --read 100629 --mode acceptance"}' ;;
+      512) echo '{"interface":3,"line":"makiba merge approve 512"}' ;;
+      *) echo '{"interface":3,"line":null}' ;;
     esac ;;
   "restart ") echo "$*" >> "$dir/runs"; sleep 40 ;;
   *) echo "$*" >> "$dir/runs" ;;

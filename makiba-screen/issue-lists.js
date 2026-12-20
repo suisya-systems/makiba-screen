@@ -101,7 +101,7 @@ function readEntry(entry, k, spec, iface, words) {
   const name = fieldText(entry, spec.name) ?? `item ${k + 1}`;
   const mark = `${name} · unreadable: no ${missing.join(", ")}`;
   let blockers = [];
-  if (spec.blockers && iface !== 2 && iface !== 3) blockers = [{ text: `${name} · unreadable: interface ${asJson(iface)}, blocked_by not read`, unreadable: true }];
+  if (spec.blockers && iface !== 3) blockers = [{ text: `${name} · unreadable: interface ${asJson(iface)}, blocked_by not read`, unreadable: true }];
   else if (blocks && !noBlockers) blockers = blockerLines(entry.blocked_by, words);
   const why = reason === null ? null : { text: reason, unreadable: false };
   if (lineGone) return { text: mark, unreadable: true, why, blockers };
@@ -115,8 +115,8 @@ function readEntry(entry, k, spec, iface, words) {
  * "unchecked"), in the model's order, one entry per entry of the model's
  * list; null when the model sends no list (the line is then plain text).
  * `iface` is the answer's interface (answer.js readAnswer): at 3 a not-ready
- * entry has its blocker lines, at 2 none; any other value draws none and
- * marks each not-ready entry.
+ * entry has its blocker lines; any other value (2 included, Issue #266) draws
+ * none and marks each not-ready entry.
  * @returns {{id: string, entries: {text: string, unreadable: boolean,
  *   why: {text: string, unreadable: boolean}|null,
  *   blockers: {text: string, unreadable: boolean}[]}[]} | null}

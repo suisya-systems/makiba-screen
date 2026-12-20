@@ -89,12 +89,12 @@ function heldLines(row, iface, words, name) {
  * interface `iface`: those whose range_id names a range of `rangeIds`, by
  * range and issue, for readRangeCard; the others, each a mark with its
  * lines, for the range part. Null when `iface` is not given (the caller
- * reads no held row) or is 2 (interface 2 sends no blocked_by: nothing new).
+ * reads no held row); any value but 3 marks each row (readBlockedBy).
  * @returns {{byRange: Map<number, Map<number, {name: string, lines: object[]}[]>>,
  *   loose: {text: string, unreadable: true, blockers: {text: string, unreadable: boolean}[]}[]} | null}
  */
 export function readHeld(model, iface, rangeIds) {
-  if (iface === undefined || iface === 2) return null;
+  if (iface === undefined) return null;
   const ready = isPlainObject(model) ? model.ready : undefined;
   const byRange = new Map();
   const loose = [];

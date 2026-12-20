@@ -1,9 +1,9 @@
 {
-  "makiba": "0.3.0, main 3538269326d1",
-  "recorded": "2026-12-08, by `makiba screen model --lang en` and `makiba screen model --lang ja`, then `node reference/makiba/scrub.js` on each",
-  "interface": 2,
+  "makiba": "0.6.0, build fc6c8ff85041",
+  "recorded": "2026-12-20, by `makiba screen model --lang en` and `makiba screen model --lang ja` after a triage scan of that makiba, then `node reference/makiba/scrub.js` on each",
+  "interface": 3,
   "files": {
-    "model-en.json": { "sha256": "381f36f98f2453034a4ca2e42ef4281b1f81180fc8f553ff8effa62595bd7204" },
-    "model-ja.json": { "sha256": "105af41afa351e9d763eb9c3b798acd9ac7bf66771d1e2a828d9bfea3f6d5a77" }
+    "model-en.json": { "sha256": "be1179282fe155e708f91b6c853543a0d4afccb47cdcbd61cc53cd866aa1279f" },
+    "model-ja.json": { "sha256": "83284519db6aa2acfe914cf0629cce6ee9a65e21efe3402bafea57b87cb0e964" }
   }
 }

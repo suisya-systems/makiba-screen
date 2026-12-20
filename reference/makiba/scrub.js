@@ -28,6 +28,12 @@ const TEXT = new Set([
   "question", "why", "background", "if_yes", "if_no", "recommend",
   "recommended_answer", "stop_line", "yes", "no", "detail", "line", "reason",
   "brief_head", "end", "hold", "resume", "summary",
+  // Issue #176: an answer entry's explain line (makiba#2173), as yes and no.
+  "explain",
+]);
+// Issue #176: the values of a setting that are the model's own choice words.
+const SETTING_CHOICES = new Set([
+  "en", "ja", "every", "flagged", "fewest", "adapt", "limits", "on", "off", "tests",
 ]);
 const TIME = new Set(["since", "approved_at", "scanned_at", "occurred_at"]);
 const FIXED = { name: "secretary" };
@@ -39,6 +45,10 @@ const REF = /^(?:([^/#\s]+)\/)?([^/#\s]+)#([0-9]+)$/;
 // The rule for the string at `path` (object keys from the root; array
 // elements add none).
 function rule(path) {
+  // Issue #176: the words of what the secretary needs (model.ready.
+  // needs_person.words) are the sentence itself, in the person's language:
+  // free text, not makiba's own words.
+  if (path[1] === "ready" && path[2] === "needs_person" && path[path.length - 1] === "words") return "text";
   if (path.some((k) => k.endsWith("words") || k === "where")) return "keep";
   const key = path[path.length - 1];
   // Issue #117: the secretary's row (conv.row) holds makiba's own words (its
@@ -113,6 +123,27 @@ function rule(path) {
       if (key === "key") return "enum";
     }
   }
+  // Issue #176 (interface 3): the last report of a range (model.ranges.report):
+  // its time is a time, its language and trigger are enums, and the text of
+  // each landed and unlanded line is free text.
+  if (path[1] === "ranges" && path.includes("report")) {
+    if (key === "at") return "time";
+    if (key === "language" || key === "trigger") return "enum";
+    if (key === "text") return "text";
+  }
+  // Issue #176: what the secretary needs from the person (model.ready.
+  // needs_person): the sentence is free text.
+  if (path[1] === "ready" && path[2] === "needs_person" && key === "what") return "text";
+  // Issue #176: the settings (model.settings, makiba#1729): a setting's label
+  // (name) and its description (does) are makiba's own words and kept; the
+  // confirm act is an enum; a value or choice is kept only when it is one of
+  // the model's own choice words, else replaced as free text (it may be a
+  // path or a list the person typed).
+  if (path[1] === "settings") {
+    if (key === "name" || key === "does") return "keep";
+    if (key === "act") return "enum";
+    if (key === "value") return "setting";
+  }
   if (ENUM.has(key)) return "enum";
   if (Object.hasOwn(FIXED, key)) return "fixed";
   if (NAME.has(key)) return "name";
@@ -182,6 +213,7 @@ export function scrub(answer) {
         return box;
       }
       case "enum": return value;
+      case "setting": return SETTING_CHOICES.has(value) ? value : put("text", value);
       case "fixed": return FIXED[path[path.length - 1]];
       case "name": case "person": case "task": case "title": case "text": case "owner": case "host":
         return put(r, value);
@@ -218,9 +250,13 @@ export function scrub(answer) {
     if (v !== null && typeof v === "object") {
       const keyed = keyedByName(path);
       const out = {};
+      // Issue #176: a setting that is not a choice (a path, a list, a
+      // number) says its value in value_words: that is the value itself, so
+      // it is replaced as free text, not kept as makiba's words.
+      const valueIsText = path[1] === "settings" && typeof v.kind === "string" && v.kind !== "choice";
       for (const [k, x] of Object.entries(v)) {
         const key = keyed && !keyed.has(k) ? put("name", k) : k;
-        out[key] = walk(x, [...path, k]);
+        out[key] = valueIsText && k === "value_words" && typeof x === "string" ? put("text", x) : walk(x, [...path, k]);
       }
       return out;
     }
@@ -236,15 +272,26 @@ export function scrub(answer) {
   // token is a project name before it is an owner. Free text is not
   // collected.
   const swap = new Map(qualified);
-  for (const kind of ["name", "task", "title", "person", "owner", "host"]) {
+  // Issue #176: a title is not searched for inside a word: a short title
+  // ("Question") also occurs inside the model's own fixed words and would
+  // damage them. A word that is exactly a title is that title (a range's
+  // words), and goes to its placeholder whole. A title of several words, or
+  // of 12 characters or more, cannot be one of the model's own words by
+  // chance: it is searched for inside kept words and checked for survivors
+  // like a name.
+  for (const kind of ["name", "task", "person", "owner", "host"]) {
     for (const [raw, ph] of maps[kind][0]) if (!swap.has(raw)) swap.set(raw, ph);
   }
+  const titles = maps.title[0];
+  for (const [raw, ph] of titles) if ((raw.length >= 12 || /\s/.test(raw)) && !swap.has(raw)) swap.set(raw, ph);
   // The text of each word that the pass left as recorded (the word less
   // the spans it replaced), for the survivor check below.
   const untouched = new Map();
-  if (swap.size > 0) {
-    const re = tokens([...swap.keys()].sort((a, b) => b.length - a.length));
-    for (const box of kept) {
+  const re = swap.size > 0 ? tokens([...swap.keys()].sort((a, b) => b.length - a.length)) : null;
+  for (const box of kept) {
+    if (titles.has(box.value)) {
+      box.value = titles.get(box.value);
+    } else if (re !== null) {
       untouched.set(box, box.value.replace(re, "\u0000"));
       box.value = box.value.replace(re, (m) => swap.get(m));
     }

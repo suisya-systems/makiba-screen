@@ -207,19 +207,18 @@ test("the act is the line the check gave plus --yes, and nothing else", () => {
 });
 
 test("readCheck reads makiba's answer: a line, null, or why it could not be read", () => {
-  assert.deepEqual(readCheck({ code: 0, stdout: JSON.stringify({ interface: 2, line: LINE }), stderr: "" }), { ok: true, line: LINE });
-  assert.deepEqual(readCheck({ code: 0, stdout: '{"interface":2,"line":null}', stderr: "" }), { ok: true, line: null });
+  assert.deepEqual(readCheck({ code: 0, stdout: JSON.stringify({ interface: 3, line: LINE }), stderr: "" }), { ok: true, line: LINE });
+  assert.deepEqual(readCheck({ code: 0, stdout: '{"interface":3,"line":null}', stderr: "" }), { ok: true, line: null });
   assert.deepEqual(readCheck({ code: 2, stdout: "", stderr: "makiba screen: usage: x\n" }), { ok: false, detail: "makiba screen: usage: x" });
   assert.equal(readCheck({ code: 0, stdout: "nope", stderr: "" }).ok, false);
-  assert.deepEqual(readCheck({ code: 0, stdout: '{"interface":3,"line":null}', stderr: "" }), { ok: true, line: null });
-  assert.equal(readCheck({ code: 0, stdout: '{"interface":4,"line":null}', stderr: "" }).ok, false);
+  for (const n of [1, 2, 4]) assert.equal(readCheck({ code: 0, stdout: `{"interface":${n},"line":null}`, stderr: "" }).ok, false, `interface ${n}`);
 });
 
 test("the approver runs each vector once with the settings passed, and shows stderr, never stdout, on failure", async () => {
   const calls = [];
   const exec = async (program, args, opts) => {
     calls.push([program, ...args, opts.timeout]);
-    if (args.includes("confirm")) return { code: 0, stdout: JSON.stringify({ interface: 2, line: LINE }), stderr: "" };
+    if (args.includes("confirm")) return { code: 0, stdout: JSON.stringify({ interface: 3, line: LINE }), stderr: "" };
     return { code: 5, stdout: `Range ${ID} of loom (proposed)\n`, stderr: `makiba: stale: range ${ID} was read again (read ${READ + 1}) since the read shown (${READ})\nhint\n` };
   };
   const a = createRangeApprover({ exec, timeout: 7 });

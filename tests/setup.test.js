@@ -211,8 +211,8 @@ for (const lang of ["en", "ja"]) {
 
     test(`${at}: no line, another line or a failed check runs nothing more`, async () => {
       for (const [answer, words] of [
-        [{ code: 0, stdout: JSON.stringify({ interface: 2, line: null }), stderr: "" }, W.gone],
-        [{ code: 0, stdout: JSON.stringify({ interface: 2, line: `makiba setup ${REPO} --slug loom-new --read 8` }), stderr: "" }, W.gone],
+        [{ code: 0, stdout: JSON.stringify({ interface: 3, line: null }), stderr: "" }, W.gone],
+        [{ code: 0, stdout: JSON.stringify({ interface: 3, line: `makiba setup ${REPO} --slug loom-new --read 8` }), stderr: "" }, W.gone],
         [{ code: 1, stdout: "", stderr: "boom" }, `${W.checkFailed}boom`],
       ]) {
         const s = await open(recorded(lang), width);
@@ -259,13 +259,13 @@ for (const lang of ["en", "ja"]) {
       host.setModels(JSON.stringify(next));
       s.refresh();
       await new Promise((r) => setImmediate(r));
-      answer({ code: 0, stdout: JSON.stringify({ interface: 2, line: `makiba setup ${REPO} --slug loom-new --read 7` }), stderr: "" });
+      answer({ code: 0, stdout: JSON.stringify({ interface: 3, line: `makiba setup ${REPO} --slug loom-new --read 7` }), stderr: "" });
       await s.settle();
       assert.deepEqual(verbs(), [CHECK]);
     });
 
     test(`${at}: a failed read or a changed setting during the check runs no apply`, async () => {
-      const line = { code: 0, stdout: JSON.stringify({ interface: 2, line: `makiba setup ${REPO} --slug loom-new --read 7` }), stderr: "" };
+      const line = { code: 0, stdout: JSON.stringify({ interface: 3, line: `makiba setup ${REPO} --slug loom-new --read 7` }), stderr: "" };
       for (const invalidate of [
         (s) => (host.setModels("not json"), s.refresh()),
         () => host.inputs[0].edit("/abs/another-makiba"),
@@ -396,7 +396,7 @@ for (const lang of ["en", "ja"]) {
 
 test("scrub knows a recording's proposals and keeps none of their names", () => {
   const raw = {
-    interface: 2,
+    interface: 3,
     model: {
       setups: [
         {

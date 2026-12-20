@@ -182,7 +182,7 @@ export const exec = async (program, args, opts) => {
     const k = control.confirm || {};
     const ok = typeof k.id === "string" && typed === k.id && /^[0-9]+$/.test(k.id) && Number.isInteger(k.read_id) && (k.mode === "human" || k.mode === "acceptance");
     const line = ok && k.act === "approve" ? `makiba range approve ${Number(k.id)} --read ${k.read_id} --mode ${k.mode}` : null;
-    return { code: 0, stdout: JSON.stringify({ interface: 2, line }), stderr: "" };
+    return { code: 0, stdout: JSON.stringify({ interface: 3, line }), stderr: "" };
   }
   if (a[0] === "range" && a[1] === "approve") {
     const got = await host.approve({ program, args, opts });

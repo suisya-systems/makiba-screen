@@ -200,10 +200,10 @@ export const exec = async (program, args, opts) => {
     if (got !== null) return got;
     // The range's and the merge's checks of the other acts are not answered.
     const k = a[2] === "--control" ? JSON.parse(a[3]).confirm || {} : {};
-    if (k.act !== "resume") return { code: 0, stdout: JSON.stringify({ interface: 2, line: null }), stderr: "" };
+    if (k.act !== "resume") return { code: 0, stdout: JSON.stringify({ interface: 3, line: null }), stderr: "" };
     const typed = a[4] === "--typed" ? a[5] : null;
     const line = typed === k.id ? `makiba range resume ${k.id}` : null;
-    return { code: 0, stdout: JSON.stringify({ interface: 2, line }), stderr: "" };
+    return { code: 0, stdout: JSON.stringify({ interface: 3, line }), stderr: "" };
   }
   if ((a[0] === "range" && a[1] === "resume") || a[0] === "answer") {
     const got = await host.approve({ program, args, opts });

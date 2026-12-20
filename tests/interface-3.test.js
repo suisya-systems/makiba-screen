@@ -65,28 +65,27 @@ function drawn(screen, cx, width) {
   };
 }
 
-test("the frame accepts interface 2 and 3", () => {
-  assert.deepEqual([...ACCEPTED_INTERFACES], [2, 3]);
-  for (const n of [2, 3]) {
-    const doc = JSON.parse(FIXTURE);
-    doc.interface = n;
-    const a = readAnswer(ran(doc));
-    assert.equal(a.ok, true, `interface ${n}`);
-    assert.equal(a.interface, n);
-  }
+test("the frame accepts interface 3 only", () => {
+  assert.deepEqual([...ACCEPTED_INTERFACES], [3]);
+  const doc = JSON.parse(FIXTURE);
+  doc.interface = 3;
+  const a = readAnswer(ran(doc));
+  assert.equal(a.ok, true);
+  assert.equal(a.interface, 3);
 });
 
-test("the frame refuses any other number", () => {
-  for (const n of [0, 1, 4, 99]) {
+test("the frame refuses any other number, interface 2 included", () => {
+  for (const n of [0, 1, 2, 4, 99]) {
     const doc = JSON.parse(FIXTURE);
     doc.interface = n;
     const a = readAnswer(ran(doc));
     assert.equal(a.ok, false, `interface ${n}`);
     assert.equal(a.kind, "interface");
+    assert.equal(a.message, `interface ${n}, this screen reads 3`);
   }
 });
 
-test("an interface 3 model draws the ready part as the interface 2 one does, at every width", async () => {
+test("a model whose rows carry blocked_by draws the ready part as one without it does, at every width", async () => {
   const two = await screenOf(JSON.parse(FIXTURE));
   const three = await screenOf(interface3());
   assert.equal(three.screen.state.phase, "ok", three.screen.state.message);

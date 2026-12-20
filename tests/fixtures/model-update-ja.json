@@ -1,5 +1,5 @@
 {
-  "interface": 2,
+  "interface": 3,
   "model": {
     "band": { "heading_words": "組織全体", "more": 0, "more_unattended": 0, "rows": [], "shown": [] },
     "conv": { "state": "ordinary", "words": { "secretary": "秘書", "state": "待機中" } },

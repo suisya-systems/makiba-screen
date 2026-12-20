@@ -47,7 +47,7 @@ async function open({ models = [model()], width = 1440, stored = {}, fail = fals
   else host.setModels(...models.map((m) => JSON.stringify(m)));
   host.setTheme(THEME);
   host.setApprove(ok);
-  host.setConfirm((text) => CONFIRMS.find((c) => c.text === text)?.result ?? { code: 0, stdout: '{"interface":2,"line":null}', stderr: "" });
+  host.setConfirm((text) => CONFIRMS.find((c) => c.text === text)?.result ?? { code: 0, stdout: '{"interface":3,"line":null}', stderr: "" });
   host.setChecking(false);
   host.calls.length = 0;
   host.inputs.length = 0;
@@ -342,7 +342,7 @@ test("a check that gives no line, or fails, runs nothing and says so, in both la
     ja: ["この内容はもう適用できません。何も実行していません。", "確認できなかったため、何も実行していません: no base"],
   };
   for (const lang of ["en", "ja"]) {
-    for (const [i, answer] of [{ code: 0, stdout: '{"interface":2,"line":null}', stderr: "" }, { code: 6, stdout: "", stderr: "no base\n" }].entries()) {
+    for (const [i, answer] of [{ code: 0, stdout: '{"interface":3,"line":null}', stderr: "" }, { code: 6, stdout: "", stderr: "no base\n" }].entries()) {
       const o = await open({ models: [model(lang)] });
       const out = held();
       host.setConfirm(async () => {
@@ -370,7 +370,7 @@ test("a number is typed only when the model sends its confirm", async () => {
   assert.ok(!d.has(CHANGE("max_concurrent_workers")));
   const number = (s) => Object.assign(entryOf(s, "max_concurrent_workers"), { confirm: { act: "setting", key: "max_concurrent_workers", project: null }, hint_words: "A whole number, 1 or more." });
   o = await open({ models: [model("en", number)] });
-  host.setConfirm((text) => ({ code: 0, stdout: JSON.stringify({ interface: 2, line: `makiba config set max_concurrent_workers '${text}'` }), stderr: "" }));
+  host.setConfirm((text) => ({ code: 0, stdout: JSON.stringify({ interface: 3, line: `makiba config set max_concurrent_workers '${text}'` }), stderr: "" }));
   d = await o.dialog();
   await d.press(CHANGE("max_concurrent_workers"));
   d.draw().fields[0].edit("6");

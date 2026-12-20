@@ -183,7 +183,7 @@ export const exec = async (program, args, opts) => {
     const entry = (JSON.parse(host.models[0]).model.setups || []).find((s) => s.slug === k.id);
     const ok = entry !== undefined && k.act === "setup" && k.read_id === entry.read;
     const line = ok ? `makiba setup ${entry.repo} --slug ${k.id} --read ${k.read_id}` : null;
-    return { code: 0, stdout: JSON.stringify({ interface: 2, line }), stderr: "" };
+    return { code: 0, stdout: JSON.stringify({ interface: 3, line }), stderr: "" };
   }
   if (a[0] === "setup") {
     const got = await host.approve({ program, args, opts });

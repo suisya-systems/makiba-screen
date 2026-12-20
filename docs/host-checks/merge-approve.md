@@ -185,7 +185,7 @@ column.
     Each answers as recorded above: the same refusal and exit 5 in the
     login shell and through the exec, HC_SCOPE as the only name listed,
     `read_exit=1 x=[]`, a path to ssh-keygen and "approval key readable",
-    and `{"interface":2,"line":"makiba merge approve 999999"}`.
+    and `{"interface":3,"line":"makiba merge approve 999999"}`.
 12. With the real `makiba` program on the **wsl** machine, while a pull
     request waits for your merge approval (a merge entry the secretary
     arranged; `makiba pending` lists it): press **Refresh**. Its card has

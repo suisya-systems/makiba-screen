@@ -19,7 +19,17 @@ const WIDTHS = [null, 1440];
 const RED = screenTheme(THEME).blocked;
 const GREY = screenTheme(THEME).muted;
 // Ten Issues not ready, three projects not checked.
-const recorded = (lang) => JSON.parse(readFileSync(new URL(`./fixtures/model-range-approve-eaa95bb-${lang}.json`, import.meta.url), "utf8"));
+const recorded = (lang) => {
+  const d = JSON.parse(readFileSync(new URL(`./fixtures/model-range-approve-eaa95bb-${lang}.json`, import.meta.url), "utf8"));
+  // At interface 3 a not-ready row carries blocked_by (Issue #264); an empty list draws one line, "none".
+  for (const e of d.model.ready.not_ready) e.blocked_by = [];
+  return d;
+};
+// #264's words of an empty blocked_by list, spelled here on their own, by the language of the recording.
+const NONE = {
+  [recorded("en").model.views.issues.not_ready_words]: "Blocking Issues: none",
+  [recorded("ja").model.views.issues.not_ready_words]: "待ち先の Issue: なし",
+};
 
 // The two lines of a model: the line's words, its count, and what its list reads as.
 function linesOf(d) {
@@ -28,7 +38,7 @@ function linesOf(d) {
     not_ready: {
       words: views.issues.not_ready_words,
       count: views.issues.not_ready,
-      want: ready.not_ready.map((e) => [`${e.ref} · ${e.title} · ${e.words}`, e.reason]),
+      want: ready.not_ready.map((e) => [`${e.ref} · ${e.title} · ${e.words}`, e.reason, NONE[views.issues.not_ready_words]]),
     },
     unchecked: {
       words: views.issues.unchecked_words,
@@ -132,11 +142,11 @@ function under(root, words, n) {
 // The list of a line is open right under it: each entry with why, as many as the count, none a button.
 function assertOpen(root, line) {
   assert.equal(line.want.length, line.count, "the recording's count is its list's length");
-  const got = under(root, line.words, line.want.length * 2);
+  const got = under(root, line.words, line.want.flat().length);
   assert.deepEqual(got.map((n) => n.text), line.want.flat(), `${line.words}: its list right under it`);
   for (const [i, n] of got.entries()) {
     assert.equal(controlAt(n), null, `${n.text} is text, not a button`);
-    if (i % 2 === 1) assert.equal(colour(n), GREY, `${n.text}: the reason in grey`);
+    if (i % line.want[0].length === 1) assert.equal(colour(n), GREY, `${n.text}: the reason in grey`);
   }
   for (const [text] of line.want) the(root, text);
 }
@@ -237,7 +247,7 @@ for (const width of WIDTHS) {
     const root = w.render();
     for (const m of marks) the(root, m);
     for (const line of [L.not_ready, L.unchecked]) {
-      assert.deepEqual(under(root, line.words, line.want.length * 2).map((n) => n.text), line.want.flat());
+      assert.deepEqual(under(root, line.words, line.want.flat().length).map((n) => n.text), line.want.flat());
     }
   });
 

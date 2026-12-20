@@ -213,7 +213,7 @@ export const exec = async (program, args, opts) => {
     let line = null;
     if (digits && k.act === "approve" && Number.isInteger(k.read_id) && (k.mode === "human" || k.mode === "acceptance")) line = `makiba range approve ${Number(k.id)} --read ${k.read_id} --mode ${k.mode}`;
     if (digits && k.act === "merge_approve") line = `makiba merge approve ${Number(k.id)}`;
-    return { code: 0, stdout: JSON.stringify({ interface: 2, line }), stderr: "" };
+    return { code: 0, stdout: JSON.stringify({ interface: 3, line }), stderr: "" };
   }
   if (a[0] === "merge" && a[1] === "approve") {
     const got = await host.approve({ program, args, opts });

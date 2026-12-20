@@ -4,7 +4,7 @@
 // entry's reason the open list draws one line per element, in the model's
 // order, uncut, in the screen's own words in English or Japanese
 // (modelLanguage); null and [] each draw one line; what cannot be read is
-// marked in red. At interface 2 the list is drawn as before, byte for byte.
+// marked in red. Interface 2 is no longer read (Issue #266).
 // Drawn by main.js through the waiting ranges' stand-in of herdr-app (used
 // as it is), at one column and at 1440 px, over fixtures cut from the
 // interface-3 recordings in reference/makiba/ (makiba build fc6c8ff).
@@ -189,34 +189,9 @@ for (const lang of ["en", "ja"]) {
   }
 }
 
-for (const width of WIDTHS) {
-  test(`width ${width}: an interface-2 answer draws today's list, byte for byte`, async () => {
-    // The en cut at interface 2, with no blocked_by, as makiba sent it before #2386.
-    const d = recorded("en");
-    d.interface = 2;
-    for (const e of [...d.model.ready.not_ready, ...d.model.ready.unranked]) delete e.blocked_by;
-    const w = await open(d, width);
-    const folded = texts(w.render()).map((n) => n.text);
-    w.press(d.model.views.issues.not_ready_words);
-    const opened = texts(w.render()).map((n) => n.text);
-    const at = folded.indexOf(d.model.views.issues.not_ready_words) + 1;
-    const today = d.model.ready.not_ready.flatMap((e) => [`${e.ref} · ${e.title} · ${e.words}`, e.reason]);
-    assert.deepEqual(opened, [...folded.slice(0, at), ...today, ...folded.slice(at)], "the open list adds only each entry's line and reason");
-  });
-
-  test(`width ${width}: an interface-2 answer whose rows carry blocked_by still draws no blocker line`, async () => {
-    const d = recorded("ja");
-    d.interface = 2;
-    const w = await open(d, width);
-    w.press(d.model.views.issues.not_ready_words);
-    const want = d.model.ready.not_ready.flatMap((e) => [`${e.ref} · ${e.title} · ${e.words}`, e.reason]);
-    assert.deepEqual(listTexts(w.render(), d).map((n) => n.text), want);
-  });
-}
-
-test("readIssueList: an interface that is not 2 or 3 draws no blocker line and marks each not-ready entry", () => {
+test("readIssueList: an interface that is not 3 draws no blocker line and marks each not-ready entry", () => {
   const { model } = recorded("en");
-  for (const iface of [undefined, 1, 4, "3"]) {
+  for (const iface of [undefined, 1, 2, 4, "3"]) {
     const list = readIssueList(model, "not_ready", iface);
     assert.equal(list.entries.length, model.ready.not_ready.length);
     for (const [k, e] of list.entries.entries()) {

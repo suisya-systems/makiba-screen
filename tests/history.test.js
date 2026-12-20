@@ -95,15 +95,16 @@ for (const lang of ["en", "ja"]) {
 }
 
 test("an empty history, a failed run and answers the screen cannot take", () => {
-  const empty = readHistory(ok('{"interface": 2, "task": "loom-7", "history": []}'), "loom-7");
+  const empty = readHistory(ok('{"interface": 3, "task": "loom-7", "history": []}'), "loom-7");
   const state = historyReduce(historyReduce(HISTORY_START, { type: "press", task: "loom-7" }).state, { type: "done", seq: 1, answer: empty }).state;
   assert.deepEqual(historyView(state, ["loom-7"], T).lines, [{ left: [{ text: HISTORY_WORDS.empty, color: "mu" }], right: null }]);
   assert.match(readHistory({ code: 2, stdout: "", stderr: "history names a task with --task" }, "loom-7").message, /^exit 2: history names a task/);
   assert.equal(readHistory(ok("not json"), "loom-7").ok, false);
-  assert.match(readHistory(ok('{"interface": 4, "task": "loom-7", "history": []}'), "loom-7").message, /interface 4, this screen reads 2 or 3/);
-  assert.match(readHistory(ok('{"interface": 2, "task": "loom-8", "history": []}'), "loom-7").message, /"loom-8", not loom-7/);
-  assert.equal(readHistory(ok('{"interface": 2, "history": []}'), "loom-7").ok, false, "no task");
-  assert.equal(readHistory(ok('{"interface": 2, "task": "loom-7", "history": {}}'), "loom-7").ok, false, "no list");
+  assert.match(readHistory(ok('{"interface": 4, "task": "loom-7", "history": []}'), "loom-7").message, /interface 4, this screen reads 3$/);
+  assert.match(readHistory(ok('{"interface": 2, "task": "loom-7", "history": []}'), "loom-7").message, /interface 2, this screen reads 3$/);
+  assert.match(readHistory(ok('{"interface": 3, "task": "loom-8", "history": []}'), "loom-7").message, /"loom-8", not loom-7/);
+  assert.equal(readHistory(ok('{"interface": 3, "history": []}'), "loom-7").ok, false, "no task");
+  assert.equal(readHistory(ok('{"interface": 3, "task": "loom-7", "history": {}}'), "loom-7").ok, false, "no list");
   const failed = historyReduce(historyReduce(HISTORY_START, { type: "press", task: "loom-7" }).state, {
     type: "done",
     seq: 1,
@@ -120,7 +121,7 @@ test("a field missing or unreadable is a mark with its value; a key not drawn is
     { id: "x", occurred_at: 5, kind: "k", words: "w", detail: 3, extra: true },
     "row",
   ];
-  const a = readHistory(ok(JSON.stringify({ interface: 2, task: "loom-7", history: rows, more: 1 })), "loom-7");
+  const a = readHistory(ok(JSON.stringify({ interface: 3, task: "loom-7", history: rows, more: 1 })), "loom-7");
   assert.equal(a.ok, true);
   const state = { next: 2, task: "loom-7", phase: "read", seq: 1, rows: a.rows, marks: a.marks };
   const texts = historyView(state, [], T).lines.flatMap((l) => [...l.left, ...(l.right ? [l.right] : [])].map((p) => p.text));
@@ -144,7 +145,7 @@ test("the reads: one per press, none while the same task is read, a late end nev
     s = out.state;
     return out.run;
   };
-  const answer = (task) => readHistory(ok(JSON.stringify({ interface: 2, task, history: [] })), task);
+  const answer = (task) => readHistory(ok(JSON.stringify({ interface: 3, task, history: [] })), task);
   const first = step({ type: "press", task: "loom-7" });
   assert.deepEqual(first, { task: "loom-7", seq: 1 });
   assert.equal(step({ type: "press", task: "loom-7" }), null, "the same task while it is read");

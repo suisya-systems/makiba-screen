@@ -9,17 +9,17 @@
 // planned by planVerb below. No shell line is ever built.
 
 /** The version of the model's shape this screen reads (makiba screen::INTERFACE). */
-export const EXPECTED_INTERFACE = 2;
+export const EXPECTED_INTERFACE = 3;
 
 /**
- * The versions of `makiba screen model` the frame reads (Issue #261). Interface 3
- * only adds `blocked_by` to the ready rows; nothing is renamed or removed.
- * Dropping 2 is a later step, after the makiba that sends 3 is installed.
+ * The versions of the screen outputs of makiba the frame reads: the screen
+ * model, the history and the confirmed line. Interface 3 added `blocked_by` to
+ * the ready rows (Issue #261); interface 2 is no longer read (Issue #266).
  */
-export const ACCEPTED_INTERFACES = Object.freeze([2, 3]);
+export const ACCEPTED_INTERFACES = Object.freeze([3]);
 
 /** The accepted numbers as the screen words them. */
-export const INTERFACE_WORDS = "2 or 3";
+export const INTERFACE_WORDS = "3";
 
 /** The verb's argument vector, after the makiba program. */
 export const MODEL_ARGS = Object.freeze(["screen", "model"]);

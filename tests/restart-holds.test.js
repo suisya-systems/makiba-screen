@@ -115,7 +115,7 @@ async function open(d, width) {
 const verbs = () => host.calls.filter((c) => !(c.args[0] === "screen" && c.args[1] === "model")).map((c) => [c.program, ...c.args]);
 const ran = () => verbs().filter((v) => !(v[1] === "screen" && v[2] === "confirm"));
 const turn = () => new Promise((r) => setImmediate(r));
-const answerLine = (line) => ({ code: 0, stdout: JSON.stringify({ interface: 2, line }), stderr: "" });
+const answerLine = (line) => ({ code: 0, stdout: JSON.stringify({ interface: 3, line }), stderr: "" });
 
 // "Restart now" is pressed, and the run stays out until `finish` is called.
 function restartNow(s) {

@@ -1,5 +1,5 @@
 {
-  "interface": 2,
+  "interface": 3,
   "model": {
     "band": { "heading_words": "Whole organization", "more": 0, "more_unattended": 0, "rows": [], "shown": [] },
     "conv": { "state": "ordinary", "words": { "secretary": "Secretary", "state": "waiting for you to type nothing" } },

@@ -38,7 +38,7 @@ async function open() {
   host.setModels(model("every"), model("fewest"));
   host.setTheme(THEME);
   host.setApprove(() => ({ code: 0, stdout: "{}\n", stderr: "" }));
-  host.setConfirm(() => ({ code: 0, stdout: '{"interface":2,"line":null}', stderr: "" }));
+  host.setConfirm(() => ({ code: 0, stdout: '{"interface":3,"line":null}', stderr: "" }));
   host.calls.length = 0;
   host.overlays.opened.length = 0;
   host.overlays.closed.length = 0;

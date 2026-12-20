@@ -182,7 +182,7 @@ function recorder(answer) {
 }
 
 test("createMergeApprover: one exec each, through the settings' prefix and machine, with the 60 s cap", async () => {
-  const check = recorder({ code: 0, stdout: '{"interface":2,"line":"makiba merge approve 512"}', stderr: "" });
+  const check = recorder({ code: 0, stdout: '{"interface":3,"line":"makiba merge approve 512"}', stderr: "" });
   const a = M.createMergeApprover({ exec: check.exec });
   assert.deepEqual(await a.check(SETTINGS, ["screen", "confirm", "--control", C512, "--typed", "512"]), { ok: true, line: "makiba merge approve 512" });
   assert.deepEqual(check.calls, [{ program: "wsl.exe", args: ["-e", "/abs/makiba", "screen", "confirm", "--control", C512, "--typed", "512"], opts: { timeout: 60000, on: "m1" } }]);
@@ -217,7 +217,7 @@ test("createMergeApprover: a foreign vector runs nothing; a failure shows stderr
     [{ code: 2, stdout: "", stderr: "makiba screen: usage\n" }, "makiba screen: usage"],
     [{ code: 0, stdout: "x", stderr: "" }, "not JSON"],
     [{ code: 0, stdout: '{"interface":1,"line":null}', stderr: "" }, "interface 1"],
-    [{ code: 0, stdout: '{"interface":2}', stderr: "" }, "no line"],
+    [{ code: 0, stdout: '{"interface":3}', stderr: "" }, "no line"],
   ]) {
     const c = M.createMergeApprover({ exec: recorder(res).exec });
     const g = await c.check(SETTINGS, ["screen", "confirm", "--control", C512, "--typed", "512"]);

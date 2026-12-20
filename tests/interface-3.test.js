@@ -33,6 +33,17 @@ function interface3() {
 }
 
 const ran = (doc) => ({ code: 0, stdout: JSON.stringify(doc), stderr: "" });
+// Issue #265: the range cards draw each held row's blocker lines (a grey and
+// its text); the ready part and everything else are drawn as at interface 2.
+const HELD_LINES = new Set(["Waits for example-org/loom#7 · open", "Blocking Issues: not read"]);
+function withoutHeldLines(texts) {
+  return texts.filter((t, i) => !HELD_LINES.has(t) && !(t === "#8a8a8a" && HELD_LINES.has(texts[i + 1])));
+}
+// A held row without blocked_by is marked on its range card item (Issue #265): the model without it draws that mark.
+const NO_KEY = / · unreadable: no blocked_by$/;
+function withoutHeldMarks(texts) {
+  return texts.filter((t, i) => !NO_KEY.test(t) && !(t === "#dc2626" && NO_KEY.test(texts[i + 1] ?? "")));
+}
 
 async function screenOf(doc) {
   host.setAnswer(JSON.stringify(doc));
@@ -94,6 +105,6 @@ test("a model whose rows carry blocked_by draws the ready part as one without it
     const b = drawn(three.screen, three.cx, width);
     assert.ok(b.controls.some((id) => id.startsWith("start:")), `width ${width}: the ready rows are drawn`);
     assert.deepEqual(b.controls, a.controls, `width ${width}: the same controls`);
-    assert.deepEqual(b.texts, a.texts, `width ${width}: the same words`);
+    assert.deepEqual(withoutHeldLines(b.texts), withoutHeldMarks(a.texts), `width ${width}: the same words, but for the held rows' lines`);
   }
 });

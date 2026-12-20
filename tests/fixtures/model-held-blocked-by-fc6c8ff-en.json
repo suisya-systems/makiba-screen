@@ -1,0 +1,27 @@
+{
+  "interface": 3,
+  "model": {
+    "top": {
+      "words": {"needs_you":"Needs you 2"}
+    },
+    "headings": {
+      "ranges": {"words":"All approved items"}
+    },
+    "ranges": [
+      {"id":243,"heading":"Title 180","status":"active","status_words":"in progress","budget_words":"budget: 5 of 5 used","total_words":"5 tasks in all","project":"loom","selected":true,"change":{"confirm":null,"key":"range.change","line":null,"words":"Ask to change it"},"approve":null,"proposal":null,"report":null,"did_not_start":0,"place_order":["landed","closed","waiting_person","review","in_work","not_in","skipped"],"open_runs":3,"open_runs_words":"3 tasks not closed","active":[{"age_s":1259,"detail":"Text 387","did_not_start":false,"ended":null,"issue":2453,"place":"review","pr":null,"pr_title":null,"ref":"loom#2453","row":{"age_words":"20 min","bar":["in_progress","needs_you","in_review","failed","in_review"],"bar_more_words":null,"detail":"Text 388","review_extensions":0,"review_extensions_words":null,"state":"in_review","state_words":"in review","title":"Title 101"},"task_id":"t4","title":"Title 101","words":"in review"}],"items":[{"age_s":1259,"detail":"Text 387","did_not_start":false,"ended":null,"issue":2453,"place":"review","pr":null,"pr_title":null,"ref":"loom#2453","row":{"age_words":"20 min","bar":["in_progress","needs_you","in_review","failed","in_review"],"bar_more_words":null,"detail":"Text 388","review_extensions":0,"review_extensions_words":null,"state":"in_review","state_words":"in review","title":"Title 101"},"task_id":"t4","title":"Title 101","words":"in review"},{"age_s":null,"detail":"Text 80","did_not_start":false,"ended":null,"issue":501,"place":"not_in","pr":null,"pr_title":null,"ref":"loom#501","row":{"age_words":null,"bar":null,"bar_more_words":null,"detail":"Text 110","review_extensions":0,"review_extensions_words":null,"state":"not_started","state_words":"not started","title":"Title 58"},"task_id":null,"title":"Title 58","words":"not started"},{"age_s":null,"detail":"Text 111","did_not_start":false,"ended":null,"issue":2435,"place":"not_in","pr":null,"pr_title":null,"ref":"loom#2435","row":{"age_words":null,"bar":null,"bar_more_words":null,"detail":"Text 156","review_extensions":0,"review_extensions_words":null,"state":"not_started","state_words":"not started","title":"Title 100"},"task_id":null,"title":"Title 100","words":"not started"},{"age_s":null,"detail":"Text 80","did_not_start":false,"ended":null,"issue":1167,"place":"not_in","pr":null,"pr_title":null,"ref":"loom#1167","row":{"age_words":null,"bar":null,"bar_more_words":null,"detail":"Text 139","review_extensions":0,"review_extensions_words":null,"state":"not_started","state_words":"not started","title":"Title 84"},"task_id":null,"title":"Title 84","words":"not started"},{"age_s":null,"detail":"Text 130","did_not_start":false,"ended":null,"issue":940,"place":"not_in","pr":null,"pr_title":null,"ref":"loom#940","row":{"age_words":null,"bar":null,"bar_more_words":null,"detail":"Text 131","review_extensions":0,"review_extensions_words":null,"state":"not_started","state_words":"not started","title":"Title 77"},"task_id":null,"title":"Title 77","words":"not started"}],"groups":{"open":[{"count":0,"issues":[],"key":"place.needs_you","words":"needs you"},{"count":0,"issues":[],"key":"fail.did_not_start","words":"did not start"},{"count":1,"issues":[2453],"key":"place.in_review","words":"in review"},{"count":0,"issues":[],"key":"place.working.long","words":"being worked on"}],"folded":[{"count":0,"issues":[],"key":"place.merged","words":"merged"},{"count":0,"issues":[],"key":"place.closed","words":"closed, not merged"},{"count":4,"issues":[501,940,1167,2435],"key":"place.not_started","words":"not started"},{"count":0,"issues":[],"key":"place.skipped","words":"skipped"}]}}
+    ],
+    "others": [],
+    "others_more": 0,
+    "others_words": {
+      "more": null
+    },
+    "ready": {
+      "held": [
+        {"blocked_by":[],"issue":2453,"project":"loom","range_id":243,"ref":"loom#2453","title":"Title 101"},
+        {"blocked_by":[{"alone":false,"issue":432,"open":false,"repo":"example-org/loom"},{"alone":false,"issue":434,"open":false,"repo":"example-org/loom"}],"issue":501,"project":"loom","range_id":243,"ref":"loom#501","title":"Title 58"},
+        {"blocked_by":[{"alone":false,"issue":2431,"open":false,"repo":"example-org/loom"}],"issue":2435,"project":"loom","range_id":243,"ref":"loom#2435","title":"Title 100"},
+        {"blocked_by":[],"issue":1167,"project":"loom","range_id":243,"ref":"loom#1167","title":"Title 84"}
+      ]
+    }
+  }
+}

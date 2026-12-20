@@ -41,8 +41,9 @@ that sends 3 was installed): interface 3 added `blocked_by` to the
 rows of `ready.not_ready[]` and `ready.held[]` (a list of `{repo, issue, open,
 alone}`, or null when the scan did not read the row's blockers), and renames
 and removes nothing. In the recordings the rows of `ready.unranked[]` carry
-the key too, always null. The screen draws it on the not-ready list only
-(Issue #264). The recordings hold a `blocked_by` that is
+the key too, always null. The screen draws it on the not-ready list
+(Issue #264) and, for a held row, under the range card's item of the same
+`range_id` and `issue` (Issue #265). The recordings hold a `blocked_by` that is
 a list, an empty list and null. Any other number, 2 included, is refused: the
 history, the confirmed line and the screen model are all read at 3 only.
 

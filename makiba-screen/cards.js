@@ -18,7 +18,7 @@
 import { entryQuestion } from "./answer-parts.js";
 import { readFailures } from "./failures.js";
 import { readIssue } from "./issue.js";
-import { readItem, readRangeCard } from "./range-card.js";
+import { readHeld, readItem, readRangeCard } from "./range-card.js";
 import { endedWithOpenTasks } from "./range-label.js";
 
 /** The model parts this module draws (frame.js draws band and conv). */
@@ -118,10 +118,15 @@ export function totalWordsOf(g) {
  *     unreadable: boolean}[], more: number,
  *     moreWords: string|null, card: object}[]}  (card: range-card.js readRangeCard)
  *   | {ok: false, error: string}}
+ * Issue #265: with the answer's interface `iface`, each card also reads its
+ * held rows (range-card.js readHeld), and `held` lists the held rows of no
+ * range in ranges[], each a mark with its lines; without it, no held row
+ * is read.
  */
-export function readRanges(model) {
+export function readRanges(model, iface) {
   const r = isPlainObject(model) ? model.ranges : undefined;
   if (!Array.isArray(r)) return { ok: false, error: "the ranges are absent from the answer" };
+  const held = readHeld(model, iface, r.filter((g) => isPlainObject(g) && isCount(g.id)).map((g) => g.id));
   const rows = [];
   const seen = new Set();
   for (let i = 0; i < r.length; i++) {
@@ -162,10 +167,10 @@ export function readRanges(model) {
       more: issues.more,
       moreWords: issues.moreWords,
       // Issue #106: what the card draws below its open-tasks line.
-      card: readRangeCard(g),
+      card: readRangeCard(g, held?.byRange.get(g.id)),
     });
   }
-  return { ok: true, rows };
+  return held === null ? { ok: true, rows } : { ok: true, rows, held: held.loose };
 }
 
 export function isTaskId(v) {
@@ -350,12 +355,13 @@ export function readConvState(model) {
 
 /**
  * What main.js draws and keeps from one model: the cards, the range rows,
- * the band rows' lines and the secretary's terminal state.
+ * the band rows' lines and the secretary's terminal state. `iface`: the
+ * answer's interface, for the range cards' held rows (Issue #265).
  */
-export function cardsView(model) {
+export function cardsView(model, iface) {
   return {
     answers: readAnswers(model),
-    ranges: readRanges(model),
+    ranges: readRanges(model, iface),
     asks: bandAsks(model),
     messages: bandMessages(model),
     lookWords: bandLookWords(model),

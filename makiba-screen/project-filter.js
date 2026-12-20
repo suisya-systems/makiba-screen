@@ -155,10 +155,11 @@ function isTextOrNull(v) {
 // records (unreadable Issues, marked lines and open-tasks lines), and every
 // range's words as the model sends them (status, budget and open-tasks
 // words, which the readers mark only in their text), and the fold's words.
-// Only then may the filter cut it.
-function rangesClean(m) {
-  const ranges = readRanges(m);
-  if (!ranges.ok || hasMark(ranges.rows)) return false;
+// Only then may the filter cut it. With the answer's interface, the held
+// rows' lines and marks the cards draw count too (Issue #265).
+function rangesClean(m, iface) {
+  const ranges = readRanges(m, iface);
+  if (!ranges.ok || hasMark(ranges.rows) || hasMark(ranges.held ?? [])) return false;
   const newer = own(m, "others_words");
   // An absent total_words is marked only when the makiba sends it (others.js).
   const sendsTotal = sendsTotalWords(m);
@@ -210,16 +211,17 @@ function failuresClean(f, read) {
  * A copy of the model with the parts that carry a project filtered to slug
  * (slug null: the model itself). `unfiltered` names a cut part copied as
  * sent because its unfiltered reading is not clean ("failures", "ranges").
+ * `iface`: the answer's interface, for the held rows' marks (#265).
  * @returns {{model: object, unfiltered: string[]}}
  */
-export function filterModel(model, slug) {
+export function filterModel(model, slug, iface) {
   if (!isSlug(slug) || !isPlainObject(model)) return { model, unfiltered: [] };
   const m = { ...model };
   const unfiltered = [];
   const one = keepOne(slug, "project");
   if (own(model, "answers")) m.answers = filterList(model.answers, "entries", one);
   if (own(model, "ranges")) {
-    if (rangesClean(model)) {
+    if (rangesClean(model, iface)) {
       m.ranges = model.ranges.filter(one);
       // Every range of the project is drawn: the selected one (if it is of
       // the project) above, the others as lines, none folded.
@@ -250,7 +252,9 @@ export function filterModel(model, slug) {
     r = filterList(r, "rows", keepMany(slug, "projects"));
     r = filterList(r, "not_ready", keepMany(slug, "projects"));
     r = filterList(r, "unranked", keepMany(slug, "projects"));
-    r = filterList(r, "held", one);
+    // Issue #265: the held rows go with the ranges, whose cards draw them:
+    // filtered only when the ranges are.
+    if (!unfiltered.includes("ranges")) r = filterList(r, "held", one);
     m.ready = r;
   }
   if (Array.isArray(model.pull_requests)) m.pull_requests = model.pull_requests.filter(keepMany(slug, "projects"));
@@ -278,15 +282,16 @@ export function wholeOrgLabel(model) {
  * pick: the pick (#57) on the whole model first (range-pick.js needs the
  * model's own selected range), then the filter, then every reader on the
  * copy. Under a filter, ready's not-listed words carry the whole-org label.
+ * `iface`: the answer's interface, for the range cards' held rows (#265).
  * @returns {{cards: object, ready: object, oneOff: object, prs: object, others: object,
  *   merges: object, unfiltered: string[], model: object, slug: string|null}}
  */
-export function shownParts(model, { slug = null, pickId = null, pickPrev = null } = {}) {
+export function shownParts(model, { slug = null, pickId = null, pickPrev = null, iface } = {}) {
   // Issue #150: a range that ended with tasks still open is told apart on its label.
   const picked = pickedModel(labelledModel(model), pickId, pickPrev);
   const active = isSlug(slug) ? slug : null;
-  const { model: shown, unfiltered } = filterModel(picked, active);
-  const cards = cardsView(shown);
+  const { model: shown, unfiltered } = filterModel(picked, active, iface);
+  const cards = cardsView(shown, iface);
   let ready = readReady(shown);
   if (active !== null && ready.ok) {
     const label = wholeOrgLabel(model);

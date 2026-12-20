@@ -2437,7 +2437,8 @@ export default class MakibaScreen extends View {
     const s = this.state;
     if (s.phase !== "ok") return;
     const slug = activeSlug(this.filter);
-    const parts = shownParts(s.model, { slug, pickId: this.pick.id, pickPrev: this.pickPrev });
+    // Issue #265: the interface read with the model goes to the range cards.
+    const parts = shownParts(s.model, { slug, pickId: this.pick.id, pickPrev: this.pickPrev, iface: s.interface });
     s.cards = parts.cards;
     s.ready = parts.ready;
     s.oneOff = parts.oneOff;
@@ -4163,6 +4164,7 @@ export default class MakibaScreen extends View {
       .gap(SPACE.rows)
       .children(this.rangeTopLines(drawnIds))
       .children([...ranges.partMarks, ...ranges.selectedMarks].map((w) => this.line(w, t.blocked)))
+      .children(this.heldLooseLines())
       .children(
         ranges.selected.map((r) => {
           return v_flex()
@@ -4221,16 +4223,42 @@ export default class MakibaScreen extends View {
   rangeCardLines(card, entry) {
     const t = theme();
     if (!card || typeof card !== "object") return [];
-    const out = card.active.map((it) => entry(it, INDENT.entry));
+    // Issue #265: an item's held rows' blocker lines go under it, indented.
+    const out = [];
+    const add = (it, pad) => {
+      out.push(entry(it, pad));
+      out.push(...this.blockerLines(it.blockers, pad + INDENT.entry));
+    };
+    for (const it of card.active) add(it, INDENT.entry);
     for (const g of card.groups) {
       const open = this.rangeFolds.includes(g.id);
       out.push(div().pl(INDENT.entry).child(h_flex().child(this.control(g.id, g.text, open))));
-      if (open) for (const it of g.items) out.push(entry(it, INDENT.nested));
+      if (open) for (const it of g.items) add(it, INDENT.nested);
     }
     // Issues in no readable group: one line each, never hidden.
-    for (const it of Array.isArray(card.loose) ? card.loose : []) out.push(entry(it, INDENT.entry));
+    for (const it of Array.isArray(card.loose) ? card.loose : []) add(it, INDENT.entry);
     for (const m of card.marks) out.push(this.line(m, t.blocked));
+    // Held rows the card has no item for: marked, with their lines.
+    for (const h of Array.isArray(card.held) ? card.held : []) out.push(...this.heldLines(h));
     return out;
+  }
+
+  // Blocker lines (issue-lists.js readBlockedBy) at a left padding: grey,
+  // red where they cannot be read (Issue #265).
+  blockerLines(lines, pad) {
+    const t = theme();
+    return (Array.isArray(lines) ? lines : []).map((b) => div().pl(pad).child(this.line(b.text, b.unreadable ? t.blocked : t.muted)));
+  }
+
+  // A held row drawn under no item (Issue #265): its mark, then its lines.
+  heldLines(h) {
+    return [this.line(h.text, theme().blocked), ...this.blockerLines(h.blockers, INDENT.entry)];
+  }
+
+  // The held rows of no range in the model (cards.js readRanges held).
+  heldLooseLines() {
+    const held = this.state.cards?.ranges?.held;
+    return (Array.isArray(held) ? held : []).flatMap((h) => this.heldLines(h));
   }
 
   // A task's or an Issue's fold, read from its entry in ranges[].items (Issue #167).
@@ -5055,6 +5083,7 @@ export default class MakibaScreen extends View {
               // Issue #96: the last approval's outcome, once on top when its range is not drawn.
               ...this.rangeTopLines([...o.selected.map((r) => r.id), ...o.others.filter((x) => x.id !== null && !x.mark && at(x.id) >= 0).map((x) => x.id)]),
               ...[...o.partMarks, ...o.selectedMarks].map((w) => this.line(w, t.blocked)),
+              ...this.heldLooseLines(),
               ...sel,
               ...others,
             ])

@@ -18,7 +18,11 @@ const { shownParts, filterStateText } = await import("../makiba-screen/project-f
 const { readProjects, PROJECTS_GAP } = await import("../makiba-screen/projects.js");
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8"));
-const rows = (lang) => fixture(`model-interface-2-rows-${lang}`);
+const rows = (lang) => {
+  const d = fixture(`model-interface-2-rows-${lang}`);
+  for (const h of modelOf(d).ready?.held ?? []) h.blocked_by = [];
+  return d;
+};
 const modelOf = (d) => d.model ?? d;
 const THEME = { foreground: "#000", muted: "#666", blocked: "#a00", border: "#ccc", background: "#fff", hover: "#eee" };
 const LANGS = { en: { all: "All repositories", views: "Views" }, ja: { all: "すべてのリポジトリ", views: "その他" } };

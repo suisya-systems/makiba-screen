@@ -98,6 +98,22 @@ export function readBlockedBy(row, iface, words, name) {
   return { lines: blockerLines(row.blocked_by, words), absent: false };
 }
 
+/**
+ * readBlockedBy's lines of a held row as the range card draws them (Issue
+ * #265, the person's decision on pull request 272): only a blocker still
+ * open, with "only this holds it" when the model says it alone holds the
+ * row, and every mark; nothing for an empty list or a closed blocker. The
+ * not-read line of null stays.
+ * @returns {{lines: {text: string, unreadable: boolean}[], absent: boolean}}
+ */
+export function readOpenBlockedBy(row, iface, words, name) {
+  const read = readBlockedBy(row, iface, words, name);
+  if (iface !== 3 || read.absent || !Array.isArray(row.blocked_by)) return read;
+  const list = row.blocked_by;
+  // Each element has one line, in order: keep a mark or an open blocker's line.
+  return { lines: list.length === 0 ? [] : read.lines.filter((l, i) => l.unreadable || list[i].open === true), absent: false };
+}
+
 /** The screen's own blocker words in the model's language (Issue #264). */
 export function blockerWords(model) {
   return BLOCKER_WORDS[modelLanguage(model)];

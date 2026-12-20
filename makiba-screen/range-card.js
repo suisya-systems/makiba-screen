@@ -10,7 +10,7 @@
 // counts agree with each other; where they do not, a mark in the blocked
 // colour says so, and nothing read is dropped.
 
-import { blockerWords, readBlockedBy } from "./issue-lists.js";
+import { blockerWords, readOpenBlockedBy } from "./issue-lists.js";
 
 function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
@@ -75,12 +75,12 @@ function readGroup(x, where) {
 
 // Issue #265: what holds a held row (model.ready.held[], interface 3), drawn
 // under the range card's item of the same range_id and issue, with the
-// not-ready list's reader and words (issue-lists.js readBlockedBy). A held
-// row the card cannot draw under an item is never dropped: it is marked,
-// with its blocker lines under the mark.
-// One held row's lines: its blockers, or a mark when it lacks blocked_by.
+// not-ready list's reader and words (issue-lists.js readOpenBlockedBy): only
+// the blockers still open, and every mark. A held row the card cannot draw
+// under an item is never dropped: it is marked, with its lines under the mark.
+// One held row's lines: its open blockers, or a mark when it lacks blocked_by.
 function heldLines(row, iface, words, name) {
-  const read = readBlockedBy(row, iface, words, name);
+  const read = readOpenBlockedBy(row, iface, words, name);
   return read.absent ? [{ text: `${name} · unreadable: no blocked_by`, unreadable: true }] : read.lines;
 }
 
@@ -89,7 +89,7 @@ function heldLines(row, iface, words, name) {
  * interface `iface`: those whose range_id names a range of `rangeIds`, by
  * range and issue, for readRangeCard; the others, each a mark with its
  * lines, for the range part. Null when `iface` is not given (the caller
- * reads no held row); any value but 3 marks each row (readBlockedBy).
+ * reads no held row); any value but 3 marks each row (readOpenBlockedBy).
  * @returns {{byRange: Map<number, Map<number, {name: string, lines: object[]}[]>>,
  *   loose: {text: string, unreadable: true, blockers: {text: string, unreadable: boolean}[]}[]} | null}
  */

@@ -16,10 +16,11 @@ const recorded = () => JSON.parse(readFileSync(new URL("./fixtures/model-held-bl
 test("ranges shown unfiltered keep their held rows' lines under another project's filter", () => {
   const d = recorded();
   delete d.model.ranges[0].status_words;
+  d.model.ready.held[0].blocked_by = [{ repo: "example-org/loom", issue: 7, open: true, alone: true }];
   const p = shownParts(d.model, { slug: "loom-2", iface: 3 });
   assert.ok(p.unfiltered.includes("ranges"), "the ranges are shown unfiltered");
   const card = p.cards.ranges.rows[0].card;
-  assert.deepEqual(card.active.map((a) => a.blockers), [[{ text: "Blocking Issues: none", unreadable: false }]]);
+  assert.deepEqual(card.active.map((a) => a.blockers), [[{ text: "Waits for example-org/loom#7 · open · only this holds it", unreadable: false }]]);
   assert.deepEqual(card.held, [], "no held row is left without its item");
   assert.deepEqual(p.cards.ranges.held, []);
 });
@@ -45,5 +46,5 @@ test("filtered ranges take the held rows of their project only", () => {
   assert.deepEqual(other.cards.ranges.rows, []);
   assert.deepEqual(other.cards.ranges.held, [], "no held row of loom is marked under loom-2");
   const own = shownParts(d.model, { slug: "loom", iface: 3 });
-  assert.equal(own.cards.ranges.rows[0].card.active[0].blockers.length, 1);
+  assert.deepEqual(own.cards.ranges.rows[0].card.active[0].blockers, [], "its held row is taken; an empty list draws no line");
 });

@@ -1,8 +1,9 @@
 // Issue #265: a range card item names what holds its held row. At interface
 // 3 each row of ready.held carries range_id, issue and blocked_by (makiba
 // #2386). Under the range card's item of the same range and issue, the card
-// draws the row's blocked_by with the not-ready list's reader and words
-// (Issue #264): one line per element, "Blocking Issues: none" for [], in
+// draws, with the not-ready list's words (Issue #264), one line per blocker
+// still open, and "Blocking Issues: not read" for null; a closed blocker and
+// an empty list draw nothing (the person's decision on pull request 272), in
 // English or Japanese by the model's language. A held row with no item drawn
 // for it is marked in red, with its lines under the mark, and never dropped.
 // Drawn by main.js through the waiting ranges' stand-in of herdr-app (used as
@@ -117,15 +118,22 @@ function under(all, title, next) {
 
 for (const lang of ["en", "ja"]) {
   const W = WORDS[lang];
-  const lines = (row) => (row.blocked_by.length === 0 ? [W.none] : row.blocked_by.map(W.waits));
+  // A line for each blocker still open, and "not read" for null; nothing else.
+  const lines = (row) => (row.blocked_by === null ? [W.notRead] : row.blocked_by.filter((b) => b.open).map(W.waits));
+  const blockerText = (x) => [W.none, W.notRead].includes(x.text) || x.text.includes("example-org/");
 
   for (const width of WIDTHS) {
-    test(`${lang}, width ${width}: each range card item with a held row draws its blocked_by lines under it`, async () => {
+    test(`${lang}, width ${width}: each range card item with a held row draws its open blockers under it`, async () => {
       const d = recorded(lang);
       const g = d.model.ranges[0];
       const held = d.model.ready.held;
       assert.ok(held.every((h) => h.range_id === g.id && g.items.some((it) => it.issue === h.issue)), "every held row has its item in the cut");
       assert.ok(held.some((h) => h.blocked_by.length === 2) && held.some((h) => h.blocked_by.length === 0), "the cut holds two blockers and none");
+      assert.ok(held.every((h) => h.blocked_by.every((b) => !b.open)), "as recorded, every blocker is closed");
+      const closed = held.flatMap((h) => h.blocked_by).map(W.waits);
+      // loom#501: one of its two blockers open again, the only one that holds it; loom#1167: not read.
+      Object.assign(held[1].blocked_by[1], { open: true, alone: true });
+      held[3].blocked_by = null;
       // An item's line, as the card draws it: ref · title · words.
       const title = (n) => {
         const it = g.items.find((x) => x.issue === n);
@@ -133,12 +141,9 @@ for (const lang of ["en", "ja"]) {
       };
 
       const w = await open(d, width);
-      // The open task 2453 is drawn with the card: its held row's line under it.
+      // The open task 2453 is drawn with the card; its held row's [] draws nothing.
       const before = texts(w.render());
-      const task = under(before, title(2453), W.group);
-      const taskLines = task.filter((n) => n.text === W.none);
-      assert.equal(taskLines.length, 1, "the open task's [] draws one line");
-      assert.equal(colour(taskLines[0]), GREY);
+      assert.deepEqual(under(before, title(2453), W.group).filter(blockerText), [], "the open task's [] draws no line");
       // The folded group draws no item and so no held line.
       for (const n of [501, 2435, 1167]) assert.ok(!before.some((x) => x.text === title(n)), `${n} is folded`);
 
@@ -152,26 +157,28 @@ for (const lang of ["en", "ja"]) {
         const got = under(all, title(n), next);
         const row = held.find((h) => h.issue === n);
         const want = row === undefined ? [] : lines(row);
-        const drawn = got.filter((x) => [W.none, W.notRead].includes(x.text) || x.text.includes("example-org/"));
-        assert.deepEqual(drawn.map((x) => x.text), want, `loom#${n}: its held row's lines, in the model's order`);
+        const drawn = got.filter(blockerText);
+        assert.deepEqual(drawn.map((x) => x.text), want, `loom#${n}: its held row's open blockers, in the model's order`);
         for (const x of drawn) {
           assert.equal(colour(x), GREY, `${x.text} is grey`);
           assert.equal(controlAt(x), null, `${x.text} is text, not a button`);
         }
       }
       const spelled = {
-        en: ["Waits for example-org/loom#432 · closed", "Waits for example-org/loom#434 · closed", "Waits for example-org/loom#2431 · closed", "Blocking Issues: none"],
-        ja: ["example-org/loom#432 待ち · 完了", "example-org/loom#434 待ち · 完了", "example-org/loom#2431 待ち · 完了", "待ち先の Issue: なし"],
+        en: ["Waits for example-org/loom#434 · open · only this holds it", "Blocking Issues: not read"],
+        ja: ["example-org/loom#434 待ち · 未完了 · 止めているのはこれだけ", "待ち先の Issue: 未読"],
       }[lang];
       for (const s of spelled) assert.ok(all.some((x) => x.text === s), s);
+      for (const s of [W.none, ...closed]) assert.ok(!all.some((x) => x.text === s), `${s} is not drawn`);
       assert.ok(!under(all, g.project, g.change.words).some((x) => colour(x) === RED), "nothing of the card is marked");
     });
 
     test(`${lang}, width ${width}: a held row with no item drawn for it is marked, with its lines, and never dropped`, async () => {
       const d = recorded(lang);
       const held = d.model.ready.held;
+      const openOne = { ...held[2].blocked_by[0], open: true };
       // The same range, an Issue it does not list; a range not in the model; no range.
-      held.push({ ...held[2], issue: 9001, ref: "loom#9001" });
+      held.push({ ...held[2], issue: 9001, ref: "loom#9001", blocked_by: [openOne] });
       held.push({ ...held[1], range_id: 999, issue: 9002, ref: "loom#9002" });
       held.push({ ...held[0], range_id: null, issue: 9003, ref: "loom#9003" });
       const w = await open(d, width);
@@ -183,15 +190,11 @@ for (const lang of ["en", "ja"]) {
       }
       assert.ok(marks.some((t) => t.includes("loom#9002") && t.includes("999")), "the mark names the range not in the model");
       assert.ok(marks.some((t) => t.includes("loom#9003") && t.includes("range_id null")), "the mark names a null range_id");
-      // Each mark has its row's lines under it.
-      const after = (ref) => {
-        const i = all.findIndex((x) => colour(x) === RED && x.text.includes(ref));
-        return all[i + 1];
-      };
-      assert.equal(after("loom#9001").text, W.waits(held[2].blocked_by[0]));
-      assert.equal(after("loom#9002").text, W.waits(held[1].blocked_by[0]));
-      assert.equal(after("loom#9003").text, W.none);
-      for (const ref of ["loom#9001", "loom#9002", "loom#9003"]) assert.equal(colour(after(ref)), GREY);
+      // A mark has its row's open blockers under it; closed ones and [] draw nothing.
+      const i = all.findIndex((x) => colour(x) === RED && x.text.includes("loom#9001"));
+      assert.equal(all[i + 1].text, W.waits(openOne));
+      assert.equal(colour(all[i + 1]), GREY);
+      for (const s of [W.none, ...held[1].blocked_by.map(W.waits)]) assert.ok(!all.some((x) => x.text === s), `${s} is not drawn`);
     });
   }
 }

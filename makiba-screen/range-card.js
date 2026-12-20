@@ -10,6 +10,8 @@
 // counts agree with each other; where they do not, a mark in the blocked
 // colour says so, and nothing read is dropped.
 
+import { blockerWords, readBlockedBy } from "./issue-lists.js";
+
 function isPlainObject(v) {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
@@ -71,8 +73,66 @@ function readGroup(x, where) {
   return { group: { key: x.key, words: x.words, count: x.count, issues: x.issues } };
 }
 
+// Issue #265: what holds a held row (model.ready.held[], interface 3), drawn
+// under the range card's item of the same range_id and issue, with the
+// not-ready list's reader and words (issue-lists.js readBlockedBy). A held
+// row the card cannot draw under an item is never dropped: it is marked,
+// with its blocker lines under the mark.
+// One held row's lines: its blockers, or a mark when it lacks blocked_by.
+function heldLines(row, iface, words, name) {
+  const read = readBlockedBy(row, iface, words, name);
+  return read.absent ? [{ text: `${name} · unreadable: no blocked_by`, unreadable: true }] : read.lines;
+}
+
+/**
+ * The held rows of the model (model.ready.held) read at the answer's
+ * interface `iface`: those whose range_id names a range of `rangeIds`, by
+ * range and issue, for readRangeCard; the others, each a mark with its
+ * lines, for the range part. Null when `iface` is not given (the caller
+ * reads no held row) or is 2 (interface 2 sends no blocked_by: nothing new).
+ * @returns {{byRange: Map<number, Map<number, {name: string, lines: object[]}[]>>,
+ *   loose: {text: string, unreadable: true, blockers: {text: string, unreadable: boolean}[]}[]} | null}
+ */
+export function readHeld(model, iface, rangeIds) {
+  if (iface === undefined || iface === 2) return null;
+  const ready = isPlainObject(model) ? model.ready : undefined;
+  const byRange = new Map();
+  const loose = [];
+  if (!isPlainObject(ready) || !own(ready, "held")) return { byRange, loose };
+  if (!Array.isArray(ready.held)) {
+    loose.push({ text: `ready.held · unreadable: ${JSON.stringify(ready.held)}`, unreadable: true, blockers: [] });
+    return { byRange, loose };
+  }
+  const words = blockerWords(model);
+  const ids = new Set(rangeIds);
+  ready.held.forEach((row, k) => {
+    const name = isPlainObject(row) && typeof row.ref === "string" && row.ref !== "" ? row.ref : `item ${k + 1} of ready.held`;
+    const lines = isPlainObject(row) ? heldLines(row, iface, words, name) : [];
+    const r = isPlainObject(row) ? row : {};
+    let why = null;
+    if (!isPlainObject(row)) why = `held · unreadable: ${JSON.stringify(row)}`;
+    else if (!isCount(r.issue)) why = `held · unreadable: issue ${JSON.stringify(r.issue)}`;
+    else if (!own(r, "range_id")) why = "held · unreadable: no range_id";
+    else if (!isCount(r.range_id)) why = `held · range_id ${JSON.stringify(r.range_id)}: no range card`;
+    else if (!ids.has(r.range_id)) why = `held · range ${r.range_id} is not in the model's ranges`;
+    if (why !== null) {
+      loose.push({ text: `${name} · ${why}`, unreadable: true, blockers: lines });
+      return;
+    }
+    if (!byRange.has(r.range_id)) byRange.set(r.range_id, new Map());
+    const at = byRange.get(r.range_id);
+    if (!at.has(r.issue)) at.set(r.issue, []);
+    at.get(r.issue).push({ name, lines });
+  });
+  return { byRange, loose };
+}
+
 /**
  * The card of one range (ranges[] entry g) below its open-tasks line.
+ * `held` (Issue #265): the range's held rows by issue (readHeld's byRange
+ * entry), or undefined. A task or Issue drawn from the first entry of its
+ * issue in g.items then carries `blockers`, its held rows' lines; a held
+ * row with no such entry is in `held`, a mark with its lines.
  * @returns {{
  *   active: {ref: string|null, title: string|null, words: string|null, text: string, unreadable: boolean,
  *            place: string|null, issue: number|null, itemIndex: number, taskId: string|null, key: string}[],
@@ -85,7 +145,7 @@ function readGroup(x, where) {
  *   loose: the entries of g.items in no readable group and not open tasks
  *   (and any later copy of an Issue listed twice in g.items).
  */
-export function readRangeCard(g) {
+export function readRangeCard(g, held) {
   const r = isPlainObject(g) ? g : {};
   const id = isCount(r.id) ? r.id : null;
   const marks = [];
@@ -194,5 +254,18 @@ export function readRangeCard(g) {
     .filter(({ n, k }) => n === null || itemAt.get(n) !== k || (!grouped.has(n) && !listed.has(n)))
     .map(({ n, k }) => ({ ...readItem(items[k], k), issue: n, itemIndex: k }));
   if (loose.length > 0) mark(`in no group: ${loose.map((it) => it.ref ?? `item ${it.itemIndex + 1}`).join(", ")}`);
-  return { active, groups, loose, marks };
+  if (!(held instanceof Map)) return { active, groups, loose, marks };
+  // Issue #265: each held row's lines go under the item drawn from its
+  // issue's first entry in items, wherever the card draws it.
+  const drawn = new Set();
+  const attach = (it) => {
+    if (it.issue === null || it.itemIndex < 0 || itemAt.get(it.issue) !== it.itemIndex || !held.has(it.issue)) return it;
+    drawn.add(it.issue);
+    return { ...it, blockers: held.get(it.issue).flatMap((h) => h.lines) };
+  };
+  const card = { active: active.map(attach), groups: groups.map((x) => ({ ...x, items: x.items.map(attach) })), loose: loose.map(attach), marks };
+  card.held = [...held.entries()]
+    .filter(([n]) => !drawn.has(n))
+    .flatMap(([, rows]) => rows.map((h) => ({ text: `range ${id ?? "?"} · ${h.name} · held, not among the range's Issues`, unreadable: true, blockers: h.lines })));
+  return card;
 }

@@ -83,6 +83,27 @@ function blockerLines(list, words) {
   });
 }
 
+/**
+ * The blocker lines of one row of ready.not_ready or ready.held read at the
+ * answer's interface `iface` (answer.js readAnswer), the one place both
+ * lists read blocked_by (Issues #264, #265): at 3 one line per element of
+ * the row's blocked_by in `words` (BLOCKER_WORDS), with absent true and no
+ * line when the row lacks the key (the caller marks it); at 2 nothing; at
+ * any other value no blocker line and one mark naming `name`.
+ * @returns {{lines: {text: string, unreadable: boolean}[], absent: boolean}}
+ */
+export function readBlockedBy(row, iface, words, name) {
+  if (iface === 2) return { lines: [], absent: false };
+  if (iface !== 3) return { lines: [{ text: `${name} · unreadable: interface ${asJson(iface)}, blocked_by not read`, unreadable: true }], absent: false };
+  if (!(isPlainObject(row) && has(row, "blocked_by"))) return { lines: [], absent: true };
+  return { lines: blockerLines(row.blocked_by, words), absent: false };
+}
+
+/** The screen's own blocker words in the model's language (Issue #264). */
+export function blockerWords(model) {
+  return BLOCKER_WORDS[modelLanguage(model)];
+}
+
 // One entry: its line and the model's reason, or a mark naming what cannot
 // be read, in the range card's form (range-card.js readItem). An entry that
 // lacks only its reason keeps its line, with the mark in the reason's place.
@@ -95,14 +116,12 @@ function readEntry(entry, k, spec, iface, words) {
   const missing = spec.fields.filter((_f, i) => parts[i] === null);
   const lineGone = missing.length > 0;
   if (reason === null) missing.push("reason");
-  const blocks = spec.blockers && iface === 3;
-  const noBlockers = blocks && !(isPlainObject(entry) && has(entry, "blocked_by"));
-  if (noBlockers) missing.push("blocked_by");
   const name = fieldText(entry, spec.name) ?? `item ${k + 1}`;
+  const read = spec.blockers ? readBlockedBy(entry, iface, words, name) : { lines: [], absent: false };
+  const noBlockers = read.absent;
+  if (noBlockers) missing.push("blocked_by");
   const mark = `${name} · unreadable: no ${missing.join(", ")}`;
-  let blockers = [];
-  if (spec.blockers && iface !== 2 && iface !== 3) blockers = [{ text: `${name} · unreadable: interface ${asJson(iface)}, blocked_by not read`, unreadable: true }];
-  else if (blocks && !noBlockers) blockers = blockerLines(entry.blocked_by, words);
+  let blockers = read.lines;
   const why = reason === null ? null : { text: reason, unreadable: false };
   if (lineGone) return { text: mark, unreadable: true, why, blockers };
   if (why === null) return { text: parts.join(" · "), unreadable: false, why: { text: mark, unreadable: true }, blockers };
@@ -125,7 +144,7 @@ export function readIssueList(model, field, iface) {
   const spec = LISTS.get(field);
   const ready = isPlainObject(model) ? model.ready : undefined;
   if (spec === undefined || !isPlainObject(ready) || !has(ready, spec.from) || !Array.isArray(ready[spec.from])) return null;
-  const words = BLOCKER_WORDS[modelLanguage(model)];
+  const words = blockerWords(model);
   return { id: `side-list:${field}`, entries: ready[spec.from].map((e, k) => readEntry(e, k, spec, iface, words)) };
 }
 

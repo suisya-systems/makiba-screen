@@ -29,3 +29,16 @@ first (other-ranges.md, check 2).
 5. With `-ja.json`: "未完了のタスク 2 件", the same two tasks, then the
    buttons with makiba's Japanese words: "マージ済み · 28", "マージせず終了
    · 4", "未着手 · 5", "見送り · 2".
+6. Issue #265, with the stand-in printing `reference/makiba/model-en.json`
+   (interface 3), where range 243 is selected: under each of its three open
+   tasks (loom#2388, loom#2453, loom#2389) one grey, slightly indented line
+   "Blocking Issues: none". Press "not started · 87": under
+   "loom#501 · Title 58 · not started" two grey lines,
+   "Waits for example-org/loom#432 · closed" then
+   "Waits for example-org/loom#434 · closed"; under "loom#2435 · Title 100
+   · not started" "Waits for example-org/loom#2431 · closed";
+   "loom#940 · Title 77 · not started" has no such line. No line of the
+   card is red. Widen to 1440 px: the same lines under the same Issues.
+7. The same with `reference/makiba/model-ja.json`: under the open tasks
+   "待ち先の Issue: なし"; after pressing "未着手 · 87", under loom#501
+   "example-org/loom#432 待ち · 完了" then "example-org/loom#434 待ち · 完了".

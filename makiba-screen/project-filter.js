@@ -278,15 +278,16 @@ export function wholeOrgLabel(model) {
  * pick: the pick (#57) on the whole model first (range-pick.js needs the
  * model's own selected range), then the filter, then every reader on the
  * copy. Under a filter, ready's not-listed words carry the whole-org label.
+ * `iface`: the answer's interface, for the range cards' held rows (#265).
  * @returns {{cards: object, ready: object, oneOff: object, prs: object, others: object,
  *   merges: object, unfiltered: string[], model: object, slug: string|null}}
  */
-export function shownParts(model, { slug = null, pickId = null, pickPrev = null } = {}) {
+export function shownParts(model, { slug = null, pickId = null, pickPrev = null, iface } = {}) {
   // Issue #150: a range that ended with tasks still open is told apart on its label.
   const picked = pickedModel(labelledModel(model), pickId, pickPrev);
   const active = isSlug(slug) ? slug : null;
   const { model: shown, unfiltered } = filterModel(picked, active);
-  const cards = cardsView(shown);
+  const cards = cardsView(shown, iface);
   let ready = readReady(shown);
   if (active !== null && ready.ok) {
     const label = wholeOrgLabel(model);

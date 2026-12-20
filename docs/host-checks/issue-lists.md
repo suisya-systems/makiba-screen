@@ -34,3 +34,18 @@ check 6). Make the screen about 1440 px wide first, as layout.md says.
    is the number on it, and there is no red line near them. Nothing is sent
    by these presses: the secretary's line and the line under it do not
    change.
+8. Issue #264, with the stand-in printing `reference/makiba/model-en.json`
+   (interface 3): press "not ready 25". Under the reason of
+   "loom-2#81 · Title 164 · Waits for another Issue" one grey line reads
+   "Waits for example-org/loom-2#105 · open · only this holds it"; under
+   "loom-2#93" two lines, "Waits for example-org/loom-2#86 · closed" then
+   "Waits for example-org/loom-2#123 · open · only this holds it";
+   "loom#2333" has nine such lines, all shown; "loom#940" has
+   "Blocking Issues: not read" and "loom-8#204" "Blocking Issues: none".
+   Long lines wrap inside the column. "projects not checked: 3" opens with
+   no such line. No line is red.
+9. The same with `reference/makiba/model-ja.json`: the lines read
+   "example-org/loom-2#105 待ち · 未完了 · 止めているのはこれだけ",
+   "example-org/loom-2#86 待ち · 完了", "待ち先の Issue: 未読" and
+   "待ち先の Issue: なし". With an interface-2 file (check 2's), no such
+   line is drawn.

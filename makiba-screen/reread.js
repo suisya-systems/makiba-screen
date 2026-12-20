@@ -66,15 +66,16 @@ export function tickWants(snapshot) {
 
 /**
  * What a read gave, as one string: two reads with the same answer (the same
- * model, error and run line) give the same key. The model's keys keep the
- * order makiba wrote them in.
- * @param {{ran: string|null, answer: {ok: boolean, model?: object, message?: string}}} out
+ * model, interface, error and run line) give the same key. The model's keys
+ * keep the order makiba wrote them in.
+ * @param {{ran: string|null, answer: {ok: boolean, model?: object, interface?: number, message?: string}}} out
  */
 export function readKey(out) {
   const o = out && typeof out === "object" ? out : {};
   const a = o.answer && typeof o.answer === "object" ? o.answer : {};
   const ran = o.ran === undefined ? null : o.ran;
-  if (a.ok === true) return JSON.stringify(["ok", a.model === undefined ? null : a.model, ran]);
+  // Issue #264: the interface too, since the not-ready list reads it.
+  if (a.ok === true) return JSON.stringify(["ok", a.model === undefined ? null : a.model, ran, a.interface === undefined ? null : a.interface]);
   return JSON.stringify(["error", a.message === undefined ? null : a.message, ran]);
 }
 

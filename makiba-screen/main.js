@@ -1191,11 +1191,14 @@ export default class MakibaScreen extends View {
           update: readUpdate(out.answer.model),
           // The answer cards that offer resume, and the marks (Issue #183, resume.js).
           resumes: readResumes(out.answer.model),
-          views: readViews(out.answer.model),
+          // Issue #264: the answer's interface goes to the not-ready list.
+          views: readViews(out.answer.model, out.answer.interface),
           projects: readProjects(out.answer.model),
           // Each project's landings not marked seen (Issue #193, phase.js).
           unseen: readUnseen(out.answer.model),
           model: out.answer.model,
+          // From the same read as model, so a stale read keeps both (#264).
+          interface: out.answer.interface,
           ran: out.ran,
         }
       : kept.show === "stale"
@@ -3182,7 +3185,8 @@ export default class MakibaScreen extends View {
 
   // A line of the issues entry that opens a list (Issue #107,
   // issue-lists.js): its button, then, while it is open, every entry of the
-  // list as text, each with the model's reason in grey under it.
+  // list as text, each with the model's reason in grey under it, and under
+  // that its blocker lines (Issue #264), each in grey or, unreadable, in red.
   issueListRow(r) {
     const t = theme();
     const open = this.issueLists.includes(r.list.id);
@@ -3198,7 +3202,8 @@ export default class MakibaScreen extends View {
             .min_w(0)
             .pl(INDENT.nested)
             .children(this.detailLines(this.line(e.text, e.unreadable ? t.blocked : t.foreground), this.listSummary(r.list.id, k)))
-            .when(e.why !== null, (el) => el.child(this.line(e.why.text, e.why.unreadable ? t.blocked : t.muted))),
+            .when(e.why !== null, (el) => el.child(this.line(e.why.text, e.why.unreadable ? t.blocked : t.muted)))
+            .children(e.blockers.map((b) => this.line(b.text, b.unreadable ? t.blocked : t.muted))),
         ),
       );
   }

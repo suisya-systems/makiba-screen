@@ -24,6 +24,21 @@ test("ranges shown unfiltered keep their held rows' lines under another project'
   assert.deepEqual(p.cards.ranges.held, []);
 });
 
+test("a held row the cards mark keeps the ranges unfiltered, so the filter hides no mark", () => {
+  const d = recorded();
+  d.model.ready.held[1].blocked_by = "bad";
+  const p = shownParts(d.model, { slug: "loom-2", iface: 3 });
+  assert.ok(p.unfiltered.includes("ranges"), "the ranges are shown unfiltered");
+  const lines = p.cards.ranges.rows[0].card.groups.flatMap((g) => g.items).flatMap((i) => i.blockers ?? []);
+  assert.ok(lines.some((b) => b.unreadable && b.text === 'blocked_by · unreadable: "bad"'), "the mark is drawn");
+  // A held row of no range in the model is a mark of its own.
+  const e = recorded();
+  e.model.ready.held[0].range_id = 999;
+  const q = shownParts(e.model, { slug: "loom-2", iface: 3 });
+  assert.ok(q.unfiltered.includes("ranges"));
+  assert.equal(q.cards.ranges.held.length, 1);
+});
+
 test("filtered ranges take the held rows of their project only", () => {
   const d = recorded();
   const other = shownParts(d.model, { slug: "loom-2", iface: 3 });

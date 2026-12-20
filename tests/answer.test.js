@@ -26,16 +26,16 @@ const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
 const ran = (stdout, code = 0, stderr = "") => ({ code, stdout, stderr });
 
-test("the screen reads interface 2 and the constant verb", () => {
-  assert.equal(EXPECTED_INTERFACE, 2);
+test("the screen reads interface 3 and the constant verb", () => {
+  assert.equal(EXPECTED_INTERFACE, 3);
   assert.deepEqual([...MODEL_ARGS], ["screen", "model"]);
   assert.equal(MODEL_PARTS.length, 13);
 });
 
-test("an interface 2 model is read and summarized", () => {
+test("an interface 3 model is read and summarized", () => {
   const a = readAnswer(ran(fixture("model-interface-2.json")));
   assert.equal(a.ok, true);
-  assert.equal(a.interface, 2);
+  assert.equal(a.interface, 3);
   const s = summarize(a.model);
   assert.equal(s.topPresent, true);
   assert.deepEqual(
@@ -49,7 +49,7 @@ test("an interface 1 model is an error, never current data", () => {
   const a = readAnswer(ran(fixture("model-interface-1.json")));
   assert.equal(a.ok, false);
   assert.equal(a.kind, "interface");
-  assert.match(a.message, /interface 1, this screen reads 2/);
+  assert.match(a.message, /interface 1, this screen reads 3$/);
   assert.equal(a.model, undefined);
 });
 
@@ -57,7 +57,7 @@ test("an answer without an interface number is an error", () => {
   assert.equal(readAnswer(ran('{"model": {}}')).kind, "shape");
   assert.equal(readAnswer(ran('{"interface": "2", "model": {}}')).kind, "shape");
   assert.equal(readAnswer(ran("[2]")).kind, "shape");
-  assert.equal(readAnswer(ran('{"interface": 2}')).kind, "shape");
+  assert.equal(readAnswer(ran('{"interface": 3}')).kind, "shape");
 });
 
 test("a non-JSON answer is an error", () => {

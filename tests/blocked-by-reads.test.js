@@ -86,30 +86,20 @@ const LINE = "loom-2#81 · Title 164 · Waits for another Issue";
 const REASON = "Text 434";
 
 for (const width of [null, 1440]) {
-  test(`width ${width}: one model read at interface 2, in place at 3, then a failed read: today's entry, the mark, the mark under the stale line`, async () => {
-    const { screen, cx, tick, drawn } = await openScreen(answer(2));
+  test(`width ${width}: one model read at interface 3, then a failed read: the mark, the mark under the stale line`, async () => {
+    const { screen, cx, tick, drawn } = await openScreen(answer(3));
     screen.screenWidth = width;
     screen.pressControl("side-list:not_ready", cx);
 
-    // 1. Interface 2: today's entry, no mark.
+    // 1. Interface 3: the entry with the mark.
     assert.equal(screen.state.phase, "ok");
-    assert.equal(screen.state.interface, 2, "the interface is kept beside the model");
+    assert.equal(screen.state.interface, 3, "the interface is kept beside the model");
     let texts = drawn();
-    const at = texts.indexOf(LINE);
-    assert.ok(at >= 0, "the entry's line is drawn");
-    assert.equal(texts[at + 1], REASON, "its reason under it");
-    assert.equal(texts[at + 2], "loom-2#93 · Title 3 · Waits for another Issue", "then the next entry, no blocker line");
-    assert.ok(!texts.includes(MARK), "no mark at interface 2");
-
-    // 2. The same model in place at interface 3: drawn again, with the mark.
-    await tick(answer(3));
-    assert.equal(screen.state.interface, 3);
-    texts = drawn();
     const at3 = texts.indexOf(LINE);
     assert.deepEqual(texts.slice(at3, at3 + 3), [LINE, REASON, MARK], "the line, its reason, the mark naming blocked_by");
     assert.ok(texts.includes("Waits for example-org/loom-2#86 · closed"), "the next entry's blockers are drawn");
 
-    // 3. A failed read keeps the last model and its interface: the mark stays under the stale line.
+    // 2. A failed read keeps the last model and its interface: the mark stays under the stale line.
     await tick(rejected);
     assert.equal(screen.state.phase, "ok", "no error page after one failed read");
     assert.equal(screen.state.interface, 3, "the interface of the last read is kept with its model");

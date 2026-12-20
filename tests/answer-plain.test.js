@@ -83,7 +83,7 @@ const acts = () => host.calls.filter((c) => c.args[0] !== "screen");
 
 test("the fixture carries plain on its answer entries, as makiba sends it", () => {
   const d = read();
-  assert.equal(d.interface, 2);
+  assert.equal(d.interface, 3);
   const keys = ["background", "if_no", "if_yes", "question", "recommend", "why"];
   assert.deepEqual(Object.keys(entry(d, WITH_BG).plain).sort(), keys);
   assert.deepEqual(Object.keys(entry(d, NO_BG).plain).sort(), keys);

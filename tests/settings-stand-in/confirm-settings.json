@@ -10,7 +10,7 @@
    "example-org,example-user"
   ],
   "exit": 0,
-  "stdout": "{\"interface\":2,\"line\":\"makiba config set allowed_repo_owners 'example-org,example-user'\"}\n",
+  "stdout": "{\"interface\":3,\"line\":\"makiba config set allowed_repo_owners 'example-org,example-user'\"}\n",
   "stderr": ""
  },
  {
@@ -24,7 +24,7 @@
    "/home/you/bin/notify"
   ],
   "exit": 0,
-  "stdout": "{\"interface\":2,\"line\":\"makiba config set notify_command '/home/you/bin/notify'\"}\n",
+  "stdout": "{\"interface\":3,\"line\":\"makiba config set notify_command '/home/you/bin/notify'\"}\n",
   "stderr": ""
  },
  {
@@ -38,7 +38,7 @@
    ""
   ],
   "exit": 0,
-  "stdout": "{\"interface\":2,\"line\":\"makiba config set notify_command ''\"}\n",
+  "stdout": "{\"interface\":3,\"line\":\"makiba config set notify_command ''\"}\n",
   "stderr": ""
  },
  {
@@ -52,7 +52,7 @@
    "/home/you/my \"own\" notify"
   ],
   "exit": 0,
-  "stdout": "{\"interface\":2,\"line\":\"makiba config set notify_command '/home/you/my \\\"own\\\" notify'\"}\n",
+  "stdout": "{\"interface\":3,\"line\":\"makiba config set notify_command '/home/you/my \\\"own\\\" notify'\"}\n",
   "stderr": ""
  },
  {
@@ -66,7 +66,7 @@
    "/home/you/it's"
   ],
   "exit": 0,
-  "stdout": "{\"interface\":2,\"line\":\"makiba config set notify_command '/home/you/it'\\\\''s'\"}\n",
+  "stdout": "{\"interface\":3,\"line\":\"makiba config set notify_command '/home/you/it'\\\\''s'\"}\n",
   "stderr": ""
  },
  {
@@ -80,7 +80,7 @@
    "a.example.com,b.example.com"
   ],
   "exit": 0,
-  "stdout": "{\"interface\":2,\"line\":\"makiba config set network_hosts 'a.example.com,b.example.com' --project example\"}\n",
+  "stdout": "{\"interface\":3,\"line\":\"makiba config set network_hosts 'a.example.com,b.example.com' --project example\"}\n",
   "stderr": ""
  },
  {
@@ -94,7 +94,7 @@
    ""
   ],
   "exit": 0,
-  "stdout": "{\"interface\":2,\"line\":\"makiba config set network_hosts '' --project example\"}\n",
+  "stdout": "{\"interface\":3,\"line\":\"makiba config set network_hosts '' --project example\"}\n",
   "stderr": ""
  },
  {
@@ -108,7 +108,7 @@
    "6"
   ],
   "exit": 0,
-  "stdout": "{\"interface\":2,\"line\":null}\n",
+  "stdout": "{\"interface\":3,\"line\":null}\n",
   "stderr": ""
  }
 ]

@@ -150,7 +150,7 @@ test("in columns under the project filter, only the project's merges (and those 
 
 test("scrub decides every key of a merge entry: head a placeholder, text replaced, words and enums kept", () => {
   const raw = {
-    interface: 2,
+    interface: 3,
     model: {
       merges: [
         {

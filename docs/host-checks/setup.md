@@ -40,7 +40,7 @@ DIR=/abs/path
 LANG_=en
 if [ "$1 $2" != "screen model" ]; then echo "$*" >> "$DIR/setup-calls.log"; fi
 case "$1 $2" in
-  "screen confirm") echo '{"interface":2,"line":"makiba setup example-org/loom-new --slug loom-new --read 7"}' ;;
+  "screen confirm") echo '{"interface":3,"line":"makiba setup example-org/loom-new --slug loom-new --read 7"}' ;;
   "setup example-org/loom-new") sleep 5; if [ -e "$DIR/setup-fail" ]; then echo "stale: read the repository again" >&2; exit 1; fi; touch "$DIR/setup-done" ;;
   "restart ") exit 0 ;;
   *) if [ -e "$DIR/setup-done" ]; then cat "$DIR/setup-gone-$LANG_.json"; elif [ -e "$DIR/setup-changed" ]; then cat "$DIR/setup-changed-$LANG_.json"; else cat "$DIR/setup-$LANG_.json"; fi ;;
@@ -91,7 +91,7 @@ and pick the **wsl** machine.
    card's confirmation closes. Press **Approve this repository**: the
    Restart confirmation closes. Press **Cancel**.
 8. In the stand-in, replace the `"screen confirm")` line's JSON with
-   `{"interface":2,"line":null}`. Approve, then Register: under the card and
+   `{"interface":3,"line":null}`. Approve, then Register: under the card and
    in the foot, "This can no longer be applied. Nothing was run.", and the
    log holds only the `screen confirm` line. Put the line back.
 9. Set `LANG_=ja` in the stand-in and press **Refresh**. The card reads

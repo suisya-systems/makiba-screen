@@ -230,7 +230,7 @@ for (const lang of ["en", "ja"]) {
     test(`${at}: another number, or another line, runs nothing`, async () => {
       for (const [typed, line] of [["70", null], [RANGE, "makiba range resume 70"], [RANGE, "makiba range resume 68 --yes"]]) {
         const s = await open(model(lang), width);
-        if (line !== null) host.setConfirm(() => ({ code: 0, stdout: JSON.stringify({ interface: 2, line }), stderr: "" }));
+        if (line !== null) host.setConfirm(() => ({ code: 0, stdout: JSON.stringify({ interface: 3, line }), stderr: "" }));
         send(s, typed);
         await s.settle();
         assert.equal(verbs().length, 1, `${typed} ${line}: the check only`);
@@ -323,7 +323,7 @@ for (const lang of ["en", "ja"]) {
       send(s);
       await turn();
       for (const other of OTHERS) assert.ok(!ids(s).some((x) => other.test(x)), `${other} during the check`);
-      check({ code: 0, stdout: JSON.stringify({ interface: 2, line: `makiba range resume ${RANGE}` }), stderr: "" });
+      check({ code: 0, stdout: JSON.stringify({ interface: 3, line: `makiba range resume ${RANGE}` }), stderr: "" });
       await turn();
       assert.ok(reading(s).includes(W.running));
       for (const other of OTHERS) assert.ok(!ids(s).some((x) => other.test(x)), `${other} during the run`);
@@ -372,7 +372,7 @@ for (const lang of ["en", "ja"]) {
       send(s);
       await turn();
       s.settings();
-      check({ code: 0, stdout: JSON.stringify({ interface: 2, line: `makiba range resume ${RANGE}` }), stderr: "" });
+      check({ code: 0, stdout: JSON.stringify({ interface: 3, line: `makiba range resume ${RANGE}` }), stderr: "" });
       await s.settle();
       assert.equal(verbs().length, 1);
 

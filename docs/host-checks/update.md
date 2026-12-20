@@ -30,8 +30,8 @@ dir=$(dirname "$0")
 case "$1 $2" in
   "screen model") cat "$dir/model.json" ;;
   "screen confirm")
-    if [ "$6" = 0.4.0 ]; then echo '{"interface":2,"line":"makiba upgrade --version 0.4.0"}'
-    else echo '{"interface":2,"line":null}'; fi ;;
+    if [ "$6" = 0.4.0 ]; then echo '{"interface":3,"line":"makiba upgrade --version 0.4.0"}'
+    else echo '{"interface":3,"line":null}'; fi ;;
   "upgrade --version")
     echo "$*" >> "$dir/runs"
     sleep 20

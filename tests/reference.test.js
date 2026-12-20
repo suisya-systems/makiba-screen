@@ -74,13 +74,13 @@ test("scrub knows every string key of the recorded fixtures", async () => {
 
 test("scrub stops on a string under a key it does not know", async () => {
   const { scrub } = await scrubModule();
-  assert.throws(() => scrub({ interface: 2, model: { surprise: "text" } }), /model\.surprise/);
+  assert.throws(() => scrub({ interface: 3, model: { surprise: "text" } }), /model\.surprise/);
 });
 
 test("scrub replaces names inside the model's words and keeps the words", async () => {
   const { scrub } = await scrubModule();
   const raw = {
-    interface: 2,
+    interface: 3,
     model: {
       projects: [{ slug: "harbor", repo: "acme/harbor", shared_with: [], heading_words: "acme/harbor, shared with harbor" }],
       failures: { words: { more_stuck: "2 more stuck in harbor", ja: "harborで他に2件" } },

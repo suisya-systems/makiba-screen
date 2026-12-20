@@ -25,7 +25,7 @@ const { default: MakibaScreen } = await import("../makiba-screen/main.js");
 const FIXTURE = readFileSync(new URL("./fixtures/model-interface-2-answers-ranges.json", import.meta.url), "utf8");
 const THEME = { foreground: "#000", muted: "#666", blocked: "#a00", border: "#ccc", background: "#fff", hover: "#eee" };
 const PROGRAM = "/abs/stand-in-makiba";
-const RUN_LINE = `interface 2 or 3 · ran: ${PROGRAM} screen model`;
+const RUN_LINE = `interface 3 · ran: ${PROGRAM} screen model`;
 const WIDTHS = [440, 1100, 1440];
 
 const flush = () => new Promise((r) => setImmediate(r));
@@ -64,7 +64,7 @@ for (const width of WIDTHS) {
 
   for (const [name, stdout, why] of [
     ["an answer that cannot be read", "not json", "the answer is not JSON"],
-    ["another interface", JSON.stringify({ interface: 1, model: {} }), "interface 1, this screen reads 2 or 3"],
+    ["another interface", JSON.stringify({ interface: 1, model: {} }), "interface 1, this screen reads 3"],
   ]) {
     test(`width ${width}: ${name} says what was run and which interface was expected`, async () => {
       const lines = await drawn(width, stdout);

@@ -209,7 +209,7 @@ for (const lang of ["en", "ja"])
   }
 
 test("a recording's warning_lines are replaced as its warnings are", () => {
-  const raw = { interface: 2, model: { merges: [{ warnings: ["Zq secret path"], warning_lines: ["Zq 秘密のパス"] }] } };
+  const raw = { interface: 3, model: { merges: [{ warnings: ["Zq secret path"], warning_lines: ["Zq 秘密のパス"] }] } };
   const got = scrub(raw).model.merges[0];
   assert.match(got.warning_lines[0], /^Text [0-9]+$/);
   assert.match(got.warnings[0], /^Text [0-9]+$/);

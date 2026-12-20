@@ -51,7 +51,7 @@ screen runs.
    herdr-app, for example a WSL tab of Windows Terminal), type
    `makiba down`, then press Refresh on the screen. While makiba is down
    the screen shows its usual read error (the message and
-   "interface 2 or 3 · ran: ..."), and no band. Type `makiba up`, press
+   "interface 3 · ran: ..."), and no band. Type `makiba up`, press
    Refresh again: the screen reads the model, and after a restart onto the
    installed binary the binary_replaced row and the line under it are gone.
 4. With `stand-in-restart`, press Refresh, then click **Restart**. The

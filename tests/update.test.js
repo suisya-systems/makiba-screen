@@ -132,7 +132,7 @@ async function open(d, width, after = null, stored = {}) {
 const count = (texts, s) => texts.filter((x) => x === s).length;
 const verbs = () => host.calls.filter((c) => !(c.args[0] === "screen" && c.args[1] === "model")).map((c) => [c.program, ...c.args]);
 const send = (s, typed = "0.4.0") => (s.click(OPEN), s.type(typed), s.click("update-send"));
-const answerLine = (line) => ({ code: 0, stdout: JSON.stringify({ interface: 2, line }), stderr: "" });
+const answerLine = (line) => ({ code: 0, stdout: JSON.stringify({ interface: 3, line }), stderr: "" });
 // What the person reads, however it is split into pieces.
 const reading = (s) => s.texts().join(" ");
 const turn = () => new Promise((r) => setImmediate(r));

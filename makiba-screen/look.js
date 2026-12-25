@@ -145,6 +145,18 @@ export function fieldPaint(t, focused = false) {
   return { px: 9 - border, py: 6 - border, border, borderColor: focused ? t.foreground : t.muted, bg: t.hover };
 }
 
+/**
+ * The look of one of the two buttons that move the cost window's period
+ * (Issue #274): both always stand in the same place, so the padding gives up
+ * what the keys' border takes, and the one that cannot go further keeps the
+ * size and is faint: grey words in a pale frame.
+ */
+export function pagerPaint(t, live, cursor = false) {
+  const plain = buttonPaint(t, null, false, live && cursor);
+  const box = { ...plain, px: 9 - plain.border, py: 5 - plain.border };
+  return live ? box : { ...box, borderColor: t.hover, text: t.muted, hover: null };
+}
+
 // The screen's ground (Issue #65, the owner's review of the
 // first screenshots): one clear step darker than the cards (theme
 // `background`) in both themes. herdr-app's `canvas` in paper is nearly

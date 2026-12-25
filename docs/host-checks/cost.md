@@ -12,6 +12,9 @@ answer that has a `usage` part: never keep a real answer in the repository.
 2. Press **Cost**. A window opens over the screen, the screen behind it not
    dimmed. It shows the last 14 days (7 when it is narrow), one bar a day with
    the day's total on top, and says that the amounts are at API prices.
+   Press **‹ Previous** and **Next ›** through to both ends: both buttons
+   always stand in the same place, and the one with no further days is faint
+   and does nothing when pressed.
 3. Drag the window by its title: it moves. Press a day, **By task** and the
    scroll bar, and drag over the bars: each acts and the window stays where
    it is.

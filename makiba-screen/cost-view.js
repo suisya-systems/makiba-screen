@@ -7,8 +7,8 @@
 // This module imports nothing of herdr-app: main.js passes its parts in `ui`.
 import { SCREEN_KEY_CONTEXT, TAB_NEXT, TAB_PREV, screenKey, tabKey } from "./conversation.js";
 import { COST_START, COST_WIDE_FROM, DAYS_NARROW, DAYS_WIDE, TASKS_STEP, barPieces, costReduce, costWords, dayPage, dayTable, legendOf, readCostTasks, readDays } from "./cost.js";
-import { costColor, groundColor } from "./look.js";
-import { SPACE, card, emptyBox } from "./parts.js";
+import { costColor, groundColor, pagerPaint } from "./look.js";
+import { SPACE, card, emptyBox, pressable } from "./parts.js";
 import { createWaker, screenOf } from "./settings.js";
 import { staleWords } from "./stale.js";
 
@@ -103,6 +103,19 @@ export class CostWindow {
     }
     const cursor = this.view.focus.is_focused() && i === this.cursor;
     return this.view.button(id, label, (cx) => this.press(id, cx), selected, cursor, true);
+  }
+
+  // One of the two buttons that move the period. With no further days it is
+  // drawn faint in its place: no id, no press, and the keys pass it by.
+  pager(id, label, live) {
+    if (!live) {
+      const paint = pagerPaint(this.t, false);
+      return pressable(this.ui.div(), paint).min_w(0).px(paint.px).py(paint.py).text_color(paint.text).child(label);
+    }
+    const i = this.controls.length;
+    const el = this.control(id, label);
+    const paint = pagerPaint(this.t, true, this.view.focus.is_focused() && i === this.cursor);
+    return el.px(paint.px).py(paint.py);
   }
 
   // An amount: red where it cannot be read, grey for none, else the ink.
@@ -258,6 +271,9 @@ export class CostWindow {
     if (read.days.length === 0) return marks.length > 0 ? marks : [card(v_flex(), t).child(w.noCalls)];
     const page = dayPage(read.days, this.at.back, this.wide ? DAYS_WIDE : DAYS_NARROW);
     this.at = { ...this.at, back: page.back };
+    // A press that reached an end leaves the keys' border on the other button.
+    if (this.aim === "cost-older" && !page.older) this.aim = "cost-newer";
+    else if (this.aim === "cost-newer" && !page.newer) this.aim = "cost-older";
     const top = Math.max(0, ...page.days.map((d) => d.total.drawn ?? 0));
     const open = page.days.find((d) => d.key === this.at.day) ?? null;
     // Said only of calls makiba left out; a total that cannot be read has its mark above.
@@ -275,8 +291,8 @@ export class CostWindow {
             .child(
               h_flex()
                 .gap(SPACE.label)
-                .children(page.older ? [this.control("cost-older", `‹ ${w.older}`)] : [])
-                .children(page.newer ? [this.control("cost-newer", `${w.newer} ›`)] : []),
+                .child(this.pager("cost-older", `‹ ${w.older}`, page.older))
+                .child(this.pager("cost-newer", `${w.newer} ›`, page.newer)),
             ),
         )
         .child(h_flex().flex_wrap().gap_x(SPACE.cards).gap_y(SPACE.rows).children(legendOf(read.days, w).map((x) => this.named(x.color, x.words))))

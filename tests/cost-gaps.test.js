@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 register("./cost-stand-in/loader.mjs", import.meta.url);
 const host = await import("./cost-stand-in/host.mjs");
 const { default: MakibaScreen } = await import("../makiba-screen/main.js");
-const { COST_WORDS, dayTable, legendOf, readDays } = await import("../makiba-screen/cost.js");
+const { COST_WORDS, dayTable, legendOf, readCostTasks, readDays } = await import("../makiba-screen/cost.js");
 
 const BASE = JSON.parse(readFileSync(new URL("../docs/screenshot/model.json", import.meta.url), "utf8"));
 const GROUPS = ["worker", "reviews", "secretary", "curator", "makibad", "other"];
@@ -63,6 +63,7 @@ test("a task that did not start has no amount so far, in rows and without them",
       m.one_off = [
         one("one-failed", { status: "failed", state: "launch_failed" }),
         one("one-old-failed", { status: "failed" }),
+        one("one-new-failed", { status: "failed", state: "constructor" }),
         one("one-running", { status: "running", state: "other" }),
         one("one-asks", { status: "running", state: "needs_you" }),
       ].map((e) => (rows ? { ...e, row: row(e.title) } : e));
@@ -70,7 +71,7 @@ test("a task that did not start has no amount so far, in rows and without them",
         if (e.task_id === "t42") e.did_not_start = true;
         if (!rows) delete e.row;
       }
-      const amounts = { "one-failed": 1.11, "one-old-failed": 2.22, "one-running": 3.33, "one-asks": 4.44, t41: 5.55, t42: 6.66 };
+      const amounts = { "one-failed": 1.11, "one-old-failed": 2.22, "one-new-failed": 7.77,"one-running": 3.33, "one-asks": 4.44, t41: 5.55, t42: 6.66 };
       m.usage = { period: null, days: [], tasks: Object.entries(amounts).map(([task_id, n]) => ({ task_id, ...sum(n) })) };
     });
     const said = screen.words().filter((x) => x.startsWith("So far")).map((x) => x.split(" ")[2]);
@@ -118,6 +119,33 @@ test("a day whose total cannot be read has no filled piece: the scale does not h
   assert.equal(pieces(win, "2031-03-02").length, 0);
   assert.equal(pieces(win, "2031-03-01").length, 6);
   assert.ok(win.words().includes("not readable: usage.days[1].cost"));
+});
+
+test("a day with a known total and a part missing or unreadable has the empty box on its bar", async (t) => {
+  const box = (win, name) => host.under(win.draw().find((n) => n.id === `cost-day:${name}`)).filter((n) => typeof n !== "string" && n.style.w === 28 && n.style.border === 1).length;
+  const edits = [
+    [(d) => d.parts.pop(), 5],
+    [(d) => (d.parts[0].cost = "10"), 5],
+    [(d) => (d.parts = []), 0],
+    [(d) => delete d.parts, 0],
+  ];
+  for (const [edit, left] of edits) {
+    const bad = SECOND();
+    edit(bad);
+    const win = await windowOf(t, [FIRST(), bad]);
+    assert.equal(box(win, "2031-03-02"), 1, String(edit));
+    assert.equal(pieces(win, "2031-03-02").length, left, String(edit));
+    assert.equal(box(win, "2031-03-01"), 0);
+  }
+});
+
+test("a round shows its amounts only once makiba says that it has ended", () => {
+  const w = COST_WORDS.en;
+  const round = (more) => ({ mode: "diff", round: 1, verdict: "passed", worker: sum(1), reviews: sum(2), ...more });
+  const read = readCostTasks({ tasks: [{ task_id: "t", ...sum(3), roles: null, rounds: [round({ running: false }), round({ running: true }), round({ running: "no" }), round({})] }] }, {}, w);
+  const [task] = read.tasks;
+  assert.deepEqual(task.rounds.map((r) => [r.state, r.before?.text ?? null, r.review?.text ?? null]), [["review done", "1.00", "2.00"], ["still running", null, null], ["not known", null, null], ["not known", null, null]]);
+  assert.deepEqual(task.marks, ["not readable: usage.tasks[0].rounds[2].running", "not in the model: usage.tasks[0].rounds[3].running"]);
 });
 
 test("an empty list of days says none, not nothing", async (t) => {

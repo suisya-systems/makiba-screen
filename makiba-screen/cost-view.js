@@ -148,7 +148,7 @@ export class CostWindow {
       .gap(SPACE.lines)
       .child(small(s.none ? this.w.noCalls : s.amount ?? this.w.unknown, s.none ? t.muted : t.foreground))
       .children(s.partial && s.drawn !== null ? [small(this.w.plus, t.muted)] : [])
-      .children(s.partial ? [emptyBox(div(), t).w(BAR_WIDE).h(14)] : [])
+      .children(s.partial || day.gap ? [emptyBox(div(), t).w(BAR_WIDE).h(14)] : [])
       .children(groups.map((g) => v_flex().children(g.pieces.map((p) => div().w(BAR_WIDE).h(p.h).bg(costColor(g.color, t))))));
     return this.control(`cost-day:${day.key}`, v_flex().w_full().items_center().gap(SPACE.rows).child(bar).child(div().w_full().h(1).bg(t.muted)).child(small(day.short, t.muted)), this.at.day === day.key)
       .flex_1()
@@ -293,7 +293,7 @@ export class CostWindow {
       );
     return [
       ...(task.rounds.length === 0 ? [this.view.line(w.noRounds, t.muted)] : []),
-      ...task.rounds.map((r) => line(r.name, r.running ? `● ${r.state}` : r.state, r.running ? [] : [[w.before, r.before], [w.review, r.review]])),
+      ...task.rounds.map((r) => line(r.name, r.running ? `● ${r.state}` : r.state, r.before === null ? [] : [[w.before, r.before], [w.review, r.review]])),
       ...(task.since === null ? [] : [line(w.after, null, [[w.worker, task.since]])]),
     ];
   }

@@ -7,6 +7,7 @@
 // worked out here. A sum that leaves calls out is marked, never written as
 // complete, and one that is not known is said to be so, never zero.
 import { modelLanguage } from "./hand-merges.js";
+import { STATE_TONES } from "./oneoff.js";
 
 /** The model part this module draws. */
 export const COST_PARTS = Object.freeze(["usage"]);
@@ -195,6 +196,7 @@ export function readDays(usage, w) {
     const total = readSum(d, at, w, d.calls);
     if (total.mark !== null) marks.push(total.mark);
     const parts = [];
+    const before = marks.length;
     if (!Array.isArray(d.parts)) marks.push(`not in the model: ${at}.parts`);
     else {
       // Each part by its group in the bar's order; one of a group the screen
@@ -210,7 +212,8 @@ export function readDays(usage, w) {
       parts.push(...read.filter(Boolean).sort((a, b) => a.order - b.order));
       for (const g of GROUP_ORDER) if (!d.parts.some((p) => p?.group === g)) marks.push(`not in the model: ${at}.parts ${g}`);
     }
-    days.push({ key: d.day ?? "undated", day: d.day, label: d.day === null ? w.undated : d.day, short: d.day === null ? w.undated : `${Number(d.day.slice(5, 7))}/${Number(d.day.slice(8))}`, total, parts, basis: basisOf(d, w) });
+    // gap: a part is missing or cannot be read, so the bar's pieces are not all of the day.
+    days.push({ gap: marks.length > before && !total.none, key: d.day ?? "undated", day: d.day, label: d.day === null ? w.undated : d.day, short: d.day === null ? w.undated : `${Number(d.day.slice(5, 7))}/${Number(d.day.slice(8))}`, total, parts, basis: basisOf(d, w) });
   });
   return { days, marks };
 }
@@ -244,8 +247,8 @@ function taskEntries(model) {
 }
 
 // A task that did not start: a range's says so, a one-off one by its state,
-// or by its status where an older makiba sends no state (as oneoff.js reads it).
-const notStarted = (e) => e.did_not_start === true || e.state === "launch_failed" || (!isText(e.state) && e.status === "failed");
+// or by its status where its state is none oneoff.js knows (as its row is read).
+const notStarted = (e) => e.did_not_start === true || (isText(e.state) && has(STATE_TONES, e.state) ? e.state === "launch_failed" : e.status === "failed");
 
 function readRound(r, at, w, marks) {
   if (!isPlainObject(r)) {
@@ -254,15 +257,17 @@ function readRound(r, at, w, marks) {
   }
   const mode = r.mode === "design" ? w.design : r.mode === "diff" ? w.diff : isText(r.mode) ? r.mode : w.review;
   const running = r.running === true;
+  const ended = r.running === false;
+  if (!running && !ended) marks.push(`${r.running === undefined ? "not in the model" : "not readable"}: ${at}.running`);
   // A key of the table is looked up only for text: anything else has no result to name.
-  const state = running ? w.running : !isText(r.verdict) ? w.noVerdict : has(w.verdicts, r.verdict) ? w.verdicts[r.verdict] : r.verdict;
+  const state = running ? w.running : !ended ? w.unknown : !isText(r.verdict) ? w.noVerdict : has(w.verdicts, r.verdict) ? w.verdicts[r.verdict] : r.verdict;
   const sum = (k) => {
     const s = readSum(r[k], `${at}.${k}`, w);
     if (s.mark !== null) marks.push(s.mark);
     return s;
   };
-  // A round still running shows no amount (Issue #274).
-  return { name: w.round(mode, isCount(r.round) ? r.round : null), state, running, before: running ? null : sum("worker"), review: running ? null : sum("reviews") };
+  // Only a round that has ended shows its amounts (Issue #274).
+  return { name: w.round(mode, isCount(r.round) ? r.round : null), state, running, before: ended ? sum("worker") : null, review: ended ? sum("reviews") : null };
 }
 
 /** The tasks as the window draws them, the latest first (`newest_at`), one with no time last; null: not given. */

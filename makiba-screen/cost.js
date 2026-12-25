@@ -49,6 +49,7 @@ export const COST_WORDS = Object.freeze({
     leftOut: (n) => `${n} ${n === 1 ? "call is" : "calls are"} not in the amount`,
     leftModels: (names) => `no price known for: ${names.join(", ")}`,
     markMeans: "An empty box and “+ not known”: calls are left out, so the amount is not complete.",
+    gapMeans: "An empty box without “not known”: the day's amount is complete, but a part of it cannot be read.",
     older: "Older days",
     newer: "Newer days",
     span: (from, to) => `${from} to ${to}`,
@@ -94,6 +95,7 @@ export const COST_WORDS = Object.freeze({
     leftOut: (n) => `${n} 回の呼び出しは金額に入っていません`,
     leftModels: (names) => `価格の分からないモデル: ${names.join("、")}`,
     markMeans: "枠だけの箱と「＋不明分」: 金額に入っていない呼び出しがあり、合計は完全ではありません。",
+    gapMeans: "枠だけの箱で「不明」の字がない日: 合計は完全ですが、内訳の一部を読めません。",
     older: "前の日へ",
     newer: "後の日へ",
     span: (from, to) => `${from} 〜 ${to}`,
@@ -204,7 +206,8 @@ export function readDays(usage, w) {
       const read = d.parts.map((p, k) => {
         const pat = `${at}.parts[${k}]`;
         if (!isPlainObject(p) || !isText(p.group) || d.parts.findIndex((q) => q?.group === p.group) !== k) return void marks.push(`not readable: ${pat}`);
-        const s = readSum(p, pat, w, isCount(p.calls) ? p.calls : null);
+        // Without its count, no call and not known cannot be told apart.
+        const s = isCount(p.calls) ? readSum(p, pat, w, p.calls) : { ...readSum(undefined, `${pat}.calls`, w), mark: `${p.calls === undefined ? "not in the model" : "not readable"}: ${pat}.calls` };
         if (s.mark !== null) marks.push(s.mark);
         const n = GROUP_ORDER.indexOf(p.group);
         return { ...s, group: p.group, color: n < 0 ? "rest" : BAR_GROUPS[p.group], order: n < 0 ? GROUP_ORDER.length : n, label: isText(p.words?.label) ? p.words.label : p.group };
@@ -213,7 +216,11 @@ export function readDays(usage, w) {
       for (const g of GROUP_ORDER) if (!d.parts.some((p) => p?.group === g)) marks.push(`not in the model: ${at}.parts ${g}`);
     }
     // gap: a part is missing or cannot be read, so the bar's pieces are not all of the day.
-    days.push({ gap: marks.length > before && !total.none, key: d.day ?? "undated", day: d.day, label: d.day === null ? w.undated : d.day, short: d.day === null ? w.undated : `${Number(d.day.slice(5, 7))}/${Number(d.day.slice(8))}`, total, parts, basis: basisOf(d, w) });
+    const gap = marks.length > before && !total.none;
+    // A day listed twice is marked, and each keeps a key of its own for a press.
+    const twice = days.some((x) => x.day === d.day);
+    if (twice) marks.push(`listed twice: ${at}.day`);
+    days.push({ gap, key: `${d.day ?? "undated"}${twice ? `:${i}` : ""}`, day: d.day, label: d.day === null ? w.undated : d.day, short: d.day === null ? w.undated : `${Number(d.day.slice(5, 7))}/${Number(d.day.slice(8))}`, total, parts, basis: basisOf(d, w) });
   });
   return { days, marks };
 }
@@ -296,7 +303,9 @@ export function readCostTasks(usage, model, w) {
     const since = e.since_last_round == null ? null : readSum(e.since_last_round, `${at}.since_last_round`, w);
     if (since !== null && since.mark !== null) own.push(since.mark);
     const name = names.get(e.task_id) ?? null;
-    tasks.push({ id: e.task_id, title: name?.title ?? e.task_id, detail: name === null ? null : [name.ref, e.task_id].filter(Boolean).join(" · "), total, roles, rounds, since, newest: isText(e.newest_at) ? e.newest_at : "", marks: own });
+    const twice = tasks.some((x) => x.id === e.task_id);
+    if (twice) own.push(`listed twice: ${at}.task_id`);
+    tasks.push({ key: `${e.task_id}${twice ? `:${i}` : ""}`, id: e.task_id, title: name?.title ?? e.task_id, detail: name === null ? null : [name.ref, e.task_id].filter(Boolean).join(" · "), total, roles, rounds, since, newest: isText(e.newest_at) ? e.newest_at : "", marks: own });
   });
   tasks.sort((a, b) => (a.newest === b.newest ? 0 : a.newest < b.newest ? 1 : -1));
   return { tasks, marks };
@@ -355,9 +364,22 @@ export function dayTable(days, w) {
 /**
  * The bar's pieces of a day, from the bottom up, for a height of `high` px at
  * the page's largest day `top`; none for a day whose total is not known, as
- * the scale does not hold it.
+ * the scale does not hold it. The whole stack is as high as the scale says (1
+ * px at least), so a cheaper day never stands taller; its pixels go to the
+ * parts by their share, and a part too small for one has no piece.
  */
 export function barPieces(day, top, high) {
   if (!(top > 0) || day.total.drawn === null) return [];
-  return day.parts.filter((p) => p.drawn !== null && p.drawn > 0).map((p) => ({ color: p.color, group: p.group, h: Math.max(1, Math.round((p.drawn / top) * high)) }));
+  const list = day.parts
+    .filter((p) => p.drawn !== null && p.drawn > 0)
+    .map((p) => {
+      const exact = (p.drawn / top) * high;
+      return { color: p.color, group: p.group, h: Math.floor(exact), over: exact - Math.floor(exact) };
+    });
+  if (list.length === 0) return [];
+  const whole = Math.max(1, Math.round(list.reduce((n, p) => n + p.h + p.over, 0)));
+  const left = whole - list.reduce((n, p) => n + p.h, 0);
+  // The pixels the rounding down left over, to the parts that lost the most.
+  for (const p of [...list].sort((a, b) => b.over - a.over).slice(0, left)) p.h += 1;
+  return list.filter((p) => p.h > 0).map(({ color, group, h }) => ({ color, group, h }));
 }

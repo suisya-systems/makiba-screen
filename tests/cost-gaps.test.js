@@ -136,7 +136,52 @@ test("a day with a known total and a part missing or unreadable has the empty bo
     assert.equal(box(win, "2031-03-02"), 1, String(edit));
     assert.equal(pieces(win, "2031-03-02").length, left, String(edit));
     assert.equal(box(win, "2031-03-01"), 0);
+    // The box is explained, and not as calls left out: the total is complete.
+    assert.ok(win.words().includes(COST_WORDS.en.gapMeans));
+    assert.ok(!win.words().includes(COST_WORDS.en.markMeans));
   }
+});
+
+test("a part without a readable count of calls is not known, not none", async (t) => {
+  for (const [calls, mark] of [[undefined, "not in the model"], ["0", "not readable"]]) {
+    const d = SECOND();
+    Object.assign(d.parts[1], sum(null), { calls, cost_priced: null });
+    if (calls === undefined) delete d.parts[1].calls;
+    const read = readDays({ days: [d] }, COST_WORDS.en);
+    assert.deepEqual(read.marks, [`${mark}: usage.days[0].parts[1].calls`]);
+    assert.equal(read.days[0].parts.find((p) => p.group === "reviews").text, "not known");
+    assert.equal(read.days[0].gap, true);
+  }
+});
+
+test("a cheaper day never stands taller than a dearer one, however many parts it has", async (t) => {
+  const height = (win, name) => pieces(win, name).reduce((n, p) => n + p.style.h, 0);
+  const only = (name, n) => day(name, n, [n, 0, 0, 0, 0, 0]);
+  const spread = (name, n) => day(name, n, [n / 6, n / 6, n / 6, n / 6, n / 6, n / 6]);
+  const win = await windowOf(t, [only("2031-03-01", 1000), spread("2031-03-02", 6), only("2031-03-03", 12), spread("2031-03-04", 40), only("2031-03-05", 45), spread("2031-03-06", 0.3)]);
+  const at = (n) => height(win, `2031-03-0${n}`);
+  assert.deepEqual([at(1), at(2), at(3), at(4), at(5), at(6)], [180, 1, 2, 7, 8, 1]);
+  // Nothing between the colours adds to that height: the boxes over the pieces set no gap.
+  const column = host.under(win.draw().find((n) => n.id === "cost-day:2031-03-04")).filter((n) => typeof n !== "string");
+  const stacks = column.filter((n) => n.kids.length > 0 && host.wordsOf(n).length === 0 && host.under(n).some((x) => x.style?.w === 28));
+  assert.ok(stacks.length > 0);
+  assert.deepEqual(stacks.filter((n) => n.style.gap !== undefined), []);
+});
+
+test("a day or a task listed twice is marked, and a press opens the one pressed", async (t) => {
+  const again = day("2031-03-02", 63, [13, 12, 11, 10, 9, 8]);
+  const win = await windowOf(t, [SECOND(), again, day(null, 1, [1, 0, 0, 0, 0, 0]), day(null, 2, [2, 0, 0, 0, 0, 0])]);
+  for (const i of [1, 3]) assert.ok(win.words().includes(`listed twice: usage.days[${i}].day`));
+  const ids = win.draw().map((n) => n.id).filter((id) => typeof id === "string" && id.startsWith("cost-day:"));
+  assert.equal(new Set(ids).size, 4);
+  win.press(ids[1]);
+  assert.ok(win.words().includes("13.00"));
+  assert.ok(!win.words().includes("60.00"), "not the parts of the first one");
+
+  const task = (n) => ({ task_id: "t", ...sum(n), roles: null, rounds: [] });
+  const read = readCostTasks({ tasks: [task(1), task(2)] }, {}, COST_WORDS.en);
+  assert.equal(new Set(read.tasks.map((x) => x.key)).size, 2);
+  assert.deepEqual(read.tasks.map((x) => x.marks), [[], ["listed twice: usage.tasks[1].task_id"]]);
 });
 
 test("a round shows its amounts only once makiba says that it has ended", () => {

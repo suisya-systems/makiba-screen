@@ -149,7 +149,23 @@ export class CostWindow {
       .child(small(s.none ? this.w.noCalls : s.amount ?? this.w.unknown, s.none ? t.muted : t.foreground))
       .children(s.partial && s.drawn !== null ? [small(this.w.plus, t.muted)] : [])
       .children(s.partial || day.gap ? [emptyBox(div(), t).w(BAR_WIDE).h(14)] : [])
-      .children(groups.map((g) => v_flex().children(g.pieces.map((p) => div().w(BAR_WIDE).h(p.h).bg(costColor(g.color, t))))));
+      .child(
+        v_flex().children(
+          groups.map((g, i) =>
+            v_flex().children(
+              g.pieces.map((p, k) =>
+                div()
+                  .w(BAR_WIDE)
+                  .h(p.h)
+                  .bg(costColor(g.color, t))
+                  // The line between two colours is cut out of the lower one,
+                  // so that it adds no height; a low piece goes without.
+                  .when(i > 0 && k === 0 && p.h > 2 * SPACE.lines, (el) => el.child(div().w_full().h(SPACE.lines).bg(t.background ?? t.surface))),
+              ),
+            ),
+          ),
+        ),
+      );
     return this.control(`cost-day:${day.key}`, v_flex().w_full().items_center().gap(SPACE.rows).child(bar).child(div().w_full().h(1).bg(t.muted)).child(small(day.short, t.muted)), this.at.day === day.key)
       .flex_1()
       .min_w(0)
@@ -258,7 +274,8 @@ export class CostWindow {
         )
         .child(h_flex().flex_wrap().gap_x(SPACE.cards).gap_y(SPACE.rows).children(legendOf(read.days, w).map((x) => this.named(x.color, x.words))))
         .child(h_flex().w_full().items_end().gap(SPACE.lines).children(page.days.map((d) => this.column(d, top))))
-        .children(partial ? [this.view.line(w.markMeans, t.muted)] : []),
+        .children(partial ? [this.view.line(w.markMeans, t.muted)] : [])
+        .children(page.days.some((d) => d.gap && !d.total.partial) ? [this.view.line(w.gapMeans, t.muted)] : []),
       ...(open === null ? [] : [card(v_flex(), t).child(this.opened(open))]),
       card(v_flex(), t)
         .gap(SPACE.blocks)
@@ -310,7 +327,7 @@ export class CostWindow {
       ...read.marks.map((m) => this.view.line(m, t.blocked)),
       this.view.line(w.tasksShown(shown.length, read.tasks.length), t.muted),
       ...shown.map((k) => {
-        const open = this.at.task === k.id;
+        const open = this.at.task === k.key;
         const head = h_flex()
           .w_full()
           .items_start()
@@ -320,7 +337,7 @@ export class CostWindow {
           .child(div().flex_none().font_semibold().child(this.amount(k.total)));
         return card(v_flex(), t)
           .gap(SPACE.label)
-          .child(this.control(`cost-task:${k.id}`, head, open).w_full())
+          .child(this.control(`cost-task:${k.key}`, head, open).w_full())
           .children(k.detail === null ? [] : [div().text_size(12).text_color(t.muted).child(k.detail)])
           .children(k.roles === null ? [] : [this.pieces([[w.worker, k.roles.worker], [w.reviews, k.roles.reviews], ...(k.roles.other === null ? [] : [[w.other, k.roles.other]])])])
           .children(k.marks.map((m) => this.view.line(m, t.blocked)))

@@ -177,7 +177,7 @@ export function readSum(sum, at, w, calls = null) {
   const notes = left.calls > 0 ? [w.leftOut(left.calls), ...(models.length > 0 ? [w.leftModels(models)] : [])] : [];
   // With nothing left out and no cost, makiba's own words say why.
   if (sum.cost === null && notes.length === 0 && isText(sum.cost_words)) notes.push(sum.cost_words);
-  return { text, amount: n === null ? null : amountText(n, w), drawn: n, partial, none: false, notes, mark: null };
+  return { left: left.calls, text, amount: n === null ? null : amountText(n, w), drawn: n, partial, none: false, notes, mark: null };
 }
 
 // The basis words makiba gives on a sum, else the screen's own.
@@ -216,7 +216,7 @@ export function readDays(usage, w) {
       for (const g of GROUP_ORDER) if (!d.parts.some((p) => p?.group === g)) marks.push(`not in the model: ${at}.parts ${g}`);
     }
     // gap: a part is missing or cannot be read, so the bar's pieces are not all of the day.
-    const gap = marks.length > before && !total.none;
+    const gap = !total.none && (marks.length > before || (total.drawn > 0 && !parts.some((p) => p.drawn > 0)));
     // A day listed twice is marked, and each keeps a key of its own for a press.
     const twice = days.some((x) => x.day === d.day);
     if (twice) marks.push(`listed twice: ${at}.day`);
@@ -303,9 +303,11 @@ export function readCostTasks(usage, model, w) {
     const since = e.since_last_round == null ? null : readSum(e.since_last_round, `${at}.since_last_round`, w);
     if (since !== null && since.mark !== null) own.push(since.mark);
     const name = names.get(e.task_id) ?? null;
-    const twice = tasks.some((x) => x.id === e.task_id);
-    if (twice) own.push(`listed twice: ${at}.task_id`);
-    tasks.push({ key: `${e.task_id}${twice ? `:${i}` : ""}`, id: e.task_id, title: name?.title ?? e.task_id, detail: name === null ? null : [name.ref, e.task_id].filter(Boolean).join(" · "), total, roles, rounds, since, newest: isText(e.newest_at) ? e.newest_at : "", marks: own });
+    if (tasks.some((x) => x.id === e.task_id)) own.push(`listed twice: ${at}.task_id`);
+    // Each entry has a key no other one has, whatever the task ids are.
+    let key = e.task_id;
+    while (tasks.some((x) => x.key === key)) key += `:${i}`;
+    tasks.push({ key, id: e.task_id, title: name?.title ?? e.task_id, detail: name === null ? null : [name.ref, e.task_id].filter(Boolean).join(" · "), total, roles, rounds, since, newest: isText(e.newest_at) ? e.newest_at : "", marks: own });
   });
   tasks.sort((a, b) => (a.newest === b.newest ? 0 : a.newest < b.newest ? 1 : -1));
   return { tasks, marks };
@@ -362,24 +364,27 @@ export function dayTable(days, w) {
 }
 
 /**
- * The bar's pieces of a day, from the bottom up, for a height of `high` px at
- * the page's largest day `top`; none for a day whose total is not known, as
- * the scale does not hold it. The whole stack is as high as the scale says (1
- * px at least), so a cheaper day never stands taller; its pixels go to the
- * parts by their share, and a part too small for one has no piece.
+ * The bar of a day for a height of `high` px at the page's largest day `top`:
+ * its pieces from the bottom up, and `rest`, the px of the day's amount that
+ * no readable part holds (a day with a `gap`). Pieces and rest together are as
+ * high as the scale says for the day's own amount (1 px at least), so a
+ * cheaper day never stands taller; the pixels go to the parts by their share,
+ * and a part too small for one has no piece. A day whose total is not known
+ * has neither: the scale does not hold it.
  */
 export function barPieces(day, top, high) {
-  if (!(top > 0) || day.total.drawn === null) return [];
-  const list = day.parts
-    .filter((p) => p.drawn !== null && p.drawn > 0)
-    .map((p) => {
-      const exact = (p.drawn / top) * high;
-      return { color: p.color, group: p.group, h: Math.floor(exact), over: exact - Math.floor(exact) };
-    });
-  if (list.length === 0) return [];
-  const whole = Math.max(1, Math.round(list.reduce((n, p) => n + p.h + p.over, 0)));
-  const left = whole - list.reduce((n, p) => n + p.h, 0);
+  const total = day.total.drawn;
+  if (!(top > 0) || !(total > 0)) return { pieces: [], rest: 0 };
+  const whole = Math.max(1, Math.round((total / top) * high));
+  const parts = day.parts.filter((p) => p.drawn > 0);
+  const held = parts.reduce((n, p) => n + p.drawn, 0);
+  const filled = !day.gap ? whole : Math.round(whole * Math.min(1, held / total));
+  const list = parts.map((p) => {
+    const exact = (p.drawn / held) * filled;
+    return { color: p.color, group: p.group, h: Math.floor(exact), over: exact - Math.floor(exact) };
+  });
   // The pixels the rounding down left over, to the parts that lost the most.
+  const left = filled - list.reduce((n, p) => n + p.h, 0);
   for (const p of [...list].sort((a, b) => b.over - a.over).slice(0, left)) p.h += 1;
-  return list.filter((p) => p.h > 0).map(({ color, group, h }) => ({ color, group, h }));
+  return { pieces: list.filter((p) => p.h > 0).map(({ color, group, h }) => ({ color, group, h })), rest: whole - filled };
 }

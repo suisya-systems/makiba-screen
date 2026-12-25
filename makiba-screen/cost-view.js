@@ -15,6 +15,9 @@ import { staleWords } from "./stale.js";
 /** The height of the largest day's bar, in px. */
 const BAR_HIGH = 180;
 const BAR_WIDE = 28;
+/** The empty box's height where nothing says how much is missing, and the least that is seen as a box. */
+const BOX_HIGH = 14;
+const BOX_LOW = 4;
 
 export class CostWindow {
   constructor(view, props, ui, cx) {
@@ -133,7 +136,11 @@ export class CostWindow {
     const small = (words, color) => div().text_size(11).text_color(color).child(words);
     // From the top down: the box of what is not known, the rest, reviews,
     // the secretary, the workers. The three pieces of the rest touch.
-    const pieces = barPieces(day, top, BAR_HIGH).reverse();
+    const got = barPieces(day, top, BAR_HIGH);
+    const pieces = got.pieces.reverse();
+    // The empty box: of one height for what has no number; for the part of a
+    // known amount that cannot be read, as high as that part.
+    const box = s.partial ? Math.max(BOX_HIGH, got.rest) : day.gap ? Math.max(BOX_LOW, got.rest) : 0;
     const groups = [];
     for (const p of pieces) {
       const last = groups[groups.length - 1];
@@ -148,9 +155,8 @@ export class CostWindow {
       .gap(SPACE.lines)
       .child(small(s.none ? this.w.noCalls : s.amount ?? this.w.unknown, s.none ? t.muted : t.foreground))
       .children(s.partial && s.drawn !== null ? [small(this.w.plus, t.muted)] : [])
-      .children(s.partial || day.gap ? [emptyBox(div(), t).w(BAR_WIDE).h(14)] : [])
       .child(
-        v_flex().children(
+        v_flex().children(box > 0 ? [emptyBox(div(), t).w(BAR_WIDE).h(box)] : []).children(
           groups.map((g, i) =>
             v_flex().children(
               g.pieces.map((p, k) =>
@@ -254,7 +260,8 @@ export class CostWindow {
     this.at = { ...this.at, back: page.back };
     const top = Math.max(0, ...page.days.map((d) => d.total.drawn ?? 0));
     const open = page.days.find((d) => d.key === this.at.day) ?? null;
-    const partial = page.days.some((d) => d.total.partial);
+    // Said only of calls makiba left out; a total that cannot be read has its mark above.
+    const partial = page.days.some((d) => d.total.left > 0);
     return [
       ...marks,
       card(v_flex(), t)

@@ -168,6 +168,28 @@ test("a cheaper day never stands taller than a dearer one, however many parts it
   assert.deepEqual(stacks.filter((n) => n.style.gap !== undefined), []);
 });
 
+test("a day with a part missing keeps the height of its whole amount: the box holds what is missing", async (t) => {
+  const bad = SECOND(); // 210, of which 60 is the part taken out
+  bad.parts.pop();
+  const win = await windowOf(t, [day("2031-03-01", 180, [30, 30, 30, 30, 30, 30]), bad]);
+  const stack = (name) => host.under(win.draw().find((n) => n.id === `cost-day:${name}`)).filter((n) => typeof n !== "string" && n.style.w === 28);
+  const height = (name) => stack(name).reduce((n, p) => n + p.style.h, 0);
+  assert.equal(height("2031-03-02"), 180);
+  assert.equal(height("2031-03-01"), Math.round((180 / 210) * 180));
+  assert.equal(stack("2031-03-02").find((n) => n.style.border === 1).style.h, Math.round((60 / 210) * 180), "to the same scale");
+});
+
+test("only calls that makiba left out are said to be left out", async (t) => {
+  const bad = SECOND();
+  bad.cost = "210";
+  const unreadable = (await windowOf(t, [FIRST(), bad])).words();
+  assert.ok(!unreadable.includes(COST_WORDS.en.markMeans));
+  assert.ok(unreadable.includes("not readable: usage.days[1].cost"));
+  const out = SECOND();
+  Object.assign(out, { cost: null, left_out: { ...out.left_out, calls: 2 } });
+  assert.ok((await windowOf(t, [FIRST(), out])).words().includes(COST_WORDS.en.markMeans));
+});
+
 test("a day or a task listed twice is marked, and a press opens the one pressed", async (t) => {
   const again = day("2031-03-02", 63, [13, 12, 11, 10, 9, 8]);
   const win = await windowOf(t, [SECOND(), again, day(null, 1, [1, 0, 0, 0, 0, 0]), day(null, 2, [2, 0, 0, 0, 0, 0])]);
@@ -178,10 +200,13 @@ test("a day or a task listed twice is marked, and a press opens the one pressed"
   assert.ok(win.words().includes("13.00"));
   assert.ok(!win.words().includes("60.00"), "not the parts of the first one");
 
-  const task = (n) => ({ task_id: "t", ...sum(n), roles: null, rounds: [] });
-  const read = readCostTasks({ tasks: [task(1), task(2)] }, {}, COST_WORDS.en);
-  assert.equal(new Set(read.tasks.map((x) => x.key)).size, 2);
-  assert.deepEqual(read.tasks.map((x) => x.marks), [[], ["listed twice: usage.tasks[1].task_id"]]);
+  // Also where another task's id looks like a key made for a second one.
+  for (const ids of [["t", "t", "t:1"], ["t:1", "t", "t"], ["t", "t:2", "t", "t:2:3", "t:2"]]) {
+    const read = readCostTasks({ tasks: ids.map((id, i) => ({ task_id: id, ...sum(i + 1), roles: null, rounds: [] })) }, {}, COST_WORDS.en);
+    assert.equal(new Set(read.tasks.map((x) => x.key)).size, ids.length, ids.join(", "));
+    assert.deepEqual(read.tasks.map((x) => x.id), ids);
+    assert.deepEqual(read.tasks.map((x) => x.marks.length), ids.map((id, i) => (ids.indexOf(id) < i ? 1 : 0)));
+  }
 });
 
 test("a round shows its amounts only once makiba says that it has ended", () => {

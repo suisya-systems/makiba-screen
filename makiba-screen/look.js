@@ -149,7 +149,8 @@ export function fieldPaint(t, focused = false) {
  * The look of one of the two buttons that move the cost window's period
  * (Issue #274): both always stand in the same place, so the padding gives up
  * what the keys' border takes, and the one that cannot go further keeps the
- * size and is faint: grey words in a pale frame.
+ * size and is faint: grey words in a pale frame. The buttons above them take
+ * the padding of the live one.
  */
 export function pagerPaint(t, live, cursor = false) {
   const plain = buttonPaint(t, null, false, live && cursor);

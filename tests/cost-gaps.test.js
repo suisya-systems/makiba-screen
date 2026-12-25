@@ -11,7 +11,10 @@ register("./cost-stand-in/loader.mjs", import.meta.url);
 const host = await import("./cost-stand-in/host.mjs");
 const { default: MakibaScreen } = await import("../makiba-screen/main.js");
 const { COST_WORDS, dayTable, legendOf, readCostTasks, readDays } = await import("../makiba-screen/cost.js");
-const { pagerPaint, screenTheme } = await import("../makiba-screen/look.js");
+const { buttonPaint, pagerPaint, screenTheme } = await import("../makiba-screen/look.js");
+const { CostWindow } = await import("../makiba-screen/cost-view.js");
+const { SPACE, pressable } = await import("../makiba-screen/parts.js");
+const { screenToken } = await import("../makiba-screen/settings.js");
 
 const BASE = JSON.parse(readFileSync(new URL("../docs/screenshot/model.json", import.meta.url), "utf8"));
 const GROUPS = ["worker", "reviews", "secretary", "curator", "makibad", "other"];
@@ -226,14 +229,15 @@ function pager(win, [older, newer]) {
   assert.ok(at >= 0, `${older} and ${newer} stand side by side`);
   const buttons = host.under(all[at]).filter((n) => typeof n !== "string");
   assert.deepEqual(buttons.map((n) => host.wordsOf(n)), [[older], [newer]]);
-  // What stands before the box in the drawing, by the words of it.
-  const before = win.words().indexOf(older);
-  return { buttons, before };
+  return { buttons };
 }
+/** The controls with the keys' border in one drawing of the window. */
+const bordered = (win) => win.draw().filter((n) => typeof n !== "string" && n.style.border === 2).map((n) => n.id);
+const keyIn = (win, name) => win.draw().find((n) => n.on?.on_key_down).on.on_key_down({ key: name }, { notify() {}, stop_propagation() {} });
 const live = (n) => typeof n.on.on_click === "function";
 const DAYS_30 = () => Array.from({ length: 30 }, (_, i) => day(`2031-04-${String(i + 1).padStart(2, "0")}`, 21, [1, 2, 3, 4, 5, 6]));
 
-test("both buttons that move the period always stand in the same place; the one with no further days is faint and has no press", async (t) => {
+test("both buttons that move the period are drawn side by side on every page; the one with no further days is faint and has no press", async (t) => {
   for (const [lang, labels] of [["en", ["‹ Previous", "Next ›"]], ["ja", ["‹ 前へ", "次へ ›"]]])
     for (const [width, presses] of [[1040, 2], [640, 4]]) {
       const screen = await screenOf((m) => {
@@ -244,25 +248,95 @@ test("both buttons that move the period always stand in the same place; the one 
       t.after(() => screen.view.close());
       screen.press("side-cost");
       const win = await copyOf({ ...host.overlays.opened[0].props, overlay: "overlay-1" }, width);
-      const seen = [];
       for (let i = 0; i <= presses; i += 1) {
         const where = `${lang}, ${width}, page ${i}`;
-        const { buttons, before } = pager(win, labels);
+        const { buttons } = pager(win, labels);
         const [older, newer] = buttons;
         assert.deepEqual([live(older), live(newer)], [i < presses, i > 0], where);
         assert.deepEqual([older.id, newer.id], [i < presses ? "cost-older" : null, i > 0 ? "cost-newer" : null], where);
         // Faint: grey words, where the one that can be pressed has the theme's ink.
         for (const n of buttons) assert.equal(n.style.text_color, live(n) ? "#1c1917" : "#8a8a8a", where);
-        seen.push(before);
         if (i < presses) win.press("cost-older");
       }
-      assert.equal(new Set(seen).size, 1, `${lang}, ${width}: the same place on every page`);
     }
 });
 
 test("with one page of days both buttons stand there faint", async (t) => {
-  const { buttons } = pager(await windowOf(t, [FIRST(), SECOND()]), ["‹ Previous", "Next ›"]);
+  const win = await windowOf(t, [FIRST(), SECOND()]);
+  const { buttons } = pager(win, ["‹ Previous", "Next ›"]);
   assert.deepEqual(buttons.map(live), [false, false]);
+  assert.deepEqual(buttons.map((n) => n.id), [null, null]);
+  assert.deepEqual(buttons.map((n) => n.style.text_color), ["#8a8a8a", "#8a8a8a"]);
+  // The keys go round every control there is, and never stand on either.
+  const reached = [];
+  for (let i = 0; i < 8; i += 1) {
+    reached.push(...bordered(win));
+    keyIn(win, "right");
+  }
+  assert.deepEqual(reached.slice(0, 6), ["cost-close", "cost-by-day", "cost-by-task", "cost-day:2031-03-01", "cost-day:2031-03-02", "cost-table"]);
+  assert.ok(reached.every((id) => id !== null && id !== "cost-older" && id !== "cost-newer"), reached.join(", "));
+});
+
+test("after a press, by mouse or by key, the first drawing has the keys' border on one control alone", async (t) => {
+  const win = await windowOf(t, DAYS_30());
+  assert.deepEqual(bordered(win), ["cost-close"]);
+  win.press("cost-older");
+  assert.deepEqual(bordered(win), ["cost-older"], "to a page between the ends");
+  win.press("cost-older");
+  assert.deepEqual(bordered(win), ["cost-newer"], "to the oldest page");
+  keyIn(win, "enter");
+  assert.deepEqual(bordered(win), ["cost-newer"], "back to the page between");
+  win.press("cost-day:2031-04-10");
+  assert.deepEqual(bordered(win), ["cost-day:2031-04-10"]);
+  win.press("cost-by-task");
+  assert.deepEqual(bordered(win), ["cost-by-task"]);
+});
+
+test("the drawn size of the period's buttons and of every button above them never changes as the keys and the pages move", async (t) => {
+  // The window on the preview's stand-in, which keeps every style call: the
+  // last one of a name counts, as in herdr-app.
+  const kit = await import("../tools/preview/host.js");
+  const screen = await screenOf((m) => (m.usage = { period: null, days: DAYS_30(), tasks: [] }));
+  t.after(() => screen.view.close());
+  const theme = screenTheme({ background: "#ffffff", foreground: "#1c1917" });
+  const view = {
+    // main.js button(), as the window calls it: its border and its own padding.
+    button(id, label, _press, selected, cursor) {
+      const paint = buttonPaint(theme, null, selected, cursor);
+      return pressable(kit.div().id(id), paint).px(paint.px).py(SPACE.rows).child(label);
+    },
+    line: (words) => kit.div().child(words),
+  };
+  const cx = { focus_handle: () => ({ is_focused: () => true, focus() {} }), spawn() {}, notify() {}, stop_propagation() {} };
+  const ui = { ...kit, theme: () => theme, scrollWithBar: (_id, area) => area, zoom: () => 1, props: () => null, closeOverlay() {} };
+  const win = new CostWindow(view, { cost: screenToken(screen.view), overlay: "overlay-1" }, ui, cx);
+  t.after(() => win.close());
+  const LABELS = ["Close", "By day", "By task", "‹ Previous", "Next ›"];
+  const sizes = () => {
+    const out = {};
+    const walk = (x) => {
+      const own = kit.recordOf(x);
+      if (own === null) return;
+      if (own.kids.length === 1 && LABELS.includes(own.kids[0])) {
+        const last = (name) => own.calls.findLast(([k]) => k === name)?.[1][0];
+        out[own.kids[0]] = [last("border") + last("px"), last("border") + last("py")];
+      }
+      own.kids.forEach(walk);
+    };
+    walk(win.render());
+    return out;
+  };
+  const want = Object.fromEntries(LABELS.map((x) => [x, [9, 5]]));
+  const stood = new Set();
+  for (const page of ["newest", "between", "oldest"]) {
+    for (let i = 0; i < 20; i += 1) {
+      assert.deepEqual(sizes(), want, `${page}, the keys on ${win.controls[win.cursor].id}`);
+      stood.add(win.controls[win.cursor].id);
+      win.tab(false, cx);
+    }
+    win.press("cost-older", cx);
+  }
+  for (const id of ["cost-close", "cost-by-day", "cost-by-task", "cost-older", "cost-newer"]) assert.ok(stood.has(id), `the keys stood on ${id}`);
 });
 
 test("the buttons that move the period have one size, with the keys' border or without it, faint or not", () => {
@@ -274,14 +348,12 @@ test("the buttons that move the period have one size, with the keys' border or w
 
 test("a press by key that reaches an end leaves the keys on the other button", async (t) => {
   const win = await windowOf(t, DAYS_30().slice(0, 20));
-  const key = (name) => win.draw().find((n) => n.on?.on_key_down).on.on_key_down({ key: name }, { notify() {}, stop_propagation() {} });
-  const bordered = () => win.draw().filter((n) => typeof n !== "string" && n.id !== null && n.style.border === 2).map((n) => n.id);
-  for (let i = 0; i < 20 && bordered()[0] !== "cost-older"; i += 1) key("right");
-  assert.deepEqual(bordered(), ["cost-older"]);
-  key("enter");
-  assert.deepEqual(bordered(), ["cost-newer"]);
-  key("enter");
-  assert.deepEqual(bordered(), ["cost-older"]);
+  for (let i = 0; i < 20 && bordered(win)[0] !== "cost-older"; i += 1) keyIn(win, "right");
+  assert.deepEqual(bordered(win), ["cost-older"]);
+  keyIn(win, "enter");
+  assert.deepEqual(bordered(win), ["cost-newer"]);
+  keyIn(win, "enter");
+  assert.deepEqual(bordered(win), ["cost-older"]);
 });
 
 test("an empty list of days says none, not nothing", async (t) => {

@@ -30,7 +30,9 @@ answer that has a `usage` part: never keep a real answer in the repository.
 7. Press **By task**: the latest 20 tasks, then a button for more. Press a
    task: each review round with the work before it and the review; a round
    still running says so and has no amount.
-8. **Tab** and **Enter** move and press inside the window. **Esc** closes it.
+8. **Tab** and **Enter** move and press inside the window. After a press, by
+   mouse or by key, one control alone has the thick border, and moving that
+   border does not move **‹ Previous** and **Next ›**. **Esc** closes it.
    Open it, move it, and press **Cost** again: one window, in its place.
 9. Close the screen's tab with the window open: the window goes with it.
 10. In a herdr-app window narrower than 1040 px, and in a light and a dark

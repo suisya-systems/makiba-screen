@@ -105,17 +105,21 @@ export class CostWindow {
     return this.view.button(id, label, (cx) => this.press(id, cx), selected, cursor, true);
   }
 
+  // A control that is as large with the keys' border as without it, so that
+  // nothing beside or below it moves when the keys come or go.
+  steady(id, label, selected = false) {
+    const i = this.controls.length;
+    const el = this.control(id, label, selected);
+    const paint = pagerPaint(this.t, true, this.view.focus.is_focused() && i === this.cursor);
+    return el.px(paint.px).py(paint.py);
+  }
+
   // One of the two buttons that move the period. With no further days it is
   // drawn faint in its place: no id, no press, and the keys pass it by.
   pager(id, label, live) {
-    if (!live) {
-      const paint = pagerPaint(this.t, false);
-      return pressable(this.ui.div(), paint).min_w(0).px(paint.px).py(paint.py).text_color(paint.text).child(label);
-    }
-    const i = this.controls.length;
-    const el = this.control(id, label);
-    const paint = pagerPaint(this.t, true, this.view.focus.is_focused() && i === this.cursor);
-    return el.px(paint.px).py(paint.py);
+    if (live) return this.steady(id, label);
+    const paint = pagerPaint(this.t, false);
+    return pressable(this.ui.div(), paint).min_w(0).px(paint.px).py(paint.py).text_color(paint.text).child(label);
   }
 
   // An amount: red where it cannot be read, grey for none, else the ink.
@@ -380,7 +384,18 @@ export class CostWindow {
     return this.at.view === "day" ? this.byDay(usage) : this.byTask(usage);
   }
 
+  // Which place the control just pressed has now is known only once the
+  // controls are counted, and the ones before it are drawn by then: so a
+  // render after a press draws again, with the keys' border on that one alone.
   render() {
+    const pressed = this.aim !== null;
+    const root = this.draw();
+    if (!pressed) return root;
+    this.aim = null;
+    return this.draw();
+  }
+
+  draw() {
     const { div, v_flex, h_flex, scrollWithBar } = this.ui;
     const t = this.ui.theme();
     this.t = t;
@@ -416,7 +431,7 @@ export class CostWindow {
           .justify_between()
           .gap(SPACE.pieces)
           .child(div().font_semibold().child(w.title))
-          .child(held(h_flex()).child(this.control("cost-close", w.close))),
+          .child(held(h_flex()).child(this.steady("cost-close", w.close))),
       )
       .children(
         given
@@ -425,7 +440,7 @@ export class CostWindow {
                 .flex_wrap()
                 .items_center()
                 .gap(SPACE.blocks)
-                .child(held(h_flex()).gap(SPACE.label).child(this.control("cost-by-day", w.byDay, this.at.view === "day")).child(this.control("cost-by-task", w.byTask, this.at.view === "task")))
+                .child(held(h_flex()).gap(SPACE.label).child(this.steady("cost-by-day", w.byDay, this.at.view === "day")).child(this.steady("cost-by-task",w.byTask, this.at.view === "task")))
                 .child(this.view.line(this.basis(s.model.usage, w), t.foreground)),
             ]
           : [],

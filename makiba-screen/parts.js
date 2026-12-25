@@ -46,6 +46,11 @@ export function chosenBar(el, t) {
   return el.absolute().bottom_0().left(SPACE.pieces).right(SPACE.pieces).h(3).bg(t.solid ?? t.foreground);
 }
 
+/** A box with nothing in it (Issue #274): the part of a bar whose length is not known. */
+export function emptyBox(el, t) {
+  return el.border(1).border_color(t.foreground);
+}
+
 /** One cell of a bar. */
 export function barCell(el, height, color) {
   return el.w(4).h(height).rounded(1).bg(color);

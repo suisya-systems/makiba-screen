@@ -145,6 +145,19 @@ export function fieldPaint(t, focused = false) {
   return { px: 9 - border, py: 6 - border, border, borderColor: focused ? t.foreground : t.muted, bg: t.hover };
 }
 
+/**
+ * The look of one of the two buttons that move the cost window's period
+ * (Issue #274): both always stand in the same place, so the padding gives up
+ * what the keys' border takes, and the one that cannot go further keeps the
+ * size and is faint: grey words in a pale frame. The buttons above them take
+ * the padding of the live one.
+ */
+export function pagerPaint(t, live, cursor = false) {
+  const plain = buttonPaint(t, null, false, live && cursor);
+  const box = { ...plain, px: 9 - plain.border, py: 5 - plain.border };
+  return live ? box : { ...box, borderColor: t.hover, text: t.muted, hover: null };
+}
+
 // The screen's ground (Issue #65, the owner's review of the
 // first screenshots): one clear step darker than the cards (theme
 // `background`) in both themes. herdr-app's `canvas` in paper is nearly
@@ -230,6 +243,17 @@ export const SCREEN_DARK = Object.freeze({
   solid: "#f5f5f5",
   solid_foreground: "#0a0a0a",
 });
+
+// The colours of the cost bars (Issue #274): who used it, no state; never the
+// "your turn" green or the failed red. Neighbours of a bar stay apart for a
+// colour-blind reader, and every colour has its name beside it.
+const COST_LIGHT = Object.freeze({ worker: "#257de0", secretary: "#f47230", reviews: "#6a4ce2", rest: "#a3a3a3" });
+const COST_DARK = Object.freeze({ worker: "#338ced", secretary: "#e76624", reviews: "#9887ef", rest: "#7a7a7a" });
+
+/** The colour of a part of a cost bar in a theme. */
+export function costColor(part, t) {
+  return pick(isLight(t.background) === false ? COST_DARK : COST_LIGHT, part);
+}
 
 /** The theme's colours with the screen's own meaning colours put over them. */
 export function screenTheme(t) {

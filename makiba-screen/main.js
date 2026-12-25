@@ -208,6 +208,8 @@ import { rangeListBoxed, rangeListReveal, questionBoxed, sendBoxed } from "./box
 import { moreBelow, CENTRE_END_MS, MORE_BELOW_ID, MORE_BELOW_WORDS } from "./more-below.js";
 import { REREAD_MS, SETTLE_MS, tickWants, actsBusy, readKey, inPlaceApply, keepCursor, settleAim } from "./reread.js";
 import { TAB_NAME, tabsToName } from "./tab-name.js";
+import { COST_PARTS, costWords, taskCostLine } from "./cost.js";
+import { CostWindow } from "./cost-view.js";
 
 // The Tab bindings go into the app's keymap once per load of the mod, not
 // once per copy of the screen (they apply only under SCREEN_KEY_CONTEXT).
@@ -424,6 +426,13 @@ export default class MakibaScreen extends View {
       this.dialog = new SettingsDialog(this, given, { div, v_flex, h_flex, InputState, theme, machineList, scrollWithBar, props: herdr.props, closeOverlay: herdr.closeOverlay }, cx);
       return;
     }
+    // Issue #274: likewise the copy in the cost window's overlay.
+    if (given && typeof given.cost === "string") {
+      this.dialog = new CostWindow(this, given, { div, v_flex, h_flex, theme, scrollWithBar, zoom: appZoom, props: herdr.props, closeOverlay: herdr.closeOverlay }, cx);
+      return;
+    }
+    // The open cost windows (Issue #274, costRedraw).
+    this.costWindows = [];
     // The settings (settings.js): the last read of them and its words, the
     // memory, the one runner (run only from settingsRun), the open dialogs,
     // and whether this copy has closed.
@@ -750,7 +759,21 @@ export default class MakibaScreen extends View {
     this.closed = true;
     this.dialogWaker?.wake();
     dropScreen(this);
-    for (const d of this.dialogs ?? []) herdr.closeOverlay(d.overlay);
+    for (const d of [...(this.dialogs ?? []), ...(this.costWindows ?? [])]) herdr.closeOverlay(d.overlay);
+  }
+
+  // The cost button (Issue #274): the window opens over the screen; nothing
+  // is run. The same key replaces an open one in its place.
+  openCost() {
+    if (checking()) return;
+    const width = layoutMode(this.screenWidth) === "one" ? 640 : 1040;
+    herdr.openOverlay({ mod: "makiba-screen", kind: "window", key: "makiba-cost", width, height: 0.8, props: { cost: screenToken(this) } });
+  }
+
+  // The cost windows draw this screen's state: they are woken when a read
+  // is drawn and when what was read is dropped (Refresh, other settings).
+  costRedraw() {
+    for (const w of this.costWindows) w.waker.wake();
   }
 
   // The Settings button (Issue #197): the dialog opens; nothing is run.
@@ -860,6 +883,7 @@ export default class MakibaScreen extends View {
     this.settingsRead = null;
     this.settingsLeft();
     this.dialogsRedraw();
+    this.costRedraw();
   }
 
   // Typing in the dialog's program or prefix field (Issue #197), as typing
@@ -1204,6 +1228,7 @@ export default class MakibaScreen extends View {
       : kept.show === "stale"
         ? { ...this.lastShown, stale: kept.stale }
         : { phase: "error", message: out.answer.message, ran: out.ran };
+    this.costRedraw();
     // The person's pick (Issue #57) holds while its range is in the model,
     // the filter (Issue #69) while its project is; then the parts are read
     // for both (derive): the cards, the range band (Issue #28) from the
@@ -2662,7 +2687,17 @@ export default class MakibaScreen extends View {
 
   // The Settings button (Issue #197), where the dialog's three fields stood.
   renderSettings() {
-    return h_flex().child(this.button("side-settings", (this.settingsWords ?? SETTINGS_WORDS).open, (cx) => this.openSettings(cx), false));
+    return h_flex()
+      .gap(SPACE.label)
+      .child(this.button("side-cost", costWords(this.state.model ?? this.lastShown?.model).open, () => this.openCost(), false))
+      .child(this.button("side-settings", (this.settingsWords ?? SETTINGS_WORDS).open, (cx) => this.openSettings(cx), false));
+  }
+
+  // The amount so far on a running task's row (Issue #274); none, no line.
+  costLines(taskId) {
+    const t = theme();
+    const got = taskCostLine(this.state.model, taskId);
+    return got === null ? [] : [div().min_w(0).text_size(12).text_color(got.blocked ? t.blocked : t.muted).child(got.text)];
   }
 
   renderBody() {
@@ -2786,7 +2821,7 @@ export default class MakibaScreen extends View {
   placeholderLines(view) {
     const t = theme();
     return view.parts
-      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name) && !FAILURES_PARTS.includes(p.name) && !ONE_OFF_PARTS.includes(p.name) && !PR_PARTS.includes(p.name) && !VIEWS_PARTS.includes(p.name) && !PROJECT_PARTS.includes(p.name))
+      .filter((p) => !p.drawn && !CARD_PARTS.includes(p.name) && !READY_PARTS.includes(p.name) && !OTHERS_PARTS.includes(p.name) && !FAILURES_PARTS.includes(p.name) && !ONE_OFF_PARTS.includes(p.name) && !PR_PARTS.includes(p.name) && !VIEWS_PARTS.includes(p.name) && !PROJECT_PARTS.includes(p.name) && !COST_PARTS.includes(p.name))
       .map((p) =>
         div().text_color(t.muted).child(`${p.name} — ${p.present ? "not drawn yet" : "absent from the answer"}`),
       );
@@ -4286,7 +4321,7 @@ export default class MakibaScreen extends View {
   taskLine(rangeId, it) {
     const t = theme();
     const line = this.marked(rangeItemLook(it.place), this.line(it.text, it.unreadable ? t.blocked : t.foreground));
-    const under = this.detailLines(line, this.itemSummary(rangeId, it));
+    const under = [...this.detailLines(line, this.itemSummary(rangeId, it)), ...(Object.hasOwn(it, "key") ? this.costLines(it.taskId) : [])];
     const open = this.taskOpen(rangeId, it);
     if (open.control === null && open.why.length === 0 && under.length === 1) return under[0];
     return v_flex()
@@ -4727,7 +4762,7 @@ export default class MakibaScreen extends View {
   }
 
   oneOffLines(i, el) {
-    return this.detailLines(el, this.oneOffSummary(i));
+    return [...this.detailLines(el, this.oneOffSummary(i)), ...this.costLines(this.state.shownModel?.one_off?.[i]?.task_id)];
   }
 
   // A one-off row's history control and what stands under it (Issue #207).
@@ -4925,6 +4960,7 @@ export default class MakibaScreen extends View {
               const r = o.rows[i];
               const fold = this.oneOffSummary(i);
               return this.row3(row, null, [
+                ...this.costLines(r.task),
                 ...this.keptWords(row, "one_off", m.one_off[i], diagnostics(r.text, r.words)),
                 ...diagnostics(r.text, r.words).map((x) => this.line(x, t.blocked)),
                 ...(r.history !== null ? [h_flex().child(this.historyButton("one", r.task, r.history)), ...this.historyUnder("one", r.task)] : []),
@@ -5027,6 +5063,7 @@ export default class MakibaScreen extends View {
             // The reader's mark of an Issue it cannot read stays under the row.
             const fold = this.itemSummary(r.id, it);
             const extra = [
+              ...(Object.hasOwn(it, "key") ? this.costLines(it.taskId) : []),
               ...this.keptWords(e.row, "range_item", m.ranges[k].items[j], it.unreadable ? [it.text] : []),
               ...(it.unreadable ? [this.line(it.text, t.blocked)] : []),
               ...open.why.map((x) => this.line(x, t.blocked)),

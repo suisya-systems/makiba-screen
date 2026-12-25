@@ -255,6 +255,10 @@ export function scrub(answer) {
       // it is replaced as free text, not kept as makiba's words.
       const valueIsText = path[1] === "settings" && typeof v.kind === "string" && v.kind !== "choice";
       for (const [k, x] of Object.entries(v)) {
+        // Issue #274: what the work cost (model.usage) is left out whole:
+        // its amounts are numbers, which nothing here replaces, and its
+        // words hold them too. No real amount goes into a recording.
+        if (k === "usage" && path.length === 1 && path[0] === "model") continue;
         const key = keyed && !keyed.has(k) ? put("name", k) : k;
         out[key] = valueIsText && k === "value_words" && typeof x === "string" ? put("text", x) : walk(x, [...path, k]);
       }

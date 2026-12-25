@@ -231,6 +231,17 @@ export const SCREEN_DARK = Object.freeze({
   solid_foreground: "#0a0a0a",
 });
 
+// The colours of the cost bars (Issue #274): who used it, no state; never the
+// "your turn" green or the failed red. Neighbours of a bar stay apart for a
+// colour-blind reader, and every colour has its name beside it.
+const COST_LIGHT = Object.freeze({ worker: "#257de0", secretary: "#f47230", reviews: "#6a4ce2", rest: "#a3a3a3" });
+const COST_DARK = Object.freeze({ worker: "#338ced", secretary: "#e76624", reviews: "#9887ef", rest: "#7a7a7a" });
+
+/** The colour of a part of a cost bar in a theme. */
+export function costColor(part, t) {
+  return pick(isLight(t.background) === false ? COST_DARK : COST_LIGHT, part);
+}
+
 /** The theme's colours with the screen's own meaning colours put over them. */
 export function screenTheme(t) {
   const own = isLight(t.background) === false ? SCREEN_DARK : SCREEN_LIGHT;

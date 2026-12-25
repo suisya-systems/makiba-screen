@@ -43,6 +43,12 @@
   - `settings-view.js` — the Settings dialog, a second copy of the mod in a
     herdr-app overlay: it draws that state and the screen's own program,
     prefix and machine.
+  - `cost.js` — what the work costs (Issue #274): `model.usage` read by day
+    and by task, the amounts' words, and the cost window's own state. Every
+    amount is one makiba gives; none is worked out. Plain JavaScript tested
+    under node.
+  - `cost-view.js` — the cost window, a second copy of the mod in a herdr-app
+    overlay: it draws the model the screen has read and runs nothing.
   - `send.js` — sending on a press: the message re-checked against the four
     templates (two of them with the person's own text, Issue #137), the
     argument vector of `makiba send secretary`, one run per

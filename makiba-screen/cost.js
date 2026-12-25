@@ -201,7 +201,7 @@ export function readDays(usage, w) {
       // does not know is drawn with the rest, under its own label.
       const read = d.parts.map((p, k) => {
         const pat = `${at}.parts[${k}]`;
-        if (!isPlainObject(p) || !isText(p.group)) return void marks.push(`not readable: ${pat}`);
+        if (!isPlainObject(p) || !isText(p.group) || d.parts.findIndex((q) => q?.group === p.group) !== k) return void marks.push(`not readable: ${pat}`);
         const s = readSum(p, pat, w, isCount(p.calls) ? p.calls : null);
         if (s.mark !== null) marks.push(s.mark);
         const n = GROUP_ORDER.indexOf(p.group);
@@ -215,9 +215,16 @@ export function readDays(usage, w) {
   return { days, marks };
 }
 
-/** The bar colours' names from the newest day's own labels: [{color, words}], the bar's order. */
+// Every group any of the days has, once, in the bar's order, with the newest day's label.
+function groupsOf(days) {
+  const groups = new Map();
+  for (const d of days) for (const p of d.parts) groups.set(p.group, p);
+  return [...groups.values()].sort((a, b) => a.order - b.order);
+}
+
+/** The bar colours' names, the newest labels makiba gave: [{color, words}], the bar's order. */
 export function legendOf(days, w) {
-  const parts = days.length > 0 ? days[days.length - 1].parts : [];
+  const parts = groupsOf(days);
   const own = parts.filter((p) => p.color !== "rest").map((p) => ({ color: p.color, words: p.label }));
   const rest = parts.filter((p) => p.color === "rest").map((p) => p.label);
   return rest.length === 0 ? own : [...own, { color: "rest", words: w.rest(rest) }];
@@ -226,16 +233,19 @@ export function legendOf(days, w) {
 /** The tasks' names the rest of the model holds: task id -> {title, ref}. */
 export function taskNames(model) {
   const names = new Map();
-  const add = (e) => {
-    if (isPlainObject(e) && isText(e.task_id) && isText(e.title) && !names.has(e.task_id)) names.set(e.task_id, { title: e.title, ref: isText(e.ref) ? e.ref : null });
-  };
-  for (const g of Array.isArray(model?.ranges) ? model.ranges : []) {
-    for (const e of Array.isArray(g?.active) ? g.active : []) add(e);
-    for (const e of Array.isArray(g?.items) ? g.items : []) add(e);
-  }
-  for (const e of Array.isArray(model?.one_off) ? model.one_off : []) add(e);
+  for (const e of taskEntries(model)) if (isText(e.title) && !names.has(e.task_id)) names.set(e.task_id, { title: e.title, ref: isText(e.ref) ? e.ref : null });
   return names;
 }
+
+// The entries of the model's lists that are a task's: the ranges', then the one-off ones.
+function taskEntries(model) {
+  const list = (v) => (Array.isArray(v) ? v : []);
+  return [...list(model?.ranges).flatMap((g) => [...list(g?.active), ...list(g?.items)]), ...list(model?.one_off)].filter((e) => isPlainObject(e) && isText(e.task_id));
+}
+
+// A task that did not start: a range's says so, a one-off one by its state,
+// or by its status where an older makiba sends no state (as oneoff.js reads it).
+const notStarted = (e) => e.did_not_start === true || e.state === "launch_failed" || (!isText(e.state) && e.status === "failed");
 
 function readRound(r, at, w, marks) {
   if (!isPlainObject(r)) {
@@ -287,12 +297,12 @@ export function readCostTasks(usage, model, w) {
   return { tasks, marks };
 }
 
-/** The line of a running task's row: the amount so far and what it is, or null when makiba gives none for it. */
+/** The line of a running task's row: the amount so far and what it is, or null when makiba gives none for it or it did not start. */
 export function taskCostLine(model, taskId) {
   const list = model?.usage?.tasks;
   if (!isText(taskId) || !Array.isArray(list)) return null;
   const i = list.findIndex((e) => isPlainObject(e) && e.task_id === taskId);
-  if (i < 0) return null;
+  if (i < 0 || taskEntries(model).some((e) => e.task_id === taskId && notStarted(e))) return null;
   const w = costWords(model);
   const s = readSum(list[i], `usage.tasks[${i}]`, w);
   if (s.mark !== null) return { text: s.mark, blocked: true };
@@ -324,8 +334,25 @@ export function dayPage(days, back, size) {
   return { days: days.slice(start, end), older: start > 0, newer: at > 0, back: at };
 }
 
-/** The bar's pieces of a day, from the bottom up, for a height of `high` px at the page's largest day `top`. */
+/**
+ * The table of some days (the oldest first), a row a day, the newest first:
+ * the heads are every group any of them has, in the bar's order, and each
+ * row's parts stand under their own group's head; a group a day does not have
+ * is not known there.
+ */
+export function dayTable(days, w) {
+  const heads = groupsOf(days);
+  const missing = (label) => ({ text: w.unknown, drawn: null, partial: false, none: false, notes: [], mark: null, label });
+  const rows = days.map((d) => ({ label: d.label, total: d.total, parts: heads.map((h) => d.parts.find((p) => p.group === h.group) ?? missing(h.label)) }));
+  return { heads: heads.map((h) => h.label), rows: rows.reverse() };
+}
+
+/**
+ * The bar's pieces of a day, from the bottom up, for a height of `high` px at
+ * the page's largest day `top`; none for a day whose total is not known, as
+ * the scale does not hold it.
+ */
 export function barPieces(day, top, high) {
-  if (!(top > 0)) return [];
+  if (!(top > 0) || day.total.drawn === null) return [];
   return day.parts.filter((p) => p.drawn !== null && p.drawn > 0).map((p) => ({ color: p.color, group: p.group, h: Math.max(1, Math.round((p.drawn / top) * high)) }));
 }

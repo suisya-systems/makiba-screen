@@ -6,7 +6,7 @@
 //
 // This module imports nothing of herdr-app: main.js passes its parts in `ui`.
 import { SCREEN_KEY_CONTEXT, TAB_NEXT, TAB_PREV, screenKey, tabKey } from "./conversation.js";
-import { COST_START, COST_WIDE_FROM, DAYS_NARROW, DAYS_WIDE, TASKS_STEP, barPieces, costReduce, costWords, dayPage, legendOf, readCostTasks, readDays } from "./cost.js";
+import { COST_START, COST_WIDE_FROM, DAYS_NARROW, DAYS_WIDE, TASKS_STEP, barPieces, costReduce, costWords, dayPage, dayTable, legendOf, readCostTasks, readDays } from "./cost.js";
 import { costColor, groundColor } from "./look.js";
 import { SPACE, card, emptyBox } from "./parts.js";
 import { createWaker, screenOf } from "./settings.js";
@@ -182,8 +182,7 @@ export class CostWindow {
   table(days) {
     const { div, v_flex, h_flex } = this.ui;
     const t = this.t;
-    const heads = days[0].parts.map((p) => p.label);
-    const rows = [...days].reverse();
+    const { heads, rows } = dayTable(days, this.w);
     if (!this.wide) {
       return v_flex()
         .gap(SPACE.pieces)
@@ -233,7 +232,8 @@ export class CostWindow {
     const read = readDays(usage, w);
     if (read === null) return [card(v_flex(), t).child(w.noDays)];
     const marks = read.marks.map((m) => this.view.line(m, t.blocked));
-    if (read.days.length === 0) return marks;
+    // An empty list: no day has a call. With marks alone, they say what is wrong.
+    if (read.days.length === 0) return marks.length > 0 ? marks : [card(v_flex(), t).child(w.noCalls)];
     const page = dayPage(read.days, this.at.back, this.wide ? DAYS_WIDE : DAYS_NARROW);
     this.at = { ...this.at, back: page.back };
     const top = Math.max(0, ...page.days.map((d) => d.total.drawn ?? 0));

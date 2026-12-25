@@ -1,0 +1,126 @@
+// Issue #274 (diff review): what the cost window and the line on a task's row
+// do where makiba's answer has a gap: a task that did not start, a day
+// without one of its parts, a total that cannot be read, no day at all.
+// Through the real screen on tests/cost-stand-in/; made-up numbers only.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { register } from "node:module";
+import { readFileSync } from "node:fs";
+
+register("./cost-stand-in/loader.mjs", import.meta.url);
+const host = await import("./cost-stand-in/host.mjs");
+const { default: MakibaScreen } = await import("../makiba-screen/main.js");
+const { COST_WORDS, dayTable, legendOf, readDays } = await import("../makiba-screen/cost.js");
+
+const BASE = JSON.parse(readFileSync(new URL("../docs/screenshot/model.json", import.meta.url), "utf8"));
+const GROUPS = ["worker", "reviews", "secretary", "curator", "makibad", "other"];
+const sum = (n) => ({ cost: n, cost_words: `${n}`, cost_priced: n, cost_priced_words: null, left_out: { calls: 0, input: 0, output: 0, cache_write: 0, cache_read: 0, models: [], kinds: [] }, price_basis_words: "at API prices, not what was paid" });
+const part = (group, n) => ({ group, words: { label: group.toUpperCase() }, calls: 1, ...sum(n) });
+const day = (name, total, numbers) => ({ day: name, calls: 1, ...sum(total), parts: GROUPS.map((g, i) => part(g, numbers[i])) });
+const FIRST = () => day("2031-03-01", 21, [1, 2, 3, 4, 5, 6]);
+const SECOND = () => day("2031-03-02", 210, [10, 20, 30, 40, 50, 60]);
+
+async function settle() {
+  for (let i = 0; i < 40; i += 1) await new Promise((r) => setImmediate(r));
+}
+
+async function copyOf(props, width) {
+  const view = new MakibaScreen();
+  const cx = { notify() {}, focus_handle: () => host.focusHandle(), timer: { every() {} }, bind_keys() {}, stop_propagation() {}, spawn: (f) => void f(cx) };
+  host.overlays.props = props;
+  view.init({}, cx);
+  host.overlays.props = null;
+  await settle();
+  const draw = () => host.nodes(view.render(cx));
+  draw().find((n) => n.on?.on_size_change).on.on_size_change({ width, height: 900 }, cx);
+  return { view, draw, words: () => draw().filter((n) => typeof n === "string"), press: (id) => draw().find((n) => n.id === id).on.on_click({}, cx) };
+}
+
+async function screenOf(edit, width = 640) {
+  const doc = structuredClone(BASE);
+  edit(doc.model);
+  host.answer.model = JSON.stringify(doc);
+  host.colours.theme = { background: "#ffffff", foreground: "#1c1917" };
+  host.overlays.opened.length = 0;
+  globalThis.localStorage = { getItem: () => JSON.stringify({ program: "/abs/stand-in-makiba", prefixText: "" }), setItem() {} };
+  return copyOf(null, width);
+}
+
+async function windowOf(t, days, width = 1040) {
+  const screen = await screenOf((m) => (m.usage = { period: null, days, tasks: [] }));
+  t.after(() => screen.view.close());
+  screen.press("side-cost");
+  return copyOf({ ...host.overlays.opened[0].props, overlay: "overlay-1" }, width);
+}
+
+const pieces = (win, name) => host.under(win.draw().find((n) => n.id === `cost-day:${name}`)).filter((n) => typeof n !== "string" && n.style.w === 28 && n.style.bg !== undefined);
+
+test("a task that did not start has no amount so far, in rows and without them", async () => {
+  const one = (id, more) => ({ task_id: id, project: "loom", title: id, ref: null, words: "words", age_s: 1, kind: "code", kind_words: "code task", history: null, ...more });
+  const row = (title) => ({ title, detail: null, state: "in_progress", state_words: "words", age_words: null, bar: null });
+  for (const rows of [true, false]) {
+    const screen = await screenOf((m) => {
+      m.one_off = [
+        one("one-failed", { status: "failed", state: "launch_failed" }),
+        one("one-old-failed", { status: "failed" }),
+        one("one-running", { status: "running", state: "other" }),
+        one("one-asks", { status: "running", state: "needs_you" }),
+      ].map((e) => (rows ? { ...e, row: row(e.title) } : e));
+      for (const e of [...m.ranges[0].active, ...m.ranges[0].items]) {
+        if (e.task_id === "t42") e.did_not_start = true;
+        if (!rows) delete e.row;
+      }
+      const amounts = { "one-failed": 1.11, "one-old-failed": 2.22, "one-running": 3.33, "one-asks": 4.44, t41: 5.55, t42: 6.66 };
+      m.usage = { period: null, days: [], tasks: Object.entries(amounts).map(([task_id, n]) => ({ task_id, ...sum(n) })) };
+    });
+    const said = screen.words().filter((x) => x.startsWith("So far")).map((x) => x.split(" ")[2]);
+    assert.deepEqual(said.sort(), ["3.33", "4.44", "5.55"], `rows ${rows}`);
+    screen.view.close();
+  }
+});
+
+test("each amount of the table stands under its own part's name, also where a day lacks one", async (t) => {
+  const w = COST_WORDS.en;
+  const order = ["WORKER", "SECRETARY", "REVIEWS", "CURATOR", "MAKIBAD", "OTHER"];
+  const whole = { FIRST: ["1.00", "3.00", "2.00", "4.00", "5.00", "6.00"], SECOND: ["10.00", "30.00", "20.00", "40.00", "50.00", "60.00"] };
+  for (const [short, at] of [["FIRST", 0], ["SECOND", 1]]) {
+    const days = [FIRST(), SECOND()];
+    days[at].parts.shift(); // the workers
+    const read = readDays({ days }, w);
+    assert.deepEqual(read.marks, [`not in the model: usage.days[${at}].parts worker`]);
+    const table = dayTable(read.days, w);
+    assert.deepEqual(table.heads, order);
+    const want = structuredClone(whole);
+    want[short][0] = "not known";
+    assert.deepEqual(table.rows.map((r) => r.parts.map((p) => p.text)), [want.SECOND, want.FIRST]);
+    assert.deepEqual(legendOf(read.days, w).map((x) => x.color), ["worker", "secretary", "reviews", "rest"], "every colour keeps its name");
+
+    const win = await windowOf(t, days);
+    win.press("cost-table");
+    const words = win.words();
+    const drawn = words.slice(words.lastIndexOf("Total") + 1);
+    assert.deepEqual(drawn, [...order, "2031-03-02", "210.00", ...want.SECOND, "2031-03-01", "21.00", ...want.FIRST]);
+  }
+});
+
+test("a part listed twice is marked, not added and not drawn twice", () => {
+  const d = FIRST();
+  d.parts.push(part("worker", 9));
+  const read = readDays({ days: [d] }, COST_WORDS.en);
+  assert.deepEqual(read.marks, ["not readable: usage.days[0].parts[6]"]);
+  assert.deepEqual(read.days[0].parts.map((p) => p.text), ["1.00", "3.00", "2.00", "4.00", "5.00", "6.00"]);
+});
+
+test("a day whose total cannot be read has no filled piece: the scale does not hold it", async (t) => {
+  const bad = SECOND();
+  bad.cost = "210";
+  const win = await windowOf(t, [FIRST(), bad]);
+  assert.equal(pieces(win, "2031-03-02").length, 0);
+  assert.equal(pieces(win, "2031-03-01").length, 6);
+  assert.ok(win.words().includes("not readable: usage.days[1].cost"));
+});
+
+test("an empty list of days says none, not nothing", async (t) => {
+  const win = await windowOf(t, []);
+  assert.equal(win.words().at(-1), "none");
+});

@@ -243,8 +243,13 @@ function spread(parts, whole, w) {
   return out;
 }
 
-// What makiba's numbers in `parts` miss of the number of `whole`; less than zero: what they have too much.
-const missed = (whole, parts) => whole.drawn - parts.reduce((n, s) => n + s.drawn, 0);
+// What makiba's numbers in `parts` miss of the number of `whole`; less than
+// zero: what they have too much. To a millionth, as makiba gives them, so that
+// what floating point leaves does not decide whether it is half a cent.
+const missed = (whole, parts) => Math.round((whole.drawn - parts.reduce((n, s) => n + s.drawn, 0)) * 1e6) / 1e6;
+// The most that numbers which add up can miss: makiba rounds each by itself to
+// a millionth. A sum with no recorded call has no number to round.
+const roundingOf = (sums) => Math.floor(sums.filter((s) => !s.none).length / 2) / 1e6;
 
 // What the amounts drawn miss of the task's amount or have too much, in
 // words; null where they add up or the task's amount is not known. Where
@@ -269,8 +274,7 @@ function restOf(whole, parts, w) {
   if (all.every((s) => s.none)) return whole;
   const partial = all.some((s) => s.partial);
   const rest = missed(whole, parts);
-  // makiba rounds each sum by itself to a millionth: so much can equal amounts differ.
-  const n = rest < all.length * 5e-7 + 1e-9 ? 0 : rest;
+  const n = rest <= roundingOf(all) ? 0 : rest;
   if (all.some((s) => targetOf(s) === null) || rest <= -HALF_A_CENT || (partial && n === 0)) return notKnown(w, all.find((s) => s.mark !== null)?.mark);
   const amount = amountText(n, w);
   return { text: partial ? `${amount} ${w.plus}` : amount, amount, drawn: n, partial, none: false, notes: [], mark: null };
@@ -283,7 +287,10 @@ function restOf(whole, parts, w) {
 function reviewsOf({ rounds, whole }, reviews, w) {
   const open = rounds.filter((r) => r.review === null);
   if (open.length === 0) return rounds.map((r) => r.review);
-  const rest = !whole || open.length > 1 ? notKnown(w) : restOf(reviews, rounds.filter((r) => r.review !== null).map((r) => r.review), w);
+  const others = rounds.filter((r) => r.review !== null).map((r) => r.review);
+  // Others that are more than all of the reviews, by more than rounding, say nothing of this one.
+  const known = whole && open.length === 1 && missed(reviews, others) >= -roundingOf([reviews, ...others]);
+  const rest = known ? restOf(reviews, others, w) : notKnown(w, reviews.mark);
   // Nothing is left: no call of it is recorded yet, which is not "none".
   const own = rest.none || rest.drawn === 0 ? { ...rest, text: w.notYet, none: true, drawn: null } : rest;
   return rounds.map((r) => r.review ?? own);

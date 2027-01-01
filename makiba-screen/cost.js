@@ -189,6 +189,7 @@ export function readDays(usage, w) {
   if (!Array.isArray(usage.days)) return { days: [], marks: ["not readable: usage.days"] };
   const marks = [];
   const days = [];
+  const seen = new Set();
   usage.days.forEach((d, i) => {
     const at = `usage.days[${i}]`;
     if (!isPlainObject(d) || !(d.day === null || (isText(d.day) && /^\d{4}-\d{2}-\d{2}$/.test(d.day))) || !isCount(d.calls)) {
@@ -218,7 +219,8 @@ export function readDays(usage, w) {
     // gap: a part is missing or cannot be read, so the bar's pieces are not all of the day.
     const gap = !total.none && (marks.length > before || (total.drawn > 0 && !parts.some((p) => p.drawn > 0)));
     // A day listed twice is marked, and each keeps a key of its own for a press.
-    const twice = days.some((x) => x.day === d.day);
+    const twice = seen.has(d.day);
+    seen.add(d.day);
     if (twice) marks.push(`listed twice: ${at}.day`);
     days.push({ gap, key: `${d.day ?? "undated"}${twice ? `:${i}` : ""}`, day: d.day, label: d.day === null ? w.undated : d.day, short: d.day === null ? w.undated : `${Number(d.day.slice(5, 7))}/${Number(d.day.slice(8))}`, total, parts, basis: basisOf(d, w) });
   });
@@ -277,40 +279,89 @@ function readRound(r, at, w, marks) {
   return { name: w.round(mode, isCount(r.round) ? r.round : null), state, running, before: ended ? sum("worker") : null, review: ended ? sum("reviews") : null };
 }
 
-/** The tasks as the window draws them, the latest first (`newest_at`), one with no time last; null: not given. */
-export function readCostTasks(usage, model, w) {
+/**
+ * What takes a look at every task, and no amount of any: the tasks in the
+ * window's order, the latest first (`newest_at`), one with no time last, each
+ * with its name, its own key and whether it is listed twice; null: not given.
+ * A task's amounts are read by readCostTask and readCostRounds, when drawn.
+ */
+export function indexCostTasks(usage, model) {
   if (!has(usage, "tasks")) return null;
   if (!Array.isArray(usage.tasks)) return { tasks: [], marks: ["not readable: usage.tasks"] };
   const names = taskNames(model);
   const marks = [];
   const tasks = [];
+  const ids = new Set();
+  const keys = new Set();
   usage.tasks.forEach((e, i) => {
     const at = `usage.tasks[${i}]`;
     if (!isPlainObject(e) || !isText(e.task_id)) {
       marks.push(`not readable: ${at}`);
       return;
     }
-    const own = [];
-    const total = readSum(e, at, w);
-    if (total.mark !== null) own.push(total.mark);
-    const role = (k) => {
-      const s = readSum(e.roles[k], `${at}.roles.${k}`, w);
-      if (s.mark !== null) own.push(s.mark);
-      return s;
-    };
-    const roles = isPlainObject(e.roles) ? { worker: role("worker"), reviews: role("reviews"), other: e.roles.other == null ? null : role("other") } : null;
-    const rounds = Array.isArray(e.rounds) ? e.rounds.map((r, k) => readRound(r, `${at}.rounds[${k}]`, w, own)).filter(Boolean) : null;
-    const since = e.since_last_round == null ? null : readSum(e.since_last_round, `${at}.since_last_round`, w);
-    if (since !== null && since.mark !== null) own.push(since.mark);
-    const name = names.get(e.task_id) ?? null;
-    if (tasks.some((x) => x.id === e.task_id)) own.push(`listed twice: ${at}.task_id`);
+    const id = e.task_id;
+    const name = names.get(id) ?? null;
+    const twice = ids.has(id);
+    ids.add(id);
     // Each entry has a key no other one has, whatever the task ids are.
-    let key = e.task_id;
-    while (tasks.some((x) => x.key === key)) key += `:${i}`;
-    tasks.push({ key, id: e.task_id, title: name?.title ?? e.task_id, detail: name === null ? null : [name.ref, e.task_id].filter(Boolean).join(" · "), total, roles, rounds, since, newest: isText(e.newest_at) ? e.newest_at : "", marks: own });
+    let key = id;
+    while (keys.has(key)) key += `:${i}`;
+    keys.add(key);
+    tasks.push({ key, id, at, entry: e, twice, title: name?.title ?? id, detail: name === null ? null : [name.ref, id].filter(Boolean).join(" · "), newest: isText(e.newest_at) ? e.newest_at : "" });
   });
   tasks.sort((a, b) => (a.newest === b.newest ? 0 : a.newest < b.newest ? 1 : -1));
   return { tasks, marks };
+}
+
+/**
+ * The amounts on one task's card: {total, roles, since, marks, first, after}.
+ * Its marks stand around its rounds' marks: `marks` before them, `after`
+ * behind. `first` is the one mark of a round a closed card has: that of the
+ * work before its first round, once that round has ended.
+ */
+export function readCostTask(task, w) {
+  const { entry: e, at } = task;
+  const marks = [];
+  const total = readSum(e, at, w);
+  if (total.mark !== null) marks.push(total.mark);
+  const role = (k) => {
+    const s = readSum(e.roles[k], `${at}.roles.${k}`, w);
+    if (s.mark !== null) marks.push(s.mark);
+    return s;
+  };
+  const roles = isPlainObject(e.roles) ? { worker: role("worker"), reviews: role("reviews"), other: e.roles.other == null ? null : role("other") } : null;
+  const since = e.since_last_round == null ? null : readSum(e.since_last_round, `${at}.since_last_round`, w);
+  const after = [];
+  if (since !== null && since.mark !== null) after.push(since.mark);
+  if (task.twice) after.push(`listed twice: ${at}.task_id`);
+  const round = Array.isArray(e.rounds) && e.rounds.length > 0 ? e.rounds[0] : null;
+  const before = isPlainObject(round) && round.running === false ? readSum(round.worker, `${at}.rounds[0].worker`, w) : null;
+  const first = before === null || before.mark === null ? [] : [before.mark];
+  return { total, roles, since, marks, first, after };
+}
+
+/** The review rounds of one task, read for the open one: {rounds, marks}; rounds null: not given. */
+export function readCostRounds(task, w) {
+  const { entry: e, at } = task;
+  const marks = [];
+  const rounds = Array.isArray(e.rounds) ? e.rounds.map((r, k) => readRound(r, `${at}.rounds[${k}]`, w, marks)).filter(Boolean) : null;
+  return { rounds, marks };
+}
+
+/**
+ * One task as it is drawn, of its card's amounts (readCostTask) and, for the
+ * open one, its rounds (readCostRounds; else null).
+ */
+export function costTask(task, card, inner) {
+  const { key, id, title, detail, newest } = task;
+  const { total, roles, since } = card;
+  return { key, id, title, detail, newest, total, roles, since, rounds: inner?.rounds ?? null, marks: [...card.marks, ...(inner?.marks ?? card.first), ...card.after] };
+}
+
+/** Every task read whole, as if each were open. The window does not read this way: it grows with the model. */
+export function readCostTasks(usage, model, w) {
+  const read = indexCostTasks(usage, model);
+  return read === null ? null : { tasks: read.tasks.map((task) => costTask(task, readCostTask(task, w), readCostRounds(task, w))), marks: read.marks };
 }
 
 /** The line of a running task's row: the amount so far and what it is, or null when makiba gives none for it or it did not start. */

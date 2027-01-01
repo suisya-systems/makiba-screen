@@ -17,10 +17,11 @@ const BASE = JSON.parse(readFileSync(new URL("../docs/screenshot/model.json", im
 const WORDS = {
   en: {
     needsYou: "Needs you",
-    upToFirst: "Up to the first review",
     first: "Work up to the first review",
+    later: "Work after that",
     reviews: "Reviews",
-    worker: "Work in total",
+    soFar: "The review so far",
+    leftOut: (n) => `${n} ${n === 1 ? "call is" : "calls are"} not in the amount`,
     other: "Other",
     none: (amount) => `No review yet (so far ${amount})`,
     building: "Building, after the design review",
@@ -45,10 +46,11 @@ const WORDS = {
   },
   ja: {
     needsYou: "あなたの番",
-    upToFirst: "最初のレビューまで",
     first: "最初のレビューまでの作業",
+    later: "その後の作業",
     reviews: "レビュー",
-    worker: "作業の合計",
+    soFar: "レビュー（ここまで）",
+    leftOut: (n) => `${n} 回の呼び出しは金額に入っていません`,
     other: "そのほか",
     none: (amount) => `レビューはまだありません（ここまで ${amount}）`,
     building: "設計レビューのあとの作り込み",
@@ -76,7 +78,7 @@ const WORDS = {
 /** A sum: `n` the priced amount, `out` the calls it leaves out. */
 const sum = (n, out = 0) => ({ cost: out > 0 ? null : n, cost_priced: n, left_out: { calls: out, models: [] }, price_basis_words: "made-up basis" });
 const round = (mode, n, worker, reviews, verdict = "passed") => ({ mode, round: n, verdict, running: false, worker, reviews });
-const underWay = (mode, n, worker, reviews) => ({ ...round(mode, n, worker, reviews, null), running: true });
+const underWay = (mode, n, worker) => ({ ...round(mode, n, worker, null, null), running: true });
 const task = (more) => ({ task_id: "t-made-up", ...sum(99.99), newest_at: "2031-03-01T00:00:00.000Z", roles: { worker: sum(66.66), reviews: sum(33.33), other: null }, rounds: [], since_last_round: null, ...more });
 
 const open = [];
@@ -146,7 +148,8 @@ both(
   "first round a design review: the building comes after it, and the mending after a review of the same kind",
   () =>
     task({
-      roles: { worker: sum(66.66), reviews: sum(33.33), other: sum(0.77) },
+      ...sum(76.52),
+      roles: { worker: sum(65.65), reviews: sum(10.1), other: sum(0.77) },
       rounds: [
         round("design", 1, sum(11.11), sum(1.01)),
         round("design", 2, sum(12.12), sum(2.02)),
@@ -156,15 +159,15 @@ both(
       since_last_round: sum(15.15),
     }),
   (w) => ({
-    closed: [w.upToFirst, "11.11", w.reviews, "33.33", w.worker, "66.66", w.other, "0.77"],
+    closed: [w.first, "11.11", w.later, "54.54", w.reviews, "10.10", w.other, "0.77"],
     opened: [
-      ...[w.reviews, "33.33", w.worker, "66.66", w.other, "0.77"],
       ...[w.first, "11.11"],
       ...[w.design(1), w.done, w.review, "1.01"],
       ...[w.design(2), w.done, w.mending, "12.12", w.review, "2.02"],
       ...[w.diff(1), w.done, w.building, "13.13", w.review, "3.03"],
       ...[w.diff(2), w.done, w.mending, "14.14", w.review, "4.04"],
       ...[w.after, w.work, "15.15"],
+      ...[w.other, "0.77"],
     ],
   }),
 );
@@ -173,6 +176,8 @@ both(
   "first round a code review; an order of rounds that says nothing of the work has words that claim nothing",
   () =>
     task({
+      ...sum(117.16),
+      roles: { worker: sum(90.9), reviews: sum(26.26), other: null },
       rounds: [
         round("diff", 1, sum(21.21), sum(5.05)),
         round("design", 1, sum(22.22), sum(6.06)),
@@ -181,9 +186,8 @@ both(
       ],
     }),
   (w) => ({
-    closed: [w.upToFirst, "21.21", w.reviews, "33.33", w.worker, "66.66"],
+    closed: [w.first, "21.21", w.later, "69.69", w.reviews, "26.26"],
     opened: [
-      ...[w.reviews, "33.33", w.worker, "66.66"],
       ...[w.first, "21.21"],
       ...[w.diff(1), w.done, w.review, "5.05"],
       ...[w.design(1), w.done, w.between, "22.22", w.review, "6.06"],
@@ -197,6 +201,8 @@ both(
   "after a review that was not done, the work is neither the building nor the mending",
   () =>
     task({
+      ...sum(303),
+      roles: { worker: sum(292.9), reviews: sum(10.1), other: null },
       rounds: [
         round("design", 1, sum(71.71), sum(1.01), "not-established"),
         round("diff", 1, sum(72.72), sum(2.02), "unavailable"),
@@ -205,9 +211,8 @@ both(
       ],
     }),
   (w) => ({
-    closed: [w.upToFirst, "71.71", w.reviews, "33.33", w.worker, "66.66"],
+    closed: [w.first, "71.71", w.later, "221.19", w.reviews, "10.10"],
     opened: [
-      ...[w.reviews, "33.33", w.worker, "66.66"],
       ...[w.first, "71.71"],
       ...[w.design(1), w.notDone, w.review, "1.01"],
       ...[w.diff(1), w.notReached, w.between, "72.72", w.review, "2.02"],
@@ -219,30 +224,35 @@ both(
 
 for (const mode of ["design", "diff"])
   both(
-    `first round under way, a ${mode} review: the amount up to it is shown, its own is not`,
-    () => task({ rounds: [underWay(mode, 1, sum(31.31), sum(9.09))] }),
+    `first round under way, a ${mode} review: the amount up to it is shown, and its own so far`,
+    () => task({ ...sum(40.4), roles: { worker: sum(31.31), reviews: sum(9.09), other: null }, rounds: [underWay(mode, 1, sum(31.31))] }),
     (w) => ({
-      closed: [w.upToFirst, "31.31", w.reviews, "33.33", w.worker, "66.66"],
-      opened: [w.reviews, "33.33", w.worker, "66.66", w.first, "31.31", w[mode](1), w.running],
+      closed: [w.first, "31.31", w.later, "0.00", w.reviews, "9.09"],
+      opened: [w.first, "31.31", w[mode](1), w.running, w.soFar, "9.09"],
     }),
   );
 
 both(
   "no review yet: said together with the work so far",
-  () => task({ roles: { worker: sum(41.41), reviews: null, other: null }, since_last_round: sum(41.41) }),
+  () => task({ ...sum(41.41), roles: { worker: sum(41.41), reviews: null, other: null }, since_last_round: sum(41.41) }),
   (w) => ({
-    closed: [w.none("41.41"), w.reviews, w.noCalls, w.worker, "41.41"],
-    opened: [w.reviews, w.noCalls, w.worker, "41.41", w.none("41.41")],
+    closed: [w.none("41.41"), w.reviews, w.noCalls],
+    opened: [w.none("41.41")],
   }),
 );
 
 both(
   "an amount that leaves calls out is marked, before the first review and after it",
-  () => task({ rounds: [round("design", 1, sum(51.51, 2), sum(1.01)), round("diff", 1, sum(null, 3), sum(2.02))] }),
+  () =>
+    task({
+      ...sum(54.54, 5),
+      roles: { worker: sum(51.51, 5), reviews: sum(3.03), other: null },
+      rounds: [round("design", 1, sum(51.51, 2), sum(1.01)), round("diff", 1, sum(null, 3), sum(2.02))],
+    }),
   (w) => ({
-    closed: [w.upToFirst, `51.51 ${w.plus}`, w.reviews, "33.33", w.worker, "66.66"],
+    closed: [w.first, `51.51 ${w.plus}`, w.later, w.unknown, w.reviews, "3.03", w.leftOut(5)],
     opened: [
-      ...[w.reviews, "33.33", w.worker, "66.66"],
+      w.leftOut(5),
       ...[w.first, `51.51 ${w.plus}`],
       ...[w.design(1), w.done, w.review, "1.01"],
       ...[w.diff(1), w.done, w.building, w.unknown, w.review, "2.02"],
@@ -252,10 +262,10 @@ both(
 
 both(
   "no review yet, and the work so far leaves calls out",
-  () => task({ since_last_round: sum(61.61, 1) }),
+  () => task({ ...sum(61.61, 1), roles: { worker: sum(61.61, 1), reviews: null, other: null }, since_last_round: sum(61.61, 1) }),
   (w) => ({
-    closed: [w.none(`61.61 ${w.plus}`), w.reviews, "33.33", w.worker, "66.66"],
-    opened: [w.reviews, "33.33", w.worker, "66.66", w.none(`61.61 ${w.plus}`)],
+    closed: [w.none(`61.61 ${w.plus}`), w.reviews, w.noCalls, w.leftOut(1)],
+    opened: [w.leftOut(1), w.none(`61.61 ${w.plus}`)],
   }),
 );
 
@@ -263,29 +273,29 @@ test("an amount up to the first review that is absent or cannot be read is marke
   const w = WORDS.en;
   const cases = [
     [{ rounds: [round("diff", 1, undefined, sum(1.01))] }, "not in the model: usage.tasks[0].rounds[0].worker"],
-    [{ rounds: [underWay("diff", 1, [], null)] }, "not readable: usage.tasks[0].rounds[0].worker"],
+    [{ rounds: [underWay("diff", 1, [])] }, "not readable: usage.tasks[0].rounds[0].worker"],
     [{ rounds: [7] }, "not readable: usage.tasks[0].rounds[0]"],
     [{ since_last_round: undefined }, "not in the model: usage.tasks[0].since_last_round"],
     [{ since_last_round: 7 }, "not readable: usage.tasks[0].since_last_round"],
   ];
   for (const [more, mark] of cases) {
     const { closed, opened } = await cardOf(task(more), "en");
-    for (const [said, words] of [[closed, w.upToFirst], [opened, w.first]]) {
+    for (const said of [closed, opened]) {
       if (more.rounds === undefined) assert.ok(said.includes(w.none(w.unknown)), mark);
-      else assert.equal(said[said.indexOf(words) + 1], w.unknown, mark);
+      else assert.equal(said[said.indexOf(w.first) + 1], w.unknown, mark);
       assert.equal(said.filter((x) => x === mark).length, 1, `${mark} in ${JSON.stringify(said)}`);
     }
   }
   // Work with no recorded call before the round is none, as elsewhere.
   const { closed } = await cardOf(task({ rounds: [round("diff", 1, null, sum(1.01))] }), "en");
-  assert.deepEqual(closed.slice(0, 2), [w.upToFirst, w.noCalls]);
+  assert.deepEqual(closed.slice(0, 2), [w.first, w.noCalls]);
 });
 
 both(
   "a task whose rounds makiba does not give says so, and nothing of a first review",
   () => task({ rounds: undefined, since_last_round: undefined }),
   (w) => ({
-    closed: [w.reviews, "33.33", w.worker, "66.66"],
-    opened: [w.reviews, "33.33", w.worker, "66.66", w.noRounds],
+    closed: [w.work, "66.66", w.reviews, "33.33"],
+    opened: [w.work, "66.66", w.reviews, "33.33", w.noRounds],
   }),
 );

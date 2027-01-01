@@ -328,14 +328,19 @@ export class CostWindow {
 
   // ---- By task.
 
-  // "words amount" pieces side by side, wrapping.
-  pieces(list) {
+  // "words amount".
+  piece(words, s) {
     const { h_flex, div } = this.ui;
-    return h_flex()
-      .flex_wrap()
-      .gap_x(SPACE.cards)
-      .gap_y(SPACE.lines)
-      .children(list.map(([words, s]) => h_flex().flex_none().gap(SPACE.label).child(div().text_color(this.t.muted).child(words)).child(this.amount(s))));
+    return h_flex().flex_none().gap(SPACE.label).child(div().text_color(this.t.muted).child(words)).child(this.amount(s));
+  }
+
+  // Pieces side by side, wrapping.
+  row(list) {
+    return this.ui.h_flex().flex_wrap().gap_x(SPACE.cards).gap_y(SPACE.lines).children(list);
+  }
+
+  pieces(list) {
+    return this.row(list.map(([words, s]) => this.piece(words, s)));
   }
 
   rounds(task) {
@@ -350,11 +355,41 @@ export class CostWindow {
           .child(h_flex().gap(SPACE.pieces).child(div().child(head)).children(state === null ? [] : [div().text_color(t.muted).child(state)]))
           .children(list.length === 0 ? [] : [this.pieces(list)]),
       );
+    const { first } = task;
     return [
-      ...(task.rounds.length === 0 ? [this.view.line(w.noRounds, t.muted)] : []),
-      ...task.rounds.map((r) => line(r.name, r.running ? `● ${r.state}` : r.state, r.before === null ? [] : [[w.before, r.before], [w.review, r.review]])),
-      ...(task.since === null ? [] : [line(w.after, null, [[w.worker, task.since]])]),
+      this.ruled(this.firstWork(first, w.first)),
+      ...task.rounds.map((r) => line(r.name, r.running ? `● ${r.state}` : r.state, r.review === null ? [] : [...(r.spent === null ? [] : [[r.spent, r.before]]), [w.review, r.review]])),
+      // With no review yet, the work since the last round is the first line's.
+      ...(task.since === null || !first.reviewed ? [] : [line(w.after, null, [[w.work, task.since]])]),
     ];
+  }
+
+  // The work up to the first review under `words`; with no review yet, one
+  // phrase that says so and holds the work so far.
+  firstWork(first, words) {
+    const { div } = this.ui;
+    if (first.reviewed) return this.piece(words, first.sum);
+    return div().text_color(first.sum.mark !== null ? this.t.blocked : this.t.foreground).child(this.w.noRounds(first.sum.text));
+  }
+
+  // A task's amounts by what they were spent on. The work up to the first
+  // review stands first while the task is not open; an open one has it as the
+  // first line of its rounds.
+  split(task, open) {
+    const w = this.w;
+    const { first, roles } = task;
+    const list = [
+      ...(open || first === null ? [] : [this.firstWork(first, w.upToFirst)]),
+      ...(roles === null ? [] : [this.piece(w.reviews, roles.reviews), this.piece(w.worker, roles.worker), ...(roles.other === null ? [] : [this.piece(w.other, roles.other)])]),
+    ];
+    return list.length === 0 ? [] : [this.row(list)];
+  }
+
+  // What cannot be read on a task's card, each once: the first work's mark
+  // may be among those of the rounds already.
+  marks(task) {
+    const own = task.first?.sum.mark ?? null;
+    return own === null || task.marks.includes(own) ? task.marks : [...task.marks, own];
   }
 
   byTask(usage) {
@@ -386,8 +421,8 @@ export class CostWindow {
           .gap(SPACE.label)
           .child(this.control(`cost-task:${k.key}`, head, open).w_full())
           .children(k.detail === null ? [] : [div().text_size(12).text_color(t.muted).child(k.detail)])
-          .children(k.roles === null ? [] : [this.pieces([[w.worker, k.roles.worker], [w.reviews, k.roles.reviews], ...(k.roles.other === null ? [] : [[w.other, k.roles.other]])])])
-          .children(k.marks.map((m) => this.view.line(m, t.blocked)))
+          .children(this.split(k, open))
+          .children(this.marks(k).map((m) => this.view.line(m, t.blocked)))
           .children(this.notes(k.total))
           .children(open ? this.rounds(k) : []);
       }),

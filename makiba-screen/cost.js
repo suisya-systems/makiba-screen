@@ -57,13 +57,18 @@ export const COST_WORDS = Object.freeze({
     day: "Day",
     total: "Total",
     task: "Task",
-    worker: "Work",
+    upToFirst: "Up to the first review",
+    first: "Work up to the first review",
+    worker: "Work in total",
     reviews: "Reviews",
     other: "Other",
-    before: "Work before it",
+    building: "Building, after the design review",
+    mending: "Mending, after the review before",
+    between: "Work since the review before",
     review: "The review",
     after: "Work since the last round",
-    noRounds: "No review round yet",
+    work: "Work",
+    noRounds: (amount) => `No review yet (so far ${amount})`,
     design: "Design review",
     diff: "Code review",
     round: (mode, n) => (n === null ? mode : `${mode}, round ${n}`),
@@ -103,13 +108,18 @@ export const COST_WORDS = Object.freeze({
     day: "日",
     total: "合計",
     task: "タスク",
-    worker: "作業",
+    upToFirst: "最初のレビューまで",
+    first: "最初のレビューまでの作業",
+    worker: "作業の合計",
     reviews: "レビュー",
     other: "そのほか",
-    before: "その前の作業",
+    building: "設計レビューのあとの作り込み",
+    mending: "前のレビューのあとの直し",
+    between: "前のレビューのあとの作業",
     review: "レビュー",
     after: "最後のレビューのあとの作業",
-    noRounds: "レビューはまだありません",
+    work: "作業",
+    noRounds: (amount) => `レビューはまだありません（ここまで ${amount}）`,
     design: "設計レビュー",
     diff: "コードレビュー",
     round: (mode, n) => (n === null ? mode : `${mode} ${n} 回目`),
@@ -259,7 +269,19 @@ function taskEntries(model) {
 // or by its status where its state is none oneoff.js knows (as its row is read).
 const notStarted = (e) => e.did_not_start === true || (isText(e.state) && has(STATE_TONES, e.state) ? e.state === "launch_failed" : e.status === "failed");
 
-function readRound(r, at, w, marks) {
+// What the work between two rounds was spent on, by the two rounds' modes and
+// no more: after a review that was not done, and in any order but the two
+// known, it is only the work since.
+function betweenWords(last, mode, w) {
+  const from = isPlainObject(last) && last.running === false && last.verdict === "passed" ? last.mode : null;
+  if (from === "design" && mode === "diff") return w.building;
+  return from === mode && (mode === "design" || mode === "diff") ? w.mending : w.between;
+}
+
+// The round `k` of a task's `rounds`. `spent` names what the work before it
+// was spent on; null for the first round, whose work has a line of its own.
+function readRound(rounds, k, at, w, marks) {
+  const r = rounds[k];
   if (!isPlainObject(r)) {
     marks.push(`not readable: ${at}`);
     return null;
@@ -275,8 +297,16 @@ function readRound(r, at, w, marks) {
     if (s.mark !== null) marks.push(s.mark);
     return s;
   };
-  // Only a round that has ended shows its amounts (Issue #274).
-  return { name: w.round(mode, isCount(r.round) ? r.round : null), state, running, before: ended ? sum("worker") : null, review: ended ? sum("reviews") : null };
+  // Only a round that has ended shows its amounts (Issue #274), but for the
+  // work before the first one, which is complete at its start (Issue #280).
+  return {
+    name: w.round(mode, isCount(r.round) ? r.round : null),
+    state,
+    running,
+    spent: k === 0 ? null : betweenWords(rounds[k - 1], r.mode, w),
+    before: ended || k === 0 ? sum("worker") : null,
+    review: ended ? sum("reviews") : null,
+  };
 }
 
 /**
@@ -314,10 +344,12 @@ export function indexCostTasks(usage, model) {
 }
 
 /**
- * The amounts on one task's card: {total, roles, since, marks, first, after}.
- * Its marks stand around its rounds' marks: `marks` before them, `after`
- * behind. `first` is the one mark of a round a closed card has: that of the
- * work before its first round, once that round has ended.
+ * The amounts on one task's card: {total, roles, first, since, marks, after}.
+ * `first` is the work up to the first review, {reviewed, sum}: what makiba has
+ * before the first round, also while that round is under way, or, with no
+ * round yet (`reviewed` false), the work so far; null where makiba gives no
+ * rounds. The marks stand around those of the rounds: `marks` before them,
+ * `after` behind.
  */
 export function readCostTask(task, w) {
   const { entry: e, at } = task;
@@ -334,17 +366,22 @@ export function readCostTask(task, w) {
   const after = [];
   if (since !== null && since.mark !== null) after.push(since.mark);
   if (task.twice) after.push(`listed twice: ${at}.task_id`);
-  const round = Array.isArray(e.rounds) && e.rounds.length > 0 ? e.rounds[0] : null;
-  const before = isPlainObject(round) && round.running === false ? readSum(round.worker, `${at}.rounds[0].worker`, w) : null;
-  const first = before === null || before.mark === null ? [] : [before.mark];
-  return { total, roles, since, marks, first, after };
+  return { total, roles, first: firstWork(e, at, since, w), since, marks, after };
+}
+
+function firstWork(e, at, since, w) {
+  if (!Array.isArray(e.rounds)) return null;
+  if (e.rounds.length === 0) return { reviewed: false, sum: since ?? readSum(e.since_last_round, `${at}.since_last_round`, w) };
+  const round = e.rounds[0];
+  const sum = isPlainObject(round) ? readSum(round.worker, `${at}.rounds[0].worker`, w) : { ...readSum(undefined, at, w), mark: `not readable: ${at}.rounds[0]` };
+  return { reviewed: true, sum };
 }
 
 /** The review rounds of one task, read for the open one: {rounds, marks}; rounds null: not given. */
 export function readCostRounds(task, w) {
   const { entry: e, at } = task;
   const marks = [];
-  const rounds = Array.isArray(e.rounds) ? e.rounds.map((r, k) => readRound(r, `${at}.rounds[${k}]`, w, marks)).filter(Boolean) : null;
+  const rounds = Array.isArray(e.rounds) ? e.rounds.map((_, k) => readRound(e.rounds, k, `${at}.rounds[${k}]`, w, marks)).filter(Boolean) : null;
   return { rounds, marks };
 }
 
@@ -354,8 +391,8 @@ export function readCostRounds(task, w) {
  */
 export function costTask(task, card, inner) {
   const { key, id, title, detail, newest } = task;
-  const { total, roles, since } = card;
-  return { key, id, title, detail, newest, total, roles, since, rounds: inner?.rounds ?? null, marks: [...card.marks, ...(inner?.marks ?? card.first), ...card.after] };
+  const { total, roles, first, since } = card;
+  return { key, id, title, detail, newest, total, roles, first, since, rounds: inner?.rounds ?? null, marks: [...card.marks, ...(inner?.marks ?? []), ...card.after] };
 }
 
 /** Every task read whole, as if each were open. The window does not read this way: it grows with the model. */

@@ -27,11 +27,15 @@ answer that has a `usage` part: never keep a real answer in the repository.
 6. With the stand-in: open a day, change one amount of it in the answer's file
    and wait up to 30 s. The window shows the new amount with the day still
    open. (A read of an unchanged answer redraws nothing.)
-7. Press **By task**: the latest 20 tasks, then a button for more. Press a
-   task: each review round with the work before it and the review; a round
-   still running says so and has no amount. With a real makiba that has many
-   tasks, open and close a task and press the button for more: herdr-app never
-   shows "This view could not be re-rendered" in place of the view.
+7. Press **By task**: the latest 20 tasks, then a button for more. Each row
+   has the work up to the first review, the reviews and the work in total, in
+   this order; a task with no review yet says so with the work so far. Press a
+   task: the work up to the first review stands on a line of its own, then
+   each review round with what the work before it was spent on and the review;
+   a round still running says so and has no amount of its own. With a real
+   makiba that has many tasks, open and close a task and press the button for
+   more: herdr-app never shows "This view could not be re-rendered" in place
+   of the view.
 8. **Tab** and **Enter** move and press inside the window. After a press, by
    mouse or by key, one control alone has the thick border, and moving that
    border does not move **‹ Previous** and **Next ›**. **Esc** closes it.

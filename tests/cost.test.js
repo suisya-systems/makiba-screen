@@ -418,7 +418,7 @@ test("by task: the latest 20 first, by name or by task id, with the work's and t
   assert.deepEqual(host.wordsOf(win.at("cost-task:old-20")).slice(1), ["old-20", "220.00"]);
   assert.deepEqual(host.wordsOf(win.at("cost-task:one-1")).slice(1), ["A made-up one-off", "6.54"]);
   // A role with no recorded call is none, not zero and not unknown.
-  assert.deepEqual(boxWith(win, "old-20", "Reviews").slice(-2), ["Reviews", "none"]);
+  assert.deepEqual(boxWith(win, "old-20", "Reviews").slice(-4), ["Reviews", "none", "Work in total", "220.00"]);
 
   await win.press("cost-more");
   assert.equal(shown().length, 26);
@@ -429,15 +429,16 @@ test("by task: the latest 20 first, by name or by task id, with the work's and t
 test("a pressed task shows each round, the work before it and the review; a running one has no amount", async () => {
   const { win } = await openWindow(answerOf(USAGE()));
   await win.press("cost-by-task");
-  lacks(win.words(), "11.11");
+  lacks(win.words(), "13.13");
   await win.press("cost-task:t41");
   const line = (...parts) => boxWith(win, ...parts);
-  assert.deepEqual(line("Design review, round 1", "11.11"), ["Design review, round 1", "review done", "Work before it", "11.11", "The review", "12.12"]);
-  assert.deepEqual(line("Code review, round 1", "13.13"), ["Code review, round 1", "review not completed", "Work before it", "13.13", "The review", "14.14"]);
-  assert.deepEqual(line("Code review, round 2", "15.15"), ["Code review, round 2", "reviewer not reached", "Work before it", "none", "The review", "15.15"]);
-  assert.deepEqual(line("no result recorded", "16.16"), ["Code review", "no result recorded", "Work before it", "16.16", "The review", "17.17"]);
+  assert.deepEqual(line("Work up to the first review", "11.11"), ["Work up to the first review", "11.11"]);
+  assert.deepEqual(line("Design review, round 1", "12.12"), ["Design review, round 1", "review done", "The review", "12.12"]);
+  assert.deepEqual(line("Code review, round 1", "13.13"), ["Code review, round 1", "review not completed", "Building, after the design review", "13.13", "The review", "14.14"]);
+  assert.deepEqual(line("Code review, round 2", "15.15"), ["Code review, round 2", "reviewer not reached", "Work since the review before", "none", "The review", "15.15"]);
+  assert.deepEqual(line("no result recorded", "16.16"), ["Code review", "no result recorded", "Work since the review before", "16.16", "The review", "17.17"]);
   // A verdict the screen has no words for stands as sent, also one named as a built-in.
-  assert.deepEqual(line("constructor", "18.18"), ["Code review, round 3", "constructor", "Work before it", "18.18", "The review", "19.19"]);
+  assert.deepEqual(line("constructor", "18.18"), ["Code review, round 3", "constructor", "Work since the review before", "18.18", "The review", "19.19"]);
   assert.deepEqual(line("Code review, round 4", "still running"), ["Code review, round 4", "● still running"]);
   assert.deepEqual(line("Work since the last round", "21.21"), ["Work since the last round", "Work", "21.21"]);
   lacks(win.words(), "987.65");

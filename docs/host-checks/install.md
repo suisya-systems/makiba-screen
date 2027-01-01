@@ -104,7 +104,7 @@ are the README's one line for Windows.
 28. Windows: a window closed in the middle of an update. With herdr-app
     closed, move `mods\makiba-screen` to `makiba-screen-install\previous.next`
     (both in herdr-app's folder), then type the line: it ends well, the screen
-    is in `mods` again and `previous.next` is gone. CI has no test of this.
-29. Windows: type the line in two PowerShell windows at once: the second waits
-    for the first, then says the screen is already the newest. CI has no test
-    of this.
+    is in `mods` again and `previous.next` is gone.
+29. Windows: type the line in two PowerShell windows at once: the second says
+    that another window is installing or updating the screen, and that it
+    changed nothing.

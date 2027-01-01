@@ -78,14 +78,19 @@
   $had = $false
   $protocol = [Net.ServicePointManager]::SecurityProtocol
   # One run at a time for this herdr-app folder, also from another Windows
-  # session: two would share the folders above. A second one waits here for the
-  # first, in short turns, so that Ctrl+C still ends it. Nothing may come
-  # between this and the `try` whose `finally` gives it back.
+  # session: two would share the folders above. A second one says so and ends.
+  # Nothing may come between this and the `try` whose `finally` gives it back.
   $lock = New-Object Threading.Mutex($false, ('Global\makiba-screen-install ' + $app.ToLowerInvariant().Replace('\', '/')))
   try {
-    while (-not $lock.WaitOne(500)) { }
+    $mine = $lock.WaitOne(0)
   } catch [Threading.AbandonedMutexException] {
     # The window of the run that held it was closed: it is this run's now.
+    $mine = $true
+  }
+  if (-not $mine) {
+    $lock.Dispose()
+    Write-Host (T 'Another window is installing or updating the screen. Nothing was changed here. Run this line again once it has ended.' '別のウィンドウで画面のインストールか更新を実行中です。ここでは何も変更していません。そちらが終わってから、この行をもう一度実行してください。')
+    return
   }
   try {
     # What a run left that was ended in the middle of the swap: with no screen

@@ -75,6 +75,9 @@ Remove-Item -Recurse -Force "$a\mods\makiba-screen"
 Copy-Item -Recurse "$a\makiba-screen-install\previous" "$a\mods\makiba-screen"
 ```
 
+If these end with an error or leave no screen, type the one line again: it
+installs the newest screen.
+
 ### Windows with WSL
 
 Before you start, in WSL: note the full path of `makiba`

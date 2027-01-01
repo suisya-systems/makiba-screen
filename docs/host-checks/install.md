@@ -107,4 +107,4 @@ are the README's one line for Windows.
     is in `mods` again and `previous.next` is gone.
 29. Windows: type the line in two PowerShell windows at once: the second says
     that another window is installing or updating the screen, and that it
-    changed nothing.
+    changed nothing (CI shows this with a stand-in for herdr-app).

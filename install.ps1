@@ -39,7 +39,12 @@
   # The screen being replaced, until the new one is in its place.
   $next = Join-Path $work 'previous.next'
   $new = Join-Path $work 'new'
-  $had = Test-Path -LiteralPath $installed
+
+  # Makes the screen that was replaced the copy that is kept.
+  function Save-Replaced {
+    if (Test-Path -LiteralPath $previous) { [IO.Directory]::Delete($previous, $true) }
+    [IO.Directory]::Move($next, $previous)
+  }
 
   # The tests give a folder of their own in MAKIBA_SCREEN_SOURCE.
   if ($env:MAKIBA_SCREEN_SOURCE) {
@@ -70,9 +75,33 @@
     return $count -eq @(Get-ChildItem -LiteralPath $new -Recurse -File -Force).Count
   }
 
-  $protocol = [Net.ServicePointManager]::SecurityProtocol
-  $cause = T 'the newest screen could not be downloaded' '最新の画面をダウンロードできませんでした'
+  # One run at a time: two would share the folders above. A second one waits
+  # here for the first. In short turns, so that Ctrl+C still ends it.
+  $lock = New-Object Threading.Mutex($false, 'Local\makiba-screen-install')
   try {
+    while (-not $lock.WaitOne(500)) { }
+  } catch [Threading.AbandonedMutexException] {
+    # The window of the run that held it was closed: it is this run's now.
+  }
+
+  $had = (Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $next)
+  $protocol = [Net.ServicePointManager]::SecurityProtocol
+  try {
+    # What a run left that was ended in the middle of the swap: with no screen
+    # installed, the replaced one goes back; else it is the copy to keep.
+    $cause = T 'the screen could not be replaced' '画面を入れ替えられませんでした'
+    if (Test-Path -LiteralPath $next) {
+      if (Test-Path -LiteralPath $installed) {
+        # If it cannot be filed, the swap below replaces it with a newer one.
+        try { Save-Replaced } catch { }
+      } else {
+        [void][IO.Directory]::CreateDirectory($mods)
+        [IO.Directory]::Move($next, $installed)
+      }
+    }
+    $had = Test-Path -LiteralPath $installed
+
+    $cause = T 'the newest screen could not be downloaded' '最新の画面をダウンロードできませんでした'
     [Net.ServicePointManager]::SecurityProtocol = $protocol -bor [Net.SecurityProtocolType]::Tls12
     Write-Host (T 'Getting the newest screen...' '最新の画面を取得しています…')
     $web = New-Object Net.WebClient
@@ -143,8 +172,7 @@
     if ($had) {
       $kept = 'makiba-screen-install\previous'
       try {
-        if (Test-Path -LiteralPath $previous) { [IO.Directory]::Delete($previous, $true) }
-        [IO.Directory]::Move($next, $previous)
+        Save-Replaced
       } catch {
         $kept = 'makiba-screen-install\previous.next'
       }
@@ -177,5 +205,7 @@
     } catch {
       Write-Host (T "Left behind, and safe to delete: makiba-screen-install\new, in herdr-app's folder." '削除して問題ないものが残りました：herdr-app のフォルダーの makiba-screen-install\new')
     }
+    $lock.ReleaseMutex()
+    $lock.Dispose()
   }
 }

@@ -70,8 +70,11 @@ The screen from before the last update is kept. To go back to it:
 
 ```
 $a = "$env:USERPROFILE\.config\herdr-app"
-Remove-Item -Recurse -Force "$a\mods\makiba-screen"
-Copy-Item -Recurse "$a\makiba-screen-install\previous" "$a\mods\makiba-screen"
+if ($env:HERDR_APP_HOME) { $a = $env:HERDR_APP_HOME }
+if (Test-Path "$a\makiba-screen-install\previous\mod.json") {
+  Remove-Item -Recurse -Force "$a\mods\makiba-screen"
+  Copy-Item -Recurse "$a\makiba-screen-install\previous" "$a\mods\makiba-screen"
+} else { "There is no kept screen. Nothing was changed." }
 ```
 
 ### Windows with WSL

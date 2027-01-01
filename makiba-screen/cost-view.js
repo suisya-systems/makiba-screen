@@ -6,7 +6,7 @@
 //
 // This module imports nothing of herdr-app: main.js passes its parts in `ui`.
 import { SCREEN_KEY_CONTEXT, TAB_NEXT, TAB_PREV, screenKey, tabKey } from "./conversation.js";
-import { COST_START, COST_WIDE_FROM, DAYS_NARROW, DAYS_WIDE, TASKS_STEP, barPieces, costReduce, costWords, dayPage, dayTable, legendOf, readCostTasks, readDays } from "./cost.js";
+import { COST_START, COST_WIDE_FROM, DAYS_NARROW, DAYS_WIDE, TASKS_STEP, barPieces, costReduce, costTask, costWords, dayPage, dayTable, indexCostTasks, legendOf, readCostRounds, readCostTask, readDays } from "./cost.js";
 import { costColor, groundColor, pagerPaint } from "./look.js";
 import { SPACE, card, emptyBox, pressable } from "./parts.js";
 import { createWaker, screenOf } from "./settings.js";
@@ -31,6 +31,8 @@ export class CostWindow {
     this.controls = [];
     this.cursor = 0;
     this.aim = null;
+    // What was read of the model drawn (kept()).
+    this.memory = null;
     view.focus = cx.focus_handle();
     if (this.screen === null) {
       this.closed = true;
@@ -142,6 +144,14 @@ export class CostWindow {
 
   notes(s) {
     return s.notes.map((n) => this.view.line(n, this.t.muted));
+  }
+
+  // What has been read of the model drawn, so that no draw reads it again.
+  // Every read of makiba's gives a new model object, which starts with nothing.
+  kept() {
+    const model = this.screen.state.model;
+    if (this.memory === null || this.memory.model !== model) this.memory = { model, cards: new Map(), rounds: new Map() };
+    return this.memory;
   }
 
   // ---- By day.
@@ -268,7 +278,12 @@ export class CostWindow {
     const { div, v_flex, h_flex } = this.ui;
     const t = this.t;
     const w = this.w;
-    const read = readDays(usage, w);
+    const memory = this.kept();
+    if (memory.days === undefined) {
+      memory.days = readDays(usage, w);
+      memory.legend = memory.days === null ? [] : legendOf(memory.days.days, w);
+    }
+    const read = memory.days;
     if (read === null) return [card(v_flex(), t).child(w.noDays)];
     const marks = read.marks.map((m) => this.view.line(m, t.blocked));
     // An empty list: no day has a call. With marks alone, they say what is wrong.
@@ -299,7 +314,7 @@ export class CostWindow {
                 .child(this.pager("cost-newer", `${w.newer} ›`, page.newer)),
             ),
         )
-        .child(h_flex().flex_wrap().gap_x(SPACE.cards).gap_y(SPACE.rows).children(legendOf(read.days, w).map((x) => this.named(x.color, x.words))))
+        .child(h_flex().flex_wrap().gap_x(SPACE.cards).gap_y(SPACE.rows).children(memory.legend.map((x) => this.named(x.color, x.words))))
         .child(h_flex().w_full().items_end().gap(SPACE.lines).children(page.days.map((d) => this.column(d, top))))
         .children(partial ? [this.view.line(w.markMeans, t.muted)] : [])
         .children(page.days.some((d) => d.gap && !d.total.partial) ? [this.view.line(w.gapMeans, t.muted)] : []),
@@ -346,15 +361,20 @@ export class CostWindow {
     const { div, v_flex, h_flex } = this.ui;
     const t = this.t;
     const w = this.w;
-    const read = readCostTasks(usage, this.screen.state.model, w);
+    const memory = this.kept();
+    if (memory.tasks === undefined) memory.tasks = indexCostTasks(usage, memory.model);
+    const read = memory.tasks;
     if (read === null) return [card(v_flex(), t).child(w.noTasks)];
     const shown = read.tasks.slice(0, this.at.tasks);
     const left = read.tasks.length - shown.length;
+    const once = (map, task, reader) => map.get(task.key) ?? map.set(task.key, reader(task, w)).get(task.key);
     return [
       ...read.marks.map((m) => this.view.line(m, t.blocked)),
       this.view.line(w.tasksShown(shown.length, read.tasks.length), t.muted),
-      ...shown.map((k) => {
-        const open = this.at.task === k.key;
+      ...shown.map((task) => {
+        const open = this.at.task === task.key;
+        // The rounds, and what cannot be read in them, of the open task alone.
+        const k = costTask(task, once(memory.cards, task, readCostTask), open ? once(memory.rounds, task, readCostRounds) : null);
         const head = h_flex()
           .w_full()
           .items_start()
@@ -378,7 +398,10 @@ export class CostWindow {
   body() {
     const { v_flex } = this.ui;
     const s = this.screen.state;
-    if (s.phase !== "ok") return [card(v_flex(), this.t).child(this.w.notRead)];
+    if (s.phase !== "ok") {
+      this.memory = null;
+      return [card(v_flex(), this.t).child(this.w.notRead)];
+    }
     const usage = s.model.usage;
     if (usage === undefined || usage === null) return [card(v_flex(), this.t).child(this.w.absent)];
     return this.at.view === "day" ? this.byDay(usage) : this.byTask(usage);
@@ -458,7 +481,12 @@ export class CostWindow {
 
   // What the amounts are: makiba's words on the first sum that has them.
   basis(usage, w) {
-    const sums = [...(Array.isArray(usage.days) ? usage.days : []), ...(Array.isArray(usage.tasks) ? usage.tasks : [])];
-    return sums.find((x) => typeof x?.price_basis_words === "string" && x.price_basis_words !== "")?.price_basis_words ?? w.basis;
+    const memory = this.kept();
+    if (memory.basis === undefined) {
+      const has = (x) => typeof x?.price_basis_words === "string" && x.price_basis_words !== "";
+      const first = (list) => (Array.isArray(list) ? list.find(has) : undefined);
+      memory.basis = (first(usage.days) ?? first(usage.tasks))?.price_basis_words ?? w.basis;
+    }
+    return memory.basis;
   }
 }

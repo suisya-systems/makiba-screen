@@ -45,12 +45,13 @@ jobs:
           $tests = @()
           if (Test-Path tests/windows) {
             $tests = @(Get-ChildItem tests/windows -File |
-              Where-Object Name -like '*.test.js' |
-              ForEach-Object { "tests/windows/$($_.Name)" })
+              Where-Object { $_.Name -like '*.test.js' -and $_.Name -notlike '.*' })
           }
           if ($tests.Count -eq 0) {
             Write-Output "There is no test made for Windows (tests/windows/*.test.js)."
             exit 0
           }
-          node --test $tests
+          # Node reads each argument as a pattern, so a file name passed as it
+          # is, with [ ] in it, would be skipped: let node expand the pattern.
+          node --test "tests/windows/*.test.js"
           exit $LASTEXITCODE

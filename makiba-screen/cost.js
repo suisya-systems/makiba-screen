@@ -1,11 +1,18 @@
 // What the work costs (Issue #274): model.usage, read for the cost window
 // (cost-view.js) and for the amount on a running task's row.
 //
-// Plain JavaScript with no herdr-app import, so it runs under node. Every
+// Plain JavaScript with no herdr-app import, so it runs under node. An
 // amount is a number makiba gives (`cost`, or `cost_priced` where `cost` is
-// not known), written with two decimals; none is added up, taken apart or
-// worked out here. A sum that leaves calls out is marked, never written as
-// complete, and one that is not known is said to be so, never zero.
+// not known), written with two decimals. Two alone are worked out here
+// (restOf): a task's work after its first review, and what the review of a
+// round under way cost so far. A sum that leaves calls out is marked, never
+// written as complete, and one that is not known is said to be so, never zero.
+//
+// The amounts drawn side by side on a task add up, in cents, to the task's
+// amount (Issue #285): where rounding each by itself leaves cents over, those
+// go to the amounts they fit best (spread), none further than one cent from
+// its own number. Amounts that do not add up so are drawn as they are, and
+// what is missing or too much is said (`off`).
 import { modelLanguage } from "./hand-merges.js";
 import { STATE_TONES } from "./oneoff.js";
 
@@ -57,15 +64,18 @@ export const COST_WORDS = Object.freeze({
     day: "Day",
     total: "Total",
     task: "Task",
-    upToFirst: "Up to the first review",
     first: "Work up to the first review",
-    worker: "Work in total",
+    later: "Work after that",
     reviews: "Reviews",
     other: "Other",
     building: "Building, after the design review",
     mending: "Mending, after the review before",
     between: "Work since the review before",
     review: "The review",
+    reviewSoFar: "The review so far",
+    notYet: "nothing recorded yet",
+    missing: (amount) => `${amount} of the task's amount is in none of these amounts`,
+    over: (amount) => `These amounts are ${amount} more than the task's amount`,
     after: "Work since the last round",
     work: "Work",
     noRounds: (amount) => `No review yet (so far ${amount})`,
@@ -108,15 +118,18 @@ export const COST_WORDS = Object.freeze({
     day: "日",
     total: "合計",
     task: "タスク",
-    upToFirst: "最初のレビューまで",
     first: "最初のレビューまでの作業",
-    worker: "作業の合計",
+    later: "その後の作業",
     reviews: "レビュー",
     other: "そのほか",
     building: "設計レビューのあとの作り込み",
     mending: "前のレビューのあとの直し",
     between: "前のレビューのあとの作業",
     review: "レビュー",
+    reviewSoFar: "レビュー（ここまで）",
+    notYet: "まだ記録なし",
+    missing: (amount) => `タスクの金額のうち ${amount} は、この内訳に入っていません`,
+    over: (amount) => `内訳の合計が、タスクの金額より ${amount} 多くなっています`,
     after: "最後のレビューのあとの作業",
     work: "作業",
     noRounds: (amount) => `レビューはまだありません（ここまで ${amount}）`,
@@ -188,6 +201,104 @@ export function readSum(sum, at, w, calls = null) {
   // With nothing left out and no cost, makiba's own words say why.
   if (sum.cost === null && notes.length === 0 && isText(sum.cost_words)) notes.push(sum.cost_words);
   return { left: left.calls, text, amount: n === null ? null : amountText(n, w), drawn: n, partial, none: false, notes, mark: null };
+}
+
+/** Numbers of makiba's that differ by less than this are the same amount. */
+const HALF_A_CENT = 0.005;
+
+// The cents a sum is drawn with; what is under one, none or not known counts as 0.
+const centsOf = (s) => s.cents ?? (s.drawn === null || s.drawn < 0.01 ? 0 : Math.round(Number(s.drawn.toFixed(2)) * 100));
+// The cents the parts of `s` are to add up to; null where `s` is not known or not drawn.
+const targetOf = (s) => (s === null || (s.drawn === null && !s.none) ? null : centsOf(s));
+
+// The sum `s` drawn with `cents`, which spread() may have moved by one.
+function drawnWith(s, cents, w) {
+  const amount = cents === 0 ? w.under : amountText(cents / 100, w);
+  return { ...s, cents, amount, text: s.partial ? `${amount} ${w.plus}` : amount };
+}
+
+/**
+ * The sums `parts` so that the cents they are drawn with add up to `whole`'s.
+ * Each is rounded by itself; the cents that leaves over go one each to the
+ * sums that are nearest to their own number with it. None ends further than
+ * one cent from its number, a zero stays zero, and an amount of a cent or more
+ * is never drawn as less than one. Only the cents of rounding are moved: where
+ * the numbers themselves do not add up, be it for a part that is not known or
+ * not in the model, or the whole is not known, every sum stays as it was.
+ * `kept` are parts of the whole too, whose cents are not to change.
+ */
+function spread(parts, whole, w, kept = []) {
+  const target = targetOf(whole);
+  const all = [...parts, ...kept];
+  if (target === null || Math.abs(missed(whole, all)) >= HALF_A_CENT) return parts;
+  const over = all.reduce((n, s) => n + centsOf(s), 0) - target;
+  if (over === 0) return parts;
+  const step = over > 0 ? -1 : 1;
+  const takers = parts
+    .map((s, i) => ({ i, to: centsOf(s) + step, off: Math.abs(centsOf(s) + step - s.drawn * 100) }))
+    .filter(({ i, to, off }) => parts[i].drawn > 0 && to >= (parts[i].drawn < 0.01 ? 0 : 1) && off < 1 + 1e-6)
+    .sort((a, b) => a.off - b.off)
+    .slice(0, Math.abs(over));
+  if (takers.length < Math.abs(over)) return parts;
+  const out = [...parts];
+  for (const { i, to } of takers) out[i] = drawnWith(parts[i], to, w);
+  return out;
+}
+
+// What makiba's numbers in `parts` miss of the number of `whole`; less than
+// zero: what they have too much. To a millionth, as makiba gives them, so that
+// what floating point leaves does not decide whether it is half a cent.
+const missed = (whole, parts) => Math.round((whole.drawn - parts.reduce((n, s) => n + s.drawn, 0)) * 1e6) / 1e6;
+// The most that numbers which add up can miss: makiba rounds each by itself to
+// a millionth. A sum with no recorded call has no number to round.
+const roundingOf = (sums) => Math.floor(sums.filter((s) => !s.none).length / 2) / 1e6;
+
+// What the amounts drawn miss of the task's amount or have too much, in
+// words; null where they add up or the task's amount is not known. Where
+// rounding alone makes them look as if they did, or as if they missed the other
+// way, it is what the numbers miss.
+function offWords(total, parts, w) {
+  const target = targetOf(total);
+  if (target === null) return null;
+  const drawn = (target - parts.reduce((n, s) => n + centsOf(s), 0)) / 100;
+  const given = missed(total, parts);
+  const off = Math.abs(given) >= HALF_A_CENT && given * drawn <= 0 ? given : drawn;
+  return off === 0 ? null : (off > 0 ? w.missing : w.over)(amountText(Math.abs(off), w));
+}
+
+const notKnown = (w, mark = null) => ({ text: w.unknown, drawn: null, partial: true, none: false, notes: [], mark });
+
+// What is left of the sum `whole` without the sums `parts` of it: the one way
+// an amount is worked out here. No recorded call counts as zero. The rest is
+// marked where one of them leaves calls out, and not known where one is not
+// known, where the parts are more than the whole, or where nothing is left
+// while calls are left out.
+function restOf(whole, parts, w) {
+  const all = [whole, ...parts];
+  if (all.every((s) => s.none)) return whole;
+  const partial = all.some((s) => s.partial);
+  const rest = missed(whole, parts);
+  const n = rest <= roundingOf(all) ? 0 : rest;
+  if (all.some((s) => targetOf(s) === null) || rest <= -HALF_A_CENT || (partial && n === 0)) return notKnown(w, all.find((s) => s.mark !== null)?.mark);
+  const amount = amountText(n, w);
+  return { text: partial ? `${amount} ${w.plus}` : amount, amount, drawn: n, partial, none: false, notes: [], mark: null };
+}
+
+// The reviews of the rounds read. makiba gives a round under way no sum
+// (`reviews` null), while the task's reviews hold the calls recorded so far:
+// what the other rounds' reviews leave of those is that round's. With a round
+// that cannot be read, or two without a sum, whose it is is not known.
+function reviewsOf({ rounds, whole }, reviews, w) {
+  const open = rounds.filter((r) => r.review === null);
+  if (open.length === 0) return rounds.map((r) => r.review);
+  const others = rounds.filter((r) => r.review !== null).map((r) => r.review);
+  // Others that are more than all of the reviews, by more than rounding, say nothing of this one.
+  const known = whole && open.length === 1 && missed(reviews, others) >= -roundingOf([reviews, ...others]);
+  const rest = known ? restOf(reviews, others, w) : notKnown(w, reviews.mark);
+  // Nothing is left: no call of it is recorded yet, which is not "none". A
+  // recorded zero that no other round can have is its own.
+  const own = rest.none || (rest.drawn === 0 && !others.every((s) => s.none)) ? { ...rest, text: w.notYet, none: true, drawn: null } : rest;
+  return rounds.map((r) => r.review ?? own);
 }
 
 // The basis words makiba gives on a sum, else the screen's own.
@@ -297,15 +408,17 @@ function readRound(rounds, k, at, w, marks) {
     if (s.mark !== null) marks.push(s.mark);
     return s;
   };
-  // Only a round that has ended shows its amounts (Issue #274), but for the
-  // work before the first one, which is complete at its start (Issue #280).
+  // The review of a round that is not known to have ended is what it cost so
+  // far, and says so; left unsaid, the task's amounts would not add up (Issue
+  // #285). A sum makiba gives for it is used; with none (null) reviewsOf() works it out.
   return {
     name: w.round(mode, isCount(r.round) ? r.round : null),
     state,
     running,
     spent: k === 0 ? null : betweenWords(rounds[k - 1], r.mode, w),
-    before: ended || k === 0 ? sum("worker") : null,
-    review: ended ? sum("reviews") : null,
+    before: sum("worker"),
+    reviewed: ended ? w.review : w.reviewSoFar,
+    review: !ended && r.reviews === null ? null : sum("reviews"),
   };
 }
 
@@ -344,12 +457,14 @@ export function indexCostTasks(usage, model) {
 }
 
 /**
- * The amounts on one task's card: {total, roles, first, since, marks, after}.
+ * The amounts on one task's card: {total, first, work, later, reviews, other,
+ * off, since, marks, after}; an amount that is not drawn is null.
  * `first` is the work up to the first review, {reviewed, sum}: what makiba has
  * before the first round, also while that round is under way, or, with no
  * round yet (`reviewed` false), the work so far; null where makiba gives no
- * rounds. The marks stand around those of the rounds: `marks` before them,
- * `after` behind.
+ * rounds, and then `work` is all of the work. `off` says what these amounts
+ * miss of the task's or have too much, else null. The marks stand around those
+ * of the rounds: `marks` before them, `after` behind.
  */
 export function readCostTask(task, w) {
   const { entry: e, at } = task;
@@ -366,7 +481,25 @@ export function readCostTask(task, w) {
   const after = [];
   if (since !== null && since.mark !== null) after.push(since.mark);
   if (task.twice) after.push(`listed twice: ${at}.task_id`);
-  return { total, roles, first: firstWork(e, at, since, w), since, marks, after };
+  return { total, ...cardAmounts(total, roles, firstWork(e, at, since, w), w), since, marks, after };
+}
+
+// The amounts side by side on a task that is not open.
+function cardAmounts(total, roles, first, w) {
+  const reviewed = first !== null && first.reviewed;
+  const other = roles?.other ?? null;
+  const sums = {
+    first: first?.sum ?? null,
+    work: first === null ? (roles?.worker ?? null) : null,
+    later: reviewed ? restOf(roles?.worker ?? notKnown(w), [first.sum], w) : null,
+    reviews: roles?.reviews ?? (reviewed ? notKnown(w) : null),
+    // Only where it is not zero: one that leaves calls out or cannot be read is not.
+    other: other === null || other.none || (other.drawn === 0 && !other.partial) ? null : other,
+  };
+  const keys = Object.keys(sums).filter((k) => sums[k] !== null);
+  const drawn = spread(keys.map((k) => sums[k]), total, w);
+  keys.forEach((k, i) => (sums[k] = drawn[i]));
+  return { ...sums, first: first === null ? null : { reviewed, sum: sums.first }, off: keys.length === 0 ? null : offWords(total, drawn, w) };
 }
 
 function firstWork(e, at, since, w) {
@@ -377,28 +510,52 @@ function firstWork(e, at, since, w) {
   return { reviewed: true, sum };
 }
 
-/** The review rounds of one task, read for the open one: {rounds, marks}; rounds null: not given. */
+/** The review rounds of one task, read for the open one: {rounds, whole, marks}; rounds null: not given; whole: every round can be read. */
 export function readCostRounds(task, w) {
   const { entry: e, at } = task;
   const marks = [];
   const rounds = Array.isArray(e.rounds) ? e.rounds.map((_, k) => readRound(e.rounds, k, `${at}.rounds[${k}]`, w, marks)).filter(Boolean) : null;
-  return { rounds, marks };
+  return { rounds, whole: rounds !== null && rounds.length === e.rounds.length, marks };
 }
 
 /**
  * One task as it is drawn, of its card's amounts (readCostTask) and, for the
- * open one, its rounds (readCostRounds; else null).
+ * open one, its rounds (readCostRounds; else null). The amounts of an open
+ * task are those of its card taken apart: the work after the first review by
+ * round and the work since, the reviews by round. So the first work and Other
+ * have the same cents both ways, and `off` is of the amounts drawn.
  */
-export function costTask(task, card, inner) {
+export function costTask(task, card, inner, w) {
   const { key, id, title, detail, newest } = task;
-  const { total, roles, first, since } = card;
-  return { key, id, title, detail, newest, total, roles, first, since, rounds: inner?.rounds ?? null, marks: [...card.marks, ...(inner?.marks ?? []), ...card.after] };
+  const marks = [...card.marks, ...(inner?.marks ?? []), ...card.after];
+  const out = { key, id, title, detail, newest, ...card, rounds: inner?.rounds ?? null, marks };
+  if (out.rounds === null) return out;
+  // With no review yet, the work since the last round is the first work.
+  const since = card.first.reviewed ? card.since : null;
+  const later = out.rounds.filter((r) => r.spent !== null);
+  const fitted = [
+    ...spread([...later.map((r) => r.before), ...(since === null ? [] : [since])], card.later, w),
+    ...spread(reviewsOf(inner, card.reviews, w), card.reviews, w),
+  ];
+  // Where makiba's rounding leaves the work or the reviews no way to fit alone,
+  // they fit the task's amount together.
+  const kept = [card.first.sum, ...(card.other === null ? [] : [card.other])];
+  const sums = spread(fitted, card.total, w, kept);
+  const work = sums.slice(0, sums.length - out.rounds.length);
+  const reviews = sums.slice(work.length);
+  const before = new Map(later.map((r, i) => [r, work[i]]));
+  return {
+    ...out,
+    rounds: out.rounds.map((r, i) => ({ ...r, before: before.get(r) ?? card.first.sum, review: reviews[i] })),
+    since: since === null ? null : work[work.length - 1],
+    off: offWords(card.total, [...kept, ...sums], w),
+  };
 }
 
 /** Every task read whole, as if each were open. The window does not read this way: it grows with the model. */
 export function readCostTasks(usage, model, w) {
   const read = indexCostTasks(usage, model);
-  return read === null ? null : { tasks: read.tasks.map((task) => costTask(task, readCostTask(task, w), readCostRounds(task, w))), marks: read.marks };
+  return read === null ? null : { tasks: read.tasks.map((task) => costTask(task, readCostTask(task, w), readCostRounds(task, w), w)), marks: read.marks };
 }
 
 /** The line of a running task's row: the amount so far and what it is, or null when makiba gives none for it or it did not start. */

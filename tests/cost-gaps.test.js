@@ -213,12 +213,18 @@ test("a day or a task listed twice is marked, and a press opens the one pressed"
   }
 });
 
-test("a round shows its amounts only once makiba says that it has ended", () => {
+test("a round shows its amounts, and its review's as what it cost so far until makiba says that it has ended", () => {
   const w = COST_WORDS.en;
   const round = (more) => ({ mode: "diff", round: 1, verdict: "passed", worker: sum(1), reviews: sum(2), ...more });
-  const read = readCostTasks({ tasks: [{ task_id: "t", ...sum(3), roles: null, rounds: [round({ running: false }), round({ running: true }), round({ running: "no" }), round({})] }] }, {}, w);
+  const read = readCostTasks({ tasks: [{ task_id: "t", ...sum(3), roles: null, rounds: [round({ running: false }), round({ running: true, reviews: null }), round({ running: "no" }), round({})] }] }, {}, w);
   const [task] = read.tasks;
-  assert.deepEqual(task.rounds.map((r) => [r.state, r.before?.text ?? null, r.review?.text ?? null]), [["review done", "1.00", "2.00"], ["still running", null, null], ["not known", null, null], ["not known", null, null]]);
+  // With no roles, what the running round's review cost so far cannot be worked out.
+  assert.deepEqual(task.rounds.map((r) => [r.state, r.before?.text, r.reviewed, r.review?.text]), [
+    ["review done", "1.00", w.review, "2.00"],
+    ["still running", "1.00", w.reviewSoFar, "not known"],
+    ["not known", "1.00", w.reviewSoFar, "2.00"],
+    ["not known", "1.00", w.reviewSoFar, "2.00"],
+  ]);
   assert.deepEqual(task.marks, ["not readable: usage.tasks[0].rounds[2].running", "not in the model: usage.tasks[0].rounds[3].running"]);
 });
 

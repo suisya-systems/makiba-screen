@@ -28,11 +28,14 @@ answer that has a `usage` part: never keep a real answer in the repository.
    and wait up to 30 s. The window shows the new amount with the day still
    open. (A read of an unchanged answer redraws nothing.)
 7. Press **By task**: the latest 20 tasks, then a button for more. Each row
-   has the work up to the first review, the reviews and the work in total, in
-   this order; a task with no review yet says so with the work so far. Press a
-   task: the work up to the first review stands on a line of its own, then
-   each review round with what the work before it was spent on and the review;
-   a round still running says so and has no amount of its own. With a real
+   has the work up to the first review, the work after that and the reviews, in
+   this order, and "Other" where it is not zero; a task with no review yet says
+   so with the work so far. Press a task: this row gives way to the work up to
+   the first review on a line of its own, then each review round with what the
+   work before it was spent on and the review, the work since the last round,
+   and "Other"; a round still running has "The review so far". Add up the
+   amounts under a task, open and not open: they make the amount beside its
+   name, and no red line says that some of it is missing. With a real
    makiba that has many tasks, open and close a task and press the button for
    more: herdr-app never shows "This view could not be re-rendered" in place
    of the view.

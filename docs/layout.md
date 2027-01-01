@@ -45,8 +45,11 @@
     prefix and machine.
   - `cost.js` — what the work costs (Issue #274): `model.usage` read by day
     and by task, the amounts' words, and the cost window's own state. Every
-    amount is one makiba gives; none is worked out. Plain JavaScript tested
-    under node.
+    amount is one makiba gives, but for two that are worked out of makiba's:
+    a task's work after its first review, and what the review of a round under
+    way cost so far. The amounts side by side on a task add up to the task's,
+    in cents as drawn, or the card says by how much they do not (Issue #285).
+    Plain JavaScript tested under node.
   - `cost-view.js` — the cost window, a second copy of the mod in a herdr-app
     overlay: it draws the model the screen has read and runs nothing.
   - `send.js` — sending on a press: the message re-checked against the four

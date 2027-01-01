@@ -45,10 +45,34 @@ base running
 it runs on Linux, macOS and Windows through WSL, and brings its own
 herdr-core) and a copy of this repository.
 
-- **Windows with WSL**: herdr-app on Windows, makiba in WSL; the steps below
-  ("Install step N" in other documents).
+- **Windows**: the one line below, for the install and for every update.
+- **Windows with WSL**: herdr-app on Windows, makiba in WSL; the steps further
+  below ("Install step N" in other documents).
 - **Linux and macOS**: [their steps](docs/install-linux-macos.md), **untried**
   on a real host.
+
+### Windows: one line
+
+With herdr-app installed and opened once, type this in Windows PowerShell. It
+installs the screen, and the same line updates it; neither WSL nor git is
+needed:
+
+```
+irm https://raw.githubusercontent.com/suisya-systems/makiba-screen/main/install.ps1 | iex
+```
+
+It says whether it worked and which commit is installed, in Japanese when the
+Windows display language is Japanese, else in English. If it fails, the screen
+you had stays in use. After an update, press **Refresh** on the screen; after a
+first install, go on at step 5 below (with makiba in WSL, do step 4 first).
+
+The screen from before the last update is kept. To go back to it:
+
+```
+$a = "$env:USERPROFILE\.config\herdr-app"
+Remove-Item -Recurse -Force "$a\mods\makiba-screen"
+Copy-Item -Recurse "$a\makiba-screen-install\previous" "$a\mods\makiba-screen"
+```
 
 ### Windows with WSL
 
@@ -122,9 +146,10 @@ The same steps by hand:
    makiba's counts and the **Secretary** card, not "Could not read makiba
    screen model". The settings are remembered.
 
-To update: `git pull`, then `sh install.sh` again, or by hand step 2 again
-(set `APP_HOME` as in step 1 in a new terminal) and step 3. herdr-app reloads
-the mod; press **Refresh**.
+To update: in Windows PowerShell, [the one line](#windows-one-line); or from
+WSL, `git pull`, then `sh install.sh` again, or by hand step 2 again (set
+`APP_HOME` as in step 1 in a new terminal) and step 3. herdr-app reloads the
+mod; press **Refresh**.
 
 ## Use
 

@@ -214,7 +214,11 @@
 - `docs/presses.md` — what each press runs; `docs/screenshot/` — the README's
   picture, the made-up data and the stand-in that show it again.
 - `tests/` — `node --test` tests of the modules and of `main.js` drawn under
-  stand-ins of herdr-app, with fixtures.
+  stand-ins of herdr-app, with fixtures. Tests made for Windows are
+  `tests/windows/*.test.js`, run by CI's Windows job.
+- `install.ps1`, `install.sh` — install the screen into herdr-app or update
+  it: on Windows by one line of PowerShell, and on Linux, macOS and Windows
+  with WSL by the script.
 - `tools/preview.js`, `tools/preview/` — a preview of the screen or of one
   part, drawn by `main.js` under a stand-in of herdr-app and written as an
   HTML page ([`preview.md`](preview.md)).

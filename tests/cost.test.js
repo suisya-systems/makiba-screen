@@ -62,7 +62,7 @@ function days() {
   ];
 }
 const round = (mode, n, verdict, worker, reviews) => ({ mode, round: n, verdict, running: false, worker: worker === null ? null : sum(...worker), reviews: reviews === null ? null : sum(...reviews) });
-const task = (id, total, newest, more = {}) => ({ task_id: id, ...sum(...total), newest_at: newest, roles: { worker: sum(...total), reviews: null, other: null }, rounds: [], since_last_round: null, ...more });
+const task = (id, total, newest, more = {}) => ({ task_id: id, ...sum(...total), newest_at: newest, roles: { worker: sum(...total), reviews: null, other: null }, rounds: [], since_last_round: sum(...total), ...more });
 /** t41 and t42 are open tasks of docs/screenshot/model.json, t44 an ended one there, one-1 the one-off task below. */
 function tasks() {
   return [
@@ -70,14 +70,15 @@ function tasks() {
     task("no-time", [3.21], null),
     task("one-1", [6.54], "2031-03-19T01:00:00.000Z"),
     task("t41", [1234.5], "2031-03-19T03:00:00.000Z", {
-      roles: { worker: sum(1200.25), reviews: sum(34.25), other: null },
+      roles: { worker: sum(1156.5), reviews: sum(78), other: null },
       rounds: [
         round("design", 1, "passed", [11.11], [12.12]),
         round("diff", 1, "not-established", [13.13], [14.14]),
         round("diff", 2, "unavailable", null, [15.15]),
         round("diff", null, null, [16.16], [17.17]),
         round("diff", 3, "constructor", [18.18], [19.19]),
-        { mode: "diff", round: 4, verdict: null, running: true, worker: sum(987.65), reviews: sum(876.54) },
+        // makiba gives a round under way no sum of its review: 0.23 of the task's reviews is its.
+        { mode: "diff", round: 4, verdict: null, running: true, worker: sum(1076.71), reviews: null },
       ],
       since_last_round: sum(21.21),
     }),
@@ -411,14 +412,14 @@ test("by task: the latest 20 first, by name or by task id, with the work's and t
   assert.equal(shown().length, 20);
   assert.equal(count(win.words(), BASIS), 1);
   holds(win.words(), "20 of 26 tasks");
-  const t41 = boxWith(win, "Export the report page as CSV", "1,200.25");
+  const t41 = boxWith(win, "Export the report page as CSV", "Work after that");
   assert.equal(count(t41, "1,234.50"), 1);
-  assert.equal(count(t41, "34.25"), 1);
+  assert.equal(count(t41, "78.00"), 1);
   holds(t41, "loom#41 · t41");
   assert.deepEqual(host.wordsOf(win.at("cost-task:old-20")).slice(1), ["old-20", "220.00"]);
   assert.deepEqual(host.wordsOf(win.at("cost-task:one-1")).slice(1), ["A made-up one-off", "6.54"]);
   // A role with no recorded call is none, not zero and not unknown.
-  assert.deepEqual(boxWith(win, "old-20", "Reviews").slice(-4), ["Reviews", "none", "Work in total", "220.00"]);
+  assert.deepEqual(boxWith(win, "old-20", "Reviews").slice(-3), ["No review yet (so far 220.00)", "Reviews", "none"]);
 
   await win.press("cost-more");
   assert.equal(shown().length, 26);
@@ -426,7 +427,7 @@ test("by task: the latest 20 first, by name or by task id, with the work's and t
   assert.equal(win.at("cost-more"), undefined);
 });
 
-test("a pressed task shows each round, the work before it and the review; a running one has no amount", async () => {
+test("a pressed task shows each round, the work before it and the review; a running one what it cost so far", async () => {
   const { win } = await openWindow(answerOf(USAGE()));
   await win.press("cost-by-task");
   lacks(win.words(), "13.13");
@@ -439,15 +440,13 @@ test("a pressed task shows each round, the work before it and the review; a runn
   assert.deepEqual(line("no result recorded", "16.16"), ["Code review", "no result recorded", "Work since the review before", "16.16", "The review", "17.17"]);
   // A verdict the screen has no words for stands as sent, also one named as a built-in.
   assert.deepEqual(line("constructor", "18.18"), ["Code review, round 3", "constructor", "Work since the review before", "18.18", "The review", "19.19"]);
-  assert.deepEqual(line("Code review, round 4", "still running"), ["Code review, round 4", "● still running"]);
+  assert.deepEqual(line("Code review, round 4", "0.23"), ["Code review, round 4", "● still running", "Work since the review before", "1,076.71", "The review so far", "0.23"]);
   assert.deepEqual(line("Work since the last round", "21.21"), ["Work since the last round", "Work", "21.21"]);
-  lacks(win.words(), "987.65");
-  lacks(win.words(), "876.54");
 });
 
-// ---- 5. The screen works out no amount.
+// ---- 5. The screen works out two amounts and no more.
 
-test("every amount drawn is one makiba gave", async () => {
+test("every amount drawn is one makiba gave, but the work after the first review and the running review so far", async () => {
   const usage = USAGE();
   const given = new Set();
   const walk = (v) => {
@@ -464,11 +463,13 @@ test("every amount drawn is one makiba gave", async () => {
   await win.press("cost-older");
   look();
   await win.press("cost-by-task");
+  assert.deepEqual(boxWith(win, "Work up to the first review", "Reviews", "78.00"), ["Work up to the first review", "11.11", "Work after that", "1,145.39", "Reviews", "78.00"]);
+  look();
   await win.press("cost-task:t41");
   await win.press("cost-more");
   look();
   assert.ok(seen.length > 100, `${seen.length} amounts`);
-  assert.deepEqual(seen.filter((x) => !given.has(x)), []);
+  assert.deepEqual(seen.filter((x) => !given.has(x)), ["1145.39", "0.23"]);
 });
 
 // ---- 6. What makiba does not give, or gives in another form.

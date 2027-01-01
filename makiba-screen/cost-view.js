@@ -357,32 +357,42 @@ export class CostWindow {
       );
     const { first } = task;
     return [
-      this.ruled(this.firstWork(first, w.first)),
-      ...task.rounds.map((r) => line(r.name, r.running ? `● ${r.state}` : r.state, r.review === null ? [] : [...(r.spent === null ? [] : [[r.spent, r.before]]), [w.review, r.review]])),
-      // With no review yet, the work since the last round is the first line's.
-      ...(task.since === null || !first.reviewed ? [] : [line(w.after, null, [[w.work, task.since]])]),
+      this.ruled(this.firstWork(first)),
+      ...task.rounds.map((r) => line(r.name, r.running ? `● ${r.state}` : r.state, [...(r.spent === null ? [] : [[r.spent, r.before]]), [r.reviewed, r.review]])),
+      ...(task.since === null ? [] : [line(w.after, null, [[w.work, task.since]])]),
+      ...(task.other === null ? [] : [this.ruled(this.piece(w.other, task.other))]),
+      ...this.off(task),
     ];
   }
 
-  // The work up to the first review under `words`; with no review yet, one
-  // phrase that says so and holds the work so far.
-  firstWork(first, words) {
+  // That the amounts drawn do not add up to the task's, and by how much.
+  off(task) {
+    return task.off === null ? [] : [this.view.line(task.off, this.t.blocked)];
+  }
+
+  // The work up to the first review; with no review yet, one phrase that says
+  // so and holds the work so far.
+  firstWork(first) {
     const { div } = this.ui;
-    if (first.reviewed) return this.piece(words, first.sum);
+    if (first.reviewed) return this.piece(this.w.first, first.sum);
     return div().text_color(first.sum.mark !== null ? this.t.blocked : this.t.foreground).child(this.w.noRounds(first.sum.text));
   }
 
-  // A task's amounts by what they were spent on. The work up to the first
-  // review stands first while the task is not open; an open one has it as the
-  // first line of its rounds.
-  split(task, open) {
+  // A task's amounts by what they were spent on. They add up to the task's, so
+  // none of them is a part of another. An open task has its rounds instead, if
+  // makiba gives them.
+  split(task) {
+    if (task.rounds !== null) return [];
     const w = this.w;
-    const { first, roles } = task;
+    const piece = (words, s) => (s === null ? [] : [this.piece(words, s)]);
     const list = [
-      ...(open || first === null ? [] : [this.firstWork(first, w.upToFirst)]),
-      ...(roles === null ? [] : [this.piece(w.reviews, roles.reviews), this.piece(w.worker, roles.worker), ...(roles.other === null ? [] : [this.piece(w.other, roles.other)])]),
+      ...(task.first === null ? [] : [this.firstWork(task.first)]),
+      ...piece(w.work, task.work),
+      ...piece(w.later, task.later),
+      ...piece(w.reviews, task.reviews),
+      ...piece(w.other, task.other),
     ];
-    return list.length === 0 ? [] : [this.row(list)];
+    return list.length === 0 ? [] : [this.row(list), ...this.off(task)];
   }
 
   // What cannot be read on a task's card, each once: the first work's mark
@@ -409,7 +419,7 @@ export class CostWindow {
       ...shown.map((task) => {
         const open = this.at.task === task.key;
         // The rounds, and what cannot be read in them, of the open task alone.
-        const k = costTask(task, once(memory.cards, task, readCostTask), open ? once(memory.rounds, task, readCostRounds) : null);
+        const k = costTask(task, once(memory.cards, task, readCostTask), open ? once(memory.rounds, task, readCostRounds) : null, w);
         const head = h_flex()
           .w_full()
           .items_start()
@@ -421,7 +431,7 @@ export class CostWindow {
           .gap(SPACE.label)
           .child(this.control(`cost-task:${k.key}`, head, open).w_full())
           .children(k.detail === null ? [] : [div().text_size(12).text_color(t.muted).child(k.detail)])
-          .children(this.split(k, open))
+          .children(this.split(k))
           .children(this.marks(k).map((m) => this.view.line(m, t.blocked)))
           .children(this.notes(k.total))
           .children(open ? this.rounds(k) : []);

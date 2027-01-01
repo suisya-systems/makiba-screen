@@ -6,7 +6,8 @@ macOS, whose steps are untried: go through them on each system you have,
 following [the Linux and macOS steps](../install-linux-macos.md) from their
 start, and note any line that does not work as written. Checks 11 to 15 are
 the install script `install.sh` on macOS, and checks 16 to 21 the script on
-Windows with WSL; run them from the top of this repository.
+Windows with WSL; run them from the top of this repository. Checks 22 to 29
+are the README's one line for Windows.
 
 1. Install step 3 (`herdr-app.exe check` on
    `%USERPROFILE%\.config\herdr-app\mods\makiba-screen`, in Windows
@@ -81,3 +82,29 @@ Windows with WSL; run them from the top of this repository.
     it).
 21. WSL: open the screen as the lines the script printed say, and **Refresh**
     shows makiba's counts and the **Secretary** card.
+22. Windows, with the screen installed and herdr-app running with it open: the
+    README's one line (`install.ps1`) says the screen is updated and names a
+    commit (CI has only a stand-in for herdr-app, so this shows that
+    `herdr-app.exe check` takes the downloaded folder and that Windows lets the
+    mod's folder be swapped while herdr-app runs). herdr-app shows the new
+    screen after **Refresh**, and what **Settings** holds is still there.
+23. Windows: the same line again says the screen is already the newest. Note
+    it if it says updated instead, and which files are in
+    `%USERPROFILE%\.config\herdr-app\mods\makiba-screen`.
+24. Windows without WSL or git, on an account where the screen is not there:
+    the line installs it, and it opens from the command palette.
+25. Windows with Japanese as the display language: the line's sentences read
+    as Japanese, none as `?` or as wrong characters.
+26. Windows: `$s = irm` with the line's address, then disconnect the network,
+    then `iex $s`: it says the screen was not updated and why, and the screen
+    still opens as before. (With the network off from the start, PowerShell
+    itself fails to get the script and changes nothing.)
+27. Optional, PowerShell 7 (CI runs the line in Windows PowerShell 5.1 only):
+    the line says the same there.
+28. Windows: a window closed in the middle of an update. With herdr-app
+    closed, move `mods\makiba-screen` to `makiba-screen-install\previous.next`
+    (both in herdr-app's folder), then type the line: it ends well, the screen
+    is in `mods` again and `previous.next` is gone.
+29. Windows: type the line in two PowerShell windows at once: the second says
+    that another window is installing or updating the screen, and that it
+    changed nothing (CI shows this with a stand-in for herdr-app).

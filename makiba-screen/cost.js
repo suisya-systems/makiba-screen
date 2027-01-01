@@ -225,11 +225,13 @@ function drawnWith(s, cents, w) {
  * is never drawn as less than one. Only the cents of rounding are moved: where
  * the numbers themselves do not add up, be it for a part that is not known or
  * not in the model, or the whole is not known, every sum stays as it was.
+ * `kept` are parts of the whole too, whose cents are not to change.
  */
-function spread(parts, whole, w) {
+function spread(parts, whole, w, kept = []) {
   const target = targetOf(whole);
-  if (target === null || Math.abs(missed(whole, parts)) >= HALF_A_CENT) return parts;
-  const over = parts.reduce((n, s) => n + centsOf(s), 0) - target;
+  const all = [...parts, ...kept];
+  if (target === null || Math.abs(missed(whole, all)) >= HALF_A_CENT) return parts;
+  const over = all.reduce((n, s) => n + centsOf(s), 0) - target;
   if (over === 0) return parts;
   const step = over > 0 ? -1 : 1;
   const takers = parts
@@ -520,8 +522,8 @@ export function readCostRounds(task, w) {
  * One task as it is drawn, of its card's amounts (readCostTask) and, for the
  * open one, its rounds (readCostRounds; else null). The amounts of an open
  * task are those of its card taken apart: the work after the first review by
- * round and the work since, the reviews by round. So an amount drawn both ways
- * has the same cents, and `off` is of the amounts drawn.
+ * round and the work since, the reviews by round. So the first work and Other
+ * have the same cents both ways, and `off` is of the amounts drawn.
  */
 export function costTask(task, card, inner, w) {
   const { key, id, title, detail, newest } = task;
@@ -531,14 +533,22 @@ export function costTask(task, card, inner, w) {
   // With no review yet, the work since the last round is the first work.
   const since = card.first.reviewed ? card.since : null;
   const later = out.rounds.filter((r) => r.spent !== null);
-  const work = spread([...later.map((r) => r.before), ...(since === null ? [] : [since])], card.later, w);
-  const reviews = spread(reviewsOf(inner, card.reviews, w), card.reviews, w);
+  const fitted = [
+    ...spread([...later.map((r) => r.before), ...(since === null ? [] : [since])], card.later, w),
+    ...spread(reviewsOf(inner, card.reviews, w), card.reviews, w),
+  ];
+  // Where makiba's rounding leaves the work or the reviews no way to fit alone,
+  // they fit the task's amount together.
+  const kept = [card.first.sum, ...(card.other === null ? [] : [card.other])];
+  const sums = spread(fitted, card.total, w, kept);
+  const work = sums.slice(0, sums.length - out.rounds.length);
+  const reviews = sums.slice(work.length);
   const before = new Map(later.map((r, i) => [r, work[i]]));
   return {
     ...out,
     rounds: out.rounds.map((r, i) => ({ ...r, before: before.get(r) ?? card.first.sum, review: reviews[i] })),
     since: since === null ? null : work[work.length - 1],
-    off: offWords(card.total, [card.first.sum, ...work, ...reviews, ...(card.other === null ? [] : [card.other])], w),
+    off: offWords(card.total, [...kept, ...sums], w),
   };
 }
 

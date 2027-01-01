@@ -12,8 +12,8 @@ const ended = (worker, reviews) => ({ mode: "diff", round: 1, verdict: "passed",
 const underWay = (worker) => ({ mode: "diff", round: 2, verdict: null, running: true, worker, reviews: null });
 
 /** The task as its card is drawn, not open and open. */
-function cards(total, worker, reviews, rounds, w) {
-  const entry = { task_id: "t", ...sum(total), roles: { worker, reviews, other: null }, rounds, since_last_round: null };
+const cards = (total, worker, reviews, rounds, w) => drawnOf({ task_id: "t", ...sum(total), roles: { worker, reviews, other: null }, rounds, since_last_round: null }, w);
+function drawnOf(entry, w) {
   const [task] = indexCostTasks({ tasks: [entry] }, {}).tasks;
   const card = readCostTask(task, w);
   return { closed: costTask(task, card, null, w), opened: costTask(task, card, readCostRounds(task, w), w) };
@@ -39,6 +39,45 @@ for (const [language, w] of Object.entries(COST_WORDS)) {
     assert.equal(opened.rounds[1].review.text, w.under);
     const { closed } = cards(0.000001, sum(0.000001), null, [ended(null, null)], w);
     assert.equal(closed.later.text, w.under);
+  });
+
+  test(`an open task whose amounts add up is never said to be off where its work or its reviews cannot be fitted alone (${language})`, () => {
+    const entry = { task_id: "t", ...sum(2.0202), roles: { worker: sum(1.0151), reviews: sum(1.0051), other: null }, rounds: [ended(sum(1.005101), sum(1.0051))], since_last_round: sum(0.01) };
+    const { closed, opened } = drawnOf(entry, w);
+    assert.deepEqual([closed.off, opened.off], [null, null]);
+    assert.equal(opened.first.sum.text, closed.first.sum.text);
+  });
+
+  test(`costs that add up before makiba rounds them add up on the card, however small they are (${language})`, () => {
+    let x = 7;
+    const next = (most) => {
+      x = (x * 48271) % 2147483647;
+      return (x / 2147483647) * most;
+    };
+    const round6 = (n) => Math.round(n * 1e6) / 1e6;
+    const total = (list) => list.reduce((n, c) => n + c, 0);
+    for (let i = 0; i < 3000; i += 1) {
+      const some = () => next([0.006, 0.02, 0.3, 40][Math.floor(next(4))]);
+      const work = Array.from({ length: 1 + Math.floor(next(6)) }, some);
+      const reviews = work.map(some);
+      const [since, other] = [some(), some()];
+      const last = i % 2 === 0 ? work.length - 1 : -1;
+      const of = (list) => sum(round6(total(list)));
+      const entry = {
+        task_id: "t",
+        ...of([...work, ...reviews, since, other]),
+        roles: { worker: of([...work, since]), reviews: of(reviews), other: of([other]) },
+        rounds: work.map((n, k) => (k === last ? underWay(of([n])) : ended(of([n]), of([reviews[k]])))),
+        since_last_round: of([since]),
+      };
+      const { closed, opened } = drawnOf(entry, w);
+      assert.deepEqual([closed.off, opened.off], [null, null], `${i}: ${JSON.stringify(entry)}`);
+      const drawn = (s) => (s.none || s.text === w.under ? 0 : Number(s.text.replaceAll(",", "")));
+      const near = (s, n) => assert.ok(Math.abs(drawn(s) - n) <= 0.01 + 1e-5, `${i}: ${s.text} for ${n}`);
+      near(opened.first.sum, work[0]);
+      opened.rounds.forEach((r, k) => (near(r.before, work[k]), near(r.review, reviews[k])));
+      near(opened.since, since);
+    }
   });
 
   test(`where the cents drawn and makiba's numbers miss in opposite directions, the numbers are said (${language})`, () => {

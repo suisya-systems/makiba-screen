@@ -69,13 +69,27 @@ first install, go on at step 5 below (with makiba in WSL, do step 4 first).
 The screen from before the last update is kept. To go back to it:
 
 ```
-$a = "$env:USERPROFILE\.config\herdr-app"
-if ($env:HERDR_APP_HOME) { $a = $env:HERDR_APP_HOME }
-if (Test-Path "$a\makiba-screen-install\previous\mod.json") {
-  Remove-Item -Recurse -Force "$a\mods\makiba-screen"
-  Copy-Item -Recurse "$a\makiba-screen-install\previous" "$a\mods\makiba-screen"
-} else { "There is no kept screen. Nothing was changed." }
+& {
+  $ErrorActionPreference = 'Stop'
+  $a = "$env:USERPROFILE\.config\herdr-app"
+  if ($env:HERDR_APP_HOME) { $a = $env:HERDR_APP_HOME }
+  $work = "$a\makiba-screen-install"
+  $mod = "$a\mods\makiba-screen"
+  $kept = "$work\previous"
+  if (Test-Path -LiteralPath "$work\previous.next") { $kept = "$work\previous.next" }
+  if (-not (Test-Path -LiteralPath "$kept\mod.json")) { "There is no kept screen. Nothing was changed."; return }
+  foreach ($old in "$work\back", "$work\undone") {
+    if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+  }
+  Copy-Item -LiteralPath $kept -Destination "$work\back" -Recurse
+  if (Test-Path -LiteralPath $mod) { [IO.Directory]::Move($mod, "$work\undone") }
+  try { [IO.Directory]::Move("$work\back", $mod) }
+  catch { [IO.Directory]::Move("$work\undone", $mod); throw }
+  "The screen from before is back. Press Refresh on the screen."
+}
 ```
+
+The screen you went back from is then in `makiba-screen-install\undone`.
 
 ### Windows with WSL
 

@@ -6,7 +6,7 @@ macOS, whose steps are untried: go through them on each system you have,
 following [the Linux and macOS steps](../install-linux-macos.md) from their
 start, and note any line that does not work as written. Checks 11 to 15 are
 the install script `install.sh` on macOS, and checks 16 to 21 the script on
-Windows with WSL; run them from the top of this repository. Checks 22 to 27
+Windows with WSL; run them from the top of this repository. Checks 22 to 29
 are the README's one line for Windows.
 
 1. Install step 3 (`herdr-app.exe check` on
@@ -95,7 +95,16 @@ are the README's one line for Windows.
     the line installs it, and it opens from the command palette.
 25. Windows with Japanese as the display language: the line's sentences read
     as Japanese, none as `?` or as wrong characters.
-26. Windows: disconnect the network and type the line: it fails, says why, and
-    the screen still opens as before.
+26. Windows: `$s = irm` with the line's address, then disconnect the network,
+    then `iex $s`: it says the screen was not updated and why, and the screen
+    still opens as before. (With the network off from the start, PowerShell
+    itself fails to get the script and changes nothing.)
 27. Optional, PowerShell 7 (CI runs the line in Windows PowerShell 5.1 only):
     the line says the same there.
+28. Windows: a window closed in the middle of an update. With herdr-app
+    closed, move `mods\makiba-screen` to `makiba-screen-install\previous.next`
+    (both in herdr-app's folder), then type the line: it ends well, the screen
+    is in `mods` again and `previous.next` is gone. CI has no test of this.
+29. Windows: type the line in two PowerShell windows at once: the second waits
+    for the first, then says the screen is already the newest. CI has no test
+    of this.

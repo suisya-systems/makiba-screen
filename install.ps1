@@ -75,25 +75,27 @@
     return $count -eq @(Get-ChildItem -LiteralPath $new -Recurse -File -Force).Count
   }
 
-  # One run at a time: two would share the folders above. A second one waits
-  # here for the first. In short turns, so that Ctrl+C still ends it.
-  $lock = New-Object Threading.Mutex($false, 'Local\makiba-screen-install')
+  $had = $false
+  $protocol = [Net.ServicePointManager]::SecurityProtocol
+  # One run at a time for this herdr-app folder, also from another Windows
+  # session: two would share the folders above. A second one waits here for the
+  # first, in short turns, so that Ctrl+C still ends it. Nothing may come
+  # between this and the `try` whose `finally` gives it back.
+  $lock = New-Object Threading.Mutex($false, ('Global\makiba-screen-install ' + $app.ToLowerInvariant().Replace('\', '/')))
   try {
     while (-not $lock.WaitOne(500)) { }
   } catch [Threading.AbandonedMutexException] {
     # The window of the run that held it was closed: it is this run's now.
   }
-
-  $had = (Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $next)
-  $protocol = [Net.ServicePointManager]::SecurityProtocol
   try {
     # What a run left that was ended in the middle of the swap: with no screen
-    # installed, the replaced one goes back; else it is the copy to keep.
+    # installed, the replaced one goes back; else it is the copy to keep. When
+    # that fails the run stops here, so that no swap can lose the copy.
     $cause = T 'the screen could not be replaced' '画面を入れ替えられませんでした'
+    $had = (Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $next)
     if (Test-Path -LiteralPath $next) {
       if (Test-Path -LiteralPath $installed) {
-        # If it cannot be filed, the swap below replaces it with a newer one.
-        try { Save-Replaced } catch { }
+        Save-Replaced
       } else {
         [void][IO.Directory]::CreateDirectory($mods)
         [IO.Directory]::Move($next, $installed)
@@ -157,10 +159,7 @@
     # update before goes only once the new screen is in.
     $cause = T 'the screen could not be replaced' '画面を入れ替えられませんでした'
     [void][IO.Directory]::CreateDirectory($mods)
-    if ($had) {
-      if (Test-Path -LiteralPath $next) { [IO.Directory]::Delete($next, $true) }
-      [IO.Directory]::Move($installed, $next)
-    }
+    if ($had) { [IO.Directory]::Move($installed, $next) }
     try {
       [IO.Directory]::Move($staged, $installed)
     } catch {

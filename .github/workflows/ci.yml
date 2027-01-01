@@ -18,5 +18,40 @@ jobs:
           node-version: "22"
       - name: node --check every .js file
         run: git ls-files -z '*.js' | xargs -0 -r -n1 node --check
+      # Not the tests made for Windows: the pattern does not reach tests/windows/.
       - name: node --test
         run: node --test "tests/*.test.js"
+
+  # A test is made for Windows when it is a file tests/windows/*.test.js.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: version of Windows PowerShell
+        shell: powershell
+        run: Write-Output "Windows PowerShell $($PSVersionTable.PSVersion)"
+      - name: version of PowerShell 7
+        shell: pwsh
+        run: Write-Output "PowerShell $($PSVersionTable.PSVersion)"
+      # Under Windows PowerShell, not pwsh: a powershell.exe that a test starts
+      # from pwsh would inherit the module path of PowerShell 7.
+      - name: node --test, the tests made for Windows
+        shell: powershell
+        run: |
+          $tests = @()
+          if (Test-Path tests/windows) {
+            $tests = @(Get-ChildItem tests/windows -File |
+              Where-Object { $_.Name -like '*.test.js' -and $_.Name -notlike '.*' })
+          }
+          if ($tests.Count -eq 0) {
+            Write-Output "There is no test made for Windows (tests/windows/*.test.js)."
+            exit 0
+          }
+          # Node reads each argument as a pattern, so a file name passed as it
+          # is, with [ ] in it, would be skipped: let node expand the pattern.
+          node --test "tests/windows/*.test.js"
+          exit $LASTEXITCODE

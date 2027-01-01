@@ -41,6 +41,23 @@ for (const [language, w] of Object.entries(COST_WORDS)) {
     assert.equal(closed.later.text, w.under);
   });
 
+  test(`where the cents drawn and makiba's numbers miss in opposite directions, the numbers are said (${language})`, () => {
+    // Drawn 1.00, under 0.01 and under 0.01 of 1.01: a cent seems to be missing.
+    const over = cards(1.01, sum(1.009), sum(0.009), [ended(sum(1), sum(0.009))], w);
+    assert.equal(over.closed.off, w.over(w.under));
+    // Drawn 1.01 three times of 3.02: a cent seems to be too much.
+    const missing = cards(3.024, sum(2.012), sum(1.006), [ended(sum(1.006), sum(1.006))], w);
+    assert.equal(missing.closed.off, w.missing(w.under));
+  });
+
+  test(`a review under way whose recorded calls cost nothing has cost 0.00 so far (${language})`, () => {
+    const soFar = (...rounds) => cards(1, sum(1), sum(0), rounds, w).opened.rounds.at(-1).review.text;
+    assert.equal(soFar(underWay(sum(1))), "0.00");
+    assert.equal(soFar(ended(sum(1), null), underWay(null)), "0.00");
+    // The calls may be all of the ended review's.
+    assert.equal(soFar(ended(sum(1), sum(0)), underWay(null)), w.notYet);
+  });
+
   test(`nothing is said to be recorded yet only where the ended reviews are all of the task's (${language})`, () => {
     const soFar = (all, one) => cards(1 + all, sum(1), sum(all), [ended(sum(1), sum(one)), underWay(null)], w).opened.rounds[1].review.text;
     assert.equal(soFar(1, 1), w.notYet);

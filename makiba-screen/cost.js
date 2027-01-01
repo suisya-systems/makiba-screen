@@ -253,13 +253,15 @@ const roundingOf = (sums) => Math.floor(sums.filter((s) => !s.none).length / 2) 
 
 // What the amounts drawn miss of the task's amount or have too much, in
 // words; null where they add up or the task's amount is not known. Where
-// rounding alone makes them look as if they did, it is what the numbers miss.
+// rounding alone makes them look as if they did, or as if they missed the other
+// way, it is what the numbers miss.
 function offWords(total, parts, w) {
   const target = targetOf(total);
   if (target === null) return null;
   const drawn = (target - parts.reduce((n, s) => n + centsOf(s), 0)) / 100;
-  const off = drawn !== 0 ? drawn : missed(total, parts);
-  return drawn === 0 && Math.abs(off) < HALF_A_CENT ? null : (off > 0 ? w.missing : w.over)(amountText(Math.abs(off), w));
+  const given = missed(total, parts);
+  const off = Math.abs(given) >= HALF_A_CENT && given * drawn <= 0 ? given : drawn;
+  return off === 0 ? null : (off > 0 ? w.missing : w.over)(amountText(Math.abs(off), w));
 }
 
 const notKnown = (w, mark = null) => ({ text: w.unknown, drawn: null, partial: true, none: false, notes: [], mark });
@@ -291,8 +293,9 @@ function reviewsOf({ rounds, whole }, reviews, w) {
   // Others that are more than all of the reviews, by more than rounding, say nothing of this one.
   const known = whole && open.length === 1 && missed(reviews, others) >= -roundingOf([reviews, ...others]);
   const rest = known ? restOf(reviews, others, w) : notKnown(w, reviews.mark);
-  // Nothing is left: no call of it is recorded yet, which is not "none".
-  const own = rest.none || rest.drawn === 0 ? { ...rest, text: w.notYet, none: true, drawn: null } : rest;
+  // Nothing is left: no call of it is recorded yet, which is not "none". A
+  // recorded zero that no other round can have is its own.
+  const own = rest.none || (rest.drawn === 0 && !others.every((s) => s.none)) ? { ...rest, text: w.notYet, none: true, drawn: null } : rest;
   return rounds.map((r) => r.review ?? own);
 }
 

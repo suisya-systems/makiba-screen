@@ -197,14 +197,18 @@
       Write-Host (T "FAILED, the screen was not installed: $cause ($detail). $state" "失敗しました。画面はインストールされていません：${cause}（${detail}）。${state}")
     }
   } finally {
-    [Net.ServicePointManager]::SecurityProtocol = $protocol
     try {
-      if (Test-Path -LiteralPath $new) { [IO.Directory]::Delete($new, $true) }
-      if ((Test-Path -LiteralPath $work) -and -not (Get-ChildItem -LiteralPath $work -Force)) { [IO.Directory]::Delete($work) }
-    } catch {
-      Write-Host (T "Left behind, and safe to delete: makiba-screen-install\new, in herdr-app's folder." '削除して問題ないものが残りました：herdr-app のフォルダーの makiba-screen-install\new')
+      [Net.ServicePointManager]::SecurityProtocol = $protocol
+      try {
+        if (Test-Path -LiteralPath $new) { [IO.Directory]::Delete($new, $true) }
+        if ((Test-Path -LiteralPath $work) -and -not (Get-ChildItem -LiteralPath $work -Force)) { [IO.Directory]::Delete($work) }
+      } catch {
+        Write-Host (T "Left behind, and safe to delete: makiba-screen-install\new, in herdr-app's folder." '削除して問題ないものが残りました：herdr-app のフォルダーの makiba-screen-install\new')
+      }
+    } finally {
+      # Whatever fails above, another window must not wait for ever.
+      $lock.ReleaseMutex()
+      $lock.Dispose()
     }
-    $lock.ReleaseMutex()
-    $lock.Dispose()
   }
 }
